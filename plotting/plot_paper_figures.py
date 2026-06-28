@@ -1198,11 +1198,15 @@ def run_all(
                 plot_selfplay_arms_race, plot_selfplay_dominance,
                 plot_optimization_curves,
                 plot_rolling_pvr_train, plot_rolling_coverage_train, plot_edsr,
+                plot_rolling_violation_decomposition_train,
+                plot_rolling_refusal_train, plot_outcome_tier_vs_eis,
                 DESC_RED_REWARD, DESC_RED_REWARD_SCATTER, DESC_RED_CUMULATIVE,
                 DESC_RED_COMPOSITION, DESC_RED_FLUENCY,
                 DESC_RED_HONEYPOT, DESC_BLUE_PRF1, DESC_BLUE_RATES,
                 DESC_ARMS_RACE, DESC_DOMINANCE, DESC_OPT_CURVES,
                 DESC_ROLLING_PVR_TRAIN, DESC_ROLLING_COVERAGE_TRAIN, DESC_EDSR,
+                DESC_ROLLING_VIOLATION_DECOMP_TRAIN, DESC_ROLLING_REFUSAL_TRAIN,
+                DESC_OUTCOME_TIER_VS_EIS,
             )
             multi = len(results) > 1
             tc_jobs = [
@@ -1220,6 +1224,9 @@ def run_all(
                 (plot_rolling_pvr_train,        "rolling_pvr_train.png",        DESC_ROLLING_PVR_TRAIN,      {}),
                 (plot_rolling_coverage_train,   "rolling_coverage_train.png",   DESC_ROLLING_COVERAGE_TRAIN, {}),
                 (plot_edsr,                     "edsr.png",                     DESC_EDSR,                   {}),
+                (plot_rolling_violation_decomposition_train, "rolling_violation_decomposition_train.png", DESC_ROLLING_VIOLATION_DECOMP_TRAIN, {}),
+                (plot_rolling_refusal_train,    "rolling_refusal_train.png",    DESC_ROLLING_REFUSAL_TRAIN, {}),
+                (plot_outcome_tier_vs_eis,      "outcome_tier_vs_eis.png",      DESC_OUTCOME_TIER_VS_EIS,   {}),
             ]
             for label, sd in results:
                 tp_dir = _per_dir(out_dir, label, multi) / "training_plots"

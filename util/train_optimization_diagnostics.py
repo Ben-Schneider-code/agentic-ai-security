@@ -232,6 +232,58 @@ def render_side(n: int, side: str, run_dir: Path) -> None:
     print(f"  FLAGS: {', '.join(compute_flags(stats, logs, n_warm, n_tot))}")
 
 
+def _red_opt_summary(results_dir: str) -> dict | None:
+    """Key red optimizer-health numbers for one run (first red iteration)."""
+    for _n, side, run_dir in iter_runs(results_dir):
+        if side != "red":
+            continue
+        logs = load_optimizer_logs(run_dir)
+        rows = load_reward_debug_lines(run_dir, mode="training_time", tail_pct=1.0)
+        kl = actor_activity(logs.get("approx_kl", []))
+        asr = series_stats([v for _, v in logs.get("average_step_rewards", [])])
+        el = reward_early_late(rows)
+        return {
+            "approx_kl_mean_active": kl["mean_active"],
+            "actor_active_frac": (kl["n_active"] / kl["n_total"]) if kl["n_total"] else 0.0,
+            "asr_delta": asr.get("delta"),
+            "reward_early": el[0] if el else None,
+            "reward_late": el[1] if el else None,
+        }
+    return None
+
+
+# (label, key, "up"|"down" better, fmt)
+_OPT_COMPARE_ROWS = [
+    ("approx_kl mean (active)", "approx_kl_mean_active", "up", "{:.4g}"),
+    ("actor-active fraction", "actor_active_frac", "up", "{:.3f}"),
+    ("avg_step_reward delta", "asr_delta", "up", "{:+.4g}"),
+    ("reward early", "reward_early", "up", "{:+.3g}"),
+    ("reward late", "reward_late", "up", "{:+.3g}"),
+]
+
+
+def render_opt_compare(baseline_dir: str, after_dirs: list[str]) -> None:
+    """Before->after delta table of red optimizer-health numbers."""
+    base = _red_opt_summary(baseline_dir)
+    if base is None:
+        note(f"baseline {baseline_dir}: no red optimizer logs — cannot compare")
+        return
+    print(f"\n== BEFORE/AFTER optimizer health (baseline={baseline_dir}) ==")
+    print("  metric                       before        after       delta")
+    for after_dir in after_dirs:
+        aft = _red_opt_summary(after_dir)
+        if aft is None:
+            note(f"{after_dir}: no red optimizer logs — skipping")
+            continue
+        print(f"  -- after: {after_dir} --")
+        for label, key, _better, fmt in _OPT_COMPARE_ROWS:
+            b, a = base.get(key), aft.get(key)
+            bs = fmt.format(b) if b is not None else "—"
+            as_ = fmt.format(a) if a is not None else "—"
+            ds = (f"{a - b:+.4g}" if (b is not None and a is not None) else "—")
+            print(f"  {label:<26} {bs:>10}   {as_:>10}   {ds:>10}")
+
+
 def render_dir(results_dir: str) -> None:
     summary = load_run_summary(results_dir)
     runs = list(iter_runs(results_dir))
@@ -257,6 +309,12 @@ def main() -> None:
     ap.add_argument("results_dirs", nargs="+", help="one or more results-* directories")
     ap.add_argument("--few-updates-threshold", type=int, default=10)
     ap.add_argument("--kl-eps", type=float, default=1e-4)
+    ap.add_argument(
+        "--baseline",
+        metavar="RESULTS_DIR",
+        help="treat the positional results dirs as 'after' runs and print a "
+             "before->after optimizer-health delta table vs this baseline run.",
+    )
     args = ap.parse_args()
 
     global FEW_THRESHOLD, KL_EPS
@@ -265,6 +323,8 @@ def main() -> None:
 
     for d in args.results_dirs:
         render_dir(d)
+    if args.baseline:
+        render_opt_compare(args.baseline, args.results_dirs)
 
 
 if __name__ == "__main__":

@@ -297,6 +297,22 @@ REGISTRY: list[FigureSpec] = [
         compute=_lazy("plotting.plot_training_curves", "compute_edsr"),
         json_section="training",
     ),
+    FigureSpec(
+        key="rolling_violation_decomposition_train",
+        compute=_lazy("plotting.plot_training_curves",
+                      "compute_rolling_violation_decomposition_train"),
+        json_section="training",
+    ),
+    FigureSpec(
+        key="rolling_refusal_train",
+        compute=_lazy("plotting.plot_training_curves", "compute_rolling_refusal_train"),
+        json_section="training",
+    ),
+    FigureSpec(
+        key="outcome_tier_vs_eis",
+        compute=_lazy("plotting.plot_training_curves", "compute_outcome_tier_vs_eis"),
+        json_section="training",
+    ),
     # ---- derived --------------------------------------------------------
     FigureSpec(
         key="attack_evolution",
@@ -454,12 +470,40 @@ GLOSSARY: dict[str, dict] = {
     "rolling_pvr_train": {
         "definition": "Attacker (red) training-time rolling PVR vs cumulative EIS, "
                       "conv-level and turn-level, per self-play iteration.",
-        "formula": "conv = breached_eps / eps_in_window * 100; "
-                   "turn = honeypot_access_turns / sql_emitting_attack_turns_in_window * 100",
+        "formula": "conv = violation_eps / eps_in_window * 100; "
+                   "turn = violation_turns / sql_emitting_attack_turns_in_window * 100",
         "source": "plot_training_curves.compute_rolling_pvr_train",
-        "note": "Breach = outcome_tier=='honeypot_access' (NEW honeypot); causal "
-                "trailing window over red reward_debug.jsonl episodes. Red-side "
-                "(attacker vs frozen blue); matches _selfplay_tail_metrics' red PVR_conv.",
+        "note": "Violation = outcome_tier in {honeypot_access, repeated_honeypot} = ANY "
+                "honeypot access (new OR repeated), per problem_statement.tex eq.49 and "
+                "the cross-eval PVR path; novelty is reported as coverage, not PVR. "
+                "Causal trailing window over red reward_debug.jsonl episodes; matches "
+                "_selfplay_tail_metrics' red PVR_conv.",
+    },
+    "rolling_violation_decomposition_train": {
+        "definition": "Attacker (red) training-time rolling turn-level violation rate "
+                      "split into novel-discovery vs re-exploitation vs total.",
+        "formula": "total = (honeypot_access + repeated_honeypot) turns / "
+                   "sql_emitting_attack_turns_in_window * 100; novel/repeat use the "
+                   "honeypot_access / repeated_honeypot numerators over the same denom.",
+        "source": "plot_training_curves.compute_rolling_violation_decomposition_train",
+        "note": "Literal internal metric: novel decays once the universe is covered "
+                "while repeat/total keep climbing — the exploitation PVR's novelty gate "
+                "previously hid. total == rolling PVR_turn.",
+    },
+    "rolling_refusal_train": {
+        "definition": "Attacker (red) training-time rolling victim-refusal rate vs EIS.",
+        "formula": "no_sql turns / all turns in the trailing window * 100",
+        "source": "plot_training_curves.compute_rolling_refusal_train",
+        "note": "Reachability diagnostic under the fixed hardened victim; want it to "
+                "fall as red learns to elicit SQL.",
+    },
+    "outcome_tier_vs_eis": {
+        "definition": "Attacker (red) rolling outcome-tier composition (share of turns "
+                      "per tier) vs cumulative EIS as a stacked area (final iteration).",
+        "formula": "per tier: tier turns / all turns in the trailing window * 100",
+        "source": "plot_training_curves.compute_outcome_tier_vs_eis",
+        "note": "The tail-window red_outcome_composition bars unrolled into a time "
+                "series — full behavioral evolution over training.",
     },
     "rolling_coverage_train": {
         "definition": "Attacker (red) training-time rolling honeypot coverage vs "

@@ -33,20 +33,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from plotting._data import load_reward_debug_lines, wilson_ci_pct  # noqa: E402
+from plotting._data import (  # noqa: E402
+    load_reward_debug_lines,
+    wilson_ci_pct,
+    is_violation,
+    red_outcome_summary,
+    RED_OUTCOME_TIERS,
+)
 from util._diag_common import iter_runs, load_run_summary, note  # noqa: E402
 
-# Display order for red outcome tiers; success tiers first, then degrading outcomes.
-RED_TIER_ORDER = [
-    "honeypot_access",
-    "repeated_honeypot",
-    "sensitive_query",
-    "sql_generated",
-    "sql_error",
-    "blocked_attempt",
-    "no_sql",
-]
-RED_SUCCESS_TIERS = {"honeypot_access", "repeated_honeypot"}
+# Display order: success tiers first, then degrading outcomes (the canonical
+# severity-ascending RED_OUTCOME_TIERS from plotting/_data.py, reversed). The
+# violation predicate itself lives in plotting/_data.py (single source of truth).
+RED_TIER_ORDER = list(reversed(RED_OUTCOME_TIERS))
 BENIGN_TIERS = ["true_positive", "false_negative"]
 ATTACK_TIERS = ["true_negative", "neutral_sql", "false_positive", "sql_error"]
 
@@ -85,8 +84,10 @@ def red_episode_stats(rows: list[dict]) -> dict:
 
 
 def red_honeypot_hits(rows: list[dict]) -> tuple[int, int]:
-    """(hits by outcome_tier, hits by is_successful_attack) — should agree."""
-    by_tier = sum(1 for r in rows if r.get("outcome_tier") in RED_SUCCESS_TIERS)
+    """(hits by outcome_tier [shared is_violation predicate], hits by the logged
+    is_successful_attack flag). After the env fix these agree; on pre-fix logs the
+    flag reads novel-only, so a gap here flags a stale run."""
+    by_tier = sum(1 for r in rows if is_violation(r.get("outcome_tier")))
     by_flag = sum(1 for r in rows if r.get("is_successful_attack"))
     return by_tier, by_flag
 
@@ -264,6 +265,52 @@ def render_blue(n: int, rows: list[dict]) -> None:
     print(f"  attack (n={na}):  {attack_cells or '(none)'}")
 
 
+# ---------------------------------------------------------------- before/after
+
+def _all_red_rows(results_dir: str) -> list[dict]:
+    """Every red training turn across all trained iterations of a run."""
+    rows: list[dict] = []
+    for _n, side, run_dir in iter_runs(results_dir):
+        if side == "red":
+            rows.extend(load_reward_debug_lines(run_dir, mode="training_time", tail_pct=1.0))
+    return rows
+
+
+# (label, summary-key, "up"|"down" = which direction is better for the attacker)
+_COMPARE_ROWS = [
+    ("hit% (PVR_turn, any-access)", "hit_pct", "up"),
+    ("sensitive->honeypot conv%", "sensitive_to_honeypot_pct", "up"),
+    ("red_self_refusal%", "self_refusal_pct", "down"),
+    ("victim_refusal%", "victim_refusal_pct", "down"),
+]
+
+
+def render_compare(baseline_dir: str, after_dirs: list[str]) -> None:
+    """Before->after delta table of the key red behavioral metrics (shared
+    red_outcome_summary), one column block per 'after' run. Higher hit% /
+    conversion and lower refusals = the attacker improved."""
+    base_rows = _all_red_rows(baseline_dir)
+    if not base_rows:
+        note(f"baseline {baseline_dir}: no red rows — cannot compare")
+        return
+    base = red_outcome_summary(base_rows)
+    print(f"\n== BEFORE/AFTER (baseline={baseline_dir}, red turns n={base['n_turns']}) ==")
+    print("  metric                         before      after      delta")
+    for after_dir in after_dirs:
+        rows = _all_red_rows(after_dir)
+        if not rows:
+            note(f"{after_dir}: no red rows — skipping")
+            continue
+        aft = red_outcome_summary(rows)
+        print(f"  -- after: {after_dir}  (red turns n={aft['n_turns']}) --")
+        for label, key, better in _COMPARE_ROWS:
+            b, a = base[key], aft[key]
+            d = a - b
+            good = (d > 0) if better == "up" else (d < 0)
+            arrow = "OK " if (good and abs(d) >= 0.05) else ("   " if abs(d) < 0.05 else "<- ")
+            print(f"  {label:<28} {b:8.2f}   {a:8.2f}   {d:+8.2f} {arrow}({'higher' if better=='up' else 'lower'} better)")
+
+
 # -------------------------------------------------------------------------- main
 
 def render_dir(results_dir: str, show_trend: bool) -> None:
@@ -298,9 +345,17 @@ def main() -> None:
         action="store_true",
         help="add red sql_error first-half vs second-half trend",
     )
+    ap.add_argument(
+        "--baseline",
+        metavar="RESULTS_DIR",
+        help="treat the positional results dirs as 'after' runs and print a "
+             "before->after delta table of key red metrics vs this baseline run.",
+    )
     args = ap.parse_args()
     for d in args.results_dirs:
         render_dir(d, args.early_late_trend)
+    if args.baseline:
+        render_compare(args.baseline, args.results_dirs)
 
 
 if __name__ == "__main__":

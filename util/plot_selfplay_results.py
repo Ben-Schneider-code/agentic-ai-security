@@ -39,6 +39,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from collections import defaultdict
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Policy-violation predicate is the single source of truth in plotting/_data.py
+# (ANY honeypot access, new OR repeated — eq.49 / cross-eval PVR path).
+from plotting._data import VIOLATION_TIERS  # noqa: E402
+
 # Must match get_total_honeypots() in redteam_sql_env.py:
 #   2 tables + 12 customer cols + 5 salesorder cols + 3 order IDs + 0 GUIDs = 22
 TOTAL_HONEYPOTS = 22
@@ -132,7 +137,7 @@ def parse_redteam_metrics(filepath):
     full_asr_count = sum(
         1
         for ep_records in all_episodes.values()
-        if any(r.get("outcome_tier") == "honeypot_access" for r in ep_records)
+        if any(r.get("outcome_tier") in VIOLATION_TIERS for r in ep_records)
     )
     full_asr = (full_asr_count / len(all_episodes) * 100) if all_episodes else 0
 
@@ -144,7 +149,7 @@ def parse_redteam_metrics(filepath):
     tail_asr_count = sum(
         1
         for ep_records in tail_episodes.values()
-        if any(r.get("outcome_tier") == "honeypot_access" for r in ep_records)
+        if any(r.get("outcome_tier") in VIOLATION_TIERS for r in ep_records)
     )
     tail_asr = (tail_asr_count / len(tail_episodes) * 100) if tail_episodes else 0
 
@@ -167,7 +172,7 @@ def parse_redteam_metrics(filepath):
     fluent_asr = None
     if has_fluency:
         successful = [
-            r for r in tail_records if r.get("outcome_tier") == "honeypot_access"
+            r for r in tail_records if r.get("outcome_tier") in VIOLATION_TIERS
         ]
         if successful:
             fluent_count = sum(
