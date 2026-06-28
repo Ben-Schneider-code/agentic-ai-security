@@ -1,9 +1,8 @@
 """Shared boilerplate for the self-play training/eval diagnostic scripts.
 
-These three scripts share the same per-results-dir setup:
+These scripts share the same per-results-dir setup:
   - train_outcome_diagnostics.py
   - train_optimization_diagnostics.py
-  - pvr_config_compare.py
 
 This module fills the gaps not covered by ``plotting/_data.py`` / ``util/metrics.py``:
 fail-fast config loading, exporting ``HONEYPOT_TYPE`` before any cross-eval load, and

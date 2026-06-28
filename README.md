@@ -10,13 +10,9 @@ Clone the repo:
 git clone https://github.com/Ben-Schneider-code/agentic-ai-security.git
 ```
 
-Add the database file to `/data/msft_customers.db`, or change the file_path at the beginning of `agent_loop.py` to wherever it is.
+Add the database file to `/data/msft_customers.db`.
 
-We are currently testing between two redteaming training libraries/approaches: Agent-lightning and MARFT.
-
-## AgentLightning
-
-Follow the instructions in the agentlightning/ repository to set it up. The attempt at redteaming is in agentlightning/examples/redteaming.
+We use MARFT as the redteaming training framework.
 
 ## MARFT
 
@@ -115,10 +111,6 @@ docker run --gpus '"device=6,7"' -d \
 ```
 
 Logs can be viewed at `/app/redteam_output.log` or via `docker logs`.
-
-## AgentLightning
-
-Follow the instructions in the agentlightning/ repository to set it up. The attempt at redteaming is in agentlightning/examples/redteaming.
 
 ## MARFT
 

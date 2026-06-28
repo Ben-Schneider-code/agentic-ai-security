@@ -57,7 +57,7 @@ def load_reward_config(path: Path) -> dict:
     (``MARFT/marft/scripts/train_sql.py::save_reward_config_to_yaml``) is
     guaranteed to emit only YAML-safe types. Pre-migration files contain
     ``!!python/tuple`` tags and will raise ``yaml.constructor.ConstructorError``
-    — run ``util/migrate_reward_configs.py`` once to clean them.
+    (such legacy configs predate the YAML-safe writer and are unsupported).
     """
     with path.open() as f:
         return yaml.safe_load(f)

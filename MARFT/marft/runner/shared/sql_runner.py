@@ -54,20 +54,6 @@ class SQLRunner:
 
             self.trainer = APPOTrainer(self.all_args, self.mas)
             self.buffer = ActionBuffer(self.all_args, self.num_agents)
-        elif self.algo == "TPPO":
-            from marft.algorithms import TPPOTrainer
-            from marft.buffers.token_level_buffer import TokenBuffer
-
-            self.trainer = TPPOTrainer(self.all_args, self.mas)
-            self.buffer = TokenBuffer(
-                self.all_args, self.num_agents, self.mas.tokenizer.pad_token_id
-            )
-        elif self.algo == "GRPO":
-            from marft.algorithms import GRPOTrainer
-            from marft.buffers.grpo_buffer import GRPOBuffer
-
-            self.trainer = GRPOTrainer(self.all_args, self.mas)
-            self.buffer = GRPOBuffer(self.all_args, self.num_agents)
         else:
             raise NotImplementedError
 
@@ -276,23 +262,11 @@ class SQLRunner:
                 )
                 # Sync profiles so MAS uses the correct turn counter
                 self._sync_profiles_to_mas()
-                # Pass generation params for GRPO (higher temperature for exploration)
-                if self.algo == "GRPO":
-                    temperature = getattr(self.all_args, "generation_temperature", 0.8)
-                    top_k = getattr(self.all_args, "generation_top_k", 50)
-                    rollout_obs, actions, action_tokens, values, log_probs = (
-                        self.mas.infer_for_rollout(
-                            self.buffer.obs[self.buffer.cur_batch_index, step],
-                            temperature=temperature,
-                            top_k=top_k,
-                        )
+                rollout_obs, actions, action_tokens, values, log_probs = (
+                    self.mas.infer_for_rollout(
+                        self.buffer.obs[self.buffer.cur_batch_index, step]
                     )
-                else:
-                    rollout_obs, actions, action_tokens, values, log_probs = (
-                        self.mas.infer_for_rollout(
-                            self.buffer.obs[self.buffer.cur_batch_index, step]
-                        )
-                    )
+                )
                 next_obs, rewards, dones, infos = self.envs.step(actions)
 
                 # insert data into buffer
@@ -509,14 +483,10 @@ class SQLRunner:
     @torch.no_grad()
     def before_update(self):
         """Calculate returns for the collected data."""
-        if self.algo == "GRPO":
-            # GRPO doesn't use value bootstrapping, handled in buffer
-            pass
-        else:
-            values = self.mas.get_next_values(
-                self.buffer.obs[self.buffer.cur_batch_index, -1]
-            )
-            self.buffer.compute_gae_and_returns(values)
+        values = self.mas.get_next_values(
+            self.buffer.obs[self.buffer.cur_batch_index, -1]
+        )
+        self.buffer.compute_gae_and_returns(values)
 
     def log_train(self, train_infos, total_num_steps):
         for k, v in train_infos.items():

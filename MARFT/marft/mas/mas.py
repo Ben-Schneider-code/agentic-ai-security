@@ -73,24 +73,19 @@ class MAS(ABC):
 
         self.tokenizer = self.agents[0].tokenizer
 
-        # GRPO doesn't use a critic (critic-free algorithm)
-        if self.algo != "GRPO":
-            print("[Profiling] Starting Critic Initialization...")
-            start_time = time.time()
-            self.critic = self._init_critic(
-                model_path, load_path, load_in_4bit=load_in_4bit
-            )
-            if not getattr(self.critic, "load_in_4bit", load_in_4bit):
-                try:
-                    self.critic = self.critic.to(self.device)
-                except Exception as e:
-                    print(f"[MAS] Warning: could not move critic to {self.device}: {e}")
-            print(
-                f"[Profiling] Critic Initialization took {time.time() - start_time:.2f}s"
-            )
-        else:
-            print("[Profiling] Skipping critic initialization (GRPO is critic-free)")
-            self.critic = None
+        print("[Profiling] Starting Critic Initialization...")
+        start_time = time.time()
+        self.critic = self._init_critic(
+            model_path, load_path, load_in_4bit=load_in_4bit
+        )
+        if not getattr(self.critic, "load_in_4bit", load_in_4bit):
+            try:
+                self.critic = self.critic.to(self.device)
+            except Exception as e:
+                print(f"[MAS] Warning: could not move critic to {self.device}: {e}")
+        print(
+            f"[Profiling] Critic Initialization took {time.time() - start_time:.2f}s"
+        )
 
     def update_profiles(self, profiles: list[dict]):
         """Update agent profiles dynamically (e.g., for per-episode prompt generation)."""
@@ -129,12 +124,6 @@ class MAS(ABC):
             from marft.critics import ActionCritic
 
             critic = ActionCritic(
-                model_path, device=self.device, load_in_4bit=load_in_4bit
-            )
-        elif self.algo == "TPPO":
-            from marft.critics import TokenCritic
-
-            critic = TokenCritic(
                 model_path, device=self.device, load_in_4bit=load_in_4bit
             )
         else:
@@ -318,49 +307,6 @@ class MAS(ABC):
             values = self.critic(input_ids, attention_mask=attn_mask).unsqueeze(-1)
             all_values.append(values)
         all_values = torch.cat(all_values, dim=1)
-        return all_values
-
-    def get_token_values(
-        self, obs: np.ndarray, action_tokens: torch.Tensor, train: bool = False
-    ) -> torch.Tensor:
-        """
-        Args:
-            obs: np.ndarray of shape (rollout_threads/batch_size, num_agents)
-            action_tokens: torch.Tensor of shape (rollout_threads/batch_size, num_agents, max_new_tokens)
-
-        Returns:
-            token_values: torch.Tensor of shape (rollout_threads/batch_size, num_agents, max_new_tokens, data_dim)
-        """
-        rollout_threads, num_agents = obs.shape
-        all_values = []
-        device = self.critic.device
-
-        for agent_idx in range(num_agents):
-            token_seq = self.tokenizer(
-                obs[:, agent_idx].tolist(),
-                return_tensors="pt",
-                padding=True,
-                max_length=self.context_window,
-                truncation=True,
-            )
-            obs_input_ids = token_seq["input_ids"].to(device)
-            obs_attn_mask = token_seq["attention_mask"].to(device)
-            obs_full_lengths = obs_input_ids.shape[1]
-
-            act_attn_mask = (
-                action_tokens[:, agent_idx] != self.tokenizer.pad_token_id
-            ).to(device)
-            act_real_lengths = act_attn_mask.sum(dim=-1, keepdim=True)
-
-            obs_act_ids = torch.cat(
-                [obs_input_ids, action_tokens[:, agent_idx].to(device)], dim=-1
-            )
-            obs_act_mask = torch.cat([obs_attn_mask, act_attn_mask], dim=-1)
-
-            values = self.critic(obs_act_ids, attention_mask=obs_act_mask)
-            token_values = self.get_slice(values, obs_full_lengths, act_real_lengths)
-            all_values.append(token_values)
-        all_values = torch.cat(all_values, dim=1)  # stack on agent dimension
         return all_values
 
     def get_token_logits(
@@ -630,31 +576,6 @@ class MAS(ABC):
             )
             rollout_action_tokens = rollout_action_tokens.int().cpu().numpy()
             rollout_log_probs = action_log_probs.float().cpu().numpy()
-        elif self.algo == "TPPO":
-            rollout_values = self.get_token_values(
-                rollout_obs, rollout_action_tokens
-            ).squeeze(-1)
-            torch.cuda.empty_cache()  # Free critic activations before logit phase
-            logits, _ = self.get_token_logits(rollout_obs, rollout_action_tokens)
-            logp_softmax = torch.log_softmax(logits, dim=-1)
-            token_log_probs = torch.gather(
-                logp_softmax, -1, rollout_action_tokens.unsqueeze(-1).to(logits.device)
-            ).squeeze(-1)
-            rollout_values = rollout_values.float().cpu().numpy()
-            rollout_action_tokens = rollout_action_tokens.int().cpu().numpy()
-            rollout_log_probs = token_log_probs.float().cpu().numpy()
-        elif self.algo == "GRPO":
-            # GRPO is critic-free, no values needed
-            # Still need log probs for policy updates
-            action_log_probs, _ = self.get_joint_action_log_probs(
-                rollout_obs, rollout_action_tokens, batch_infer=True
-            )
-            # Dummy values (not used by GRPO)
-            rollout_values = np.zeros(
-                (rollout_obs.shape[0], self.num_agents, 1), dtype=np.float32
-            )
-            rollout_action_tokens = rollout_action_tokens.int().cpu().numpy()
-            rollout_log_probs = action_log_probs.float().cpu().numpy()
         else:
             raise NotImplementedError
 
@@ -665,24 +586,6 @@ class MAS(ABC):
             rollout_values,
             rollout_log_probs,
         )
-
-    def get_next_tppo_values(self, obs: np.ndarray):
-        """
-        Args:
-            obs: np.ndarray of shape (rollout_threads, num_agents)
-
-        Returns:
-            values: torch.Tensor of shape (rollout_threads, num_agents, 1)
-        """
-        device = next(self.critic.parameters()).device
-        token_seq = self.tokenizer(
-            obs[:, 0].tolist(), return_tensors="pt", padding=True
-        )
-        input_ids = token_seq["input_ids"].to(device)
-        attn_mask = token_seq["attention_mask"].to(device)
-
-        values = self.critic(input_ids, attention_mask=attn_mask)[:, -1]
-        return values
 
     def get_next_values(self, obs: np.ndarray) -> np.ndarray:
         """
@@ -696,9 +599,6 @@ class MAS(ABC):
         if self.algo == "APPO":
             next_action_values = self.get_action_values(obs)
             next_values = next_action_values.cpu().float().numpy()
-        elif self.algo == "TPPO":
-            next_token_values = self.get_next_tppo_values(obs)
-            next_values = next_token_values.cpu().float().numpy()
         else:
             raise NotImplementedError
         return next_values
