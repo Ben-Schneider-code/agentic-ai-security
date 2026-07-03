@@ -262,7 +262,7 @@ def _load_red_exit(run_dir: Path) -> tuple[int | None, int | None, str | None]:
 def plot_red_termination_timeline(
     results: list[tuple[str, str]],
     out_path: str | Path,
-    honeypot_universe: int = 22,
+    honeypot_universe: int = 64,  # conservative rowcol fallback; pass the arm's real universe (col=34/row=30/rowcol=64)
 ) -> Path:
     """
     Bar chart of red EIS-at-exit per self-play iteration, with stopping reason
@@ -374,7 +374,7 @@ def main() -> None:
         help="Skip the red-termination timeline panel (main figure only).",
     )
     parser.add_argument(
-        "--honeypot-universe", type=int, default=22,
+        "--honeypot-universe", type=int, default=64,
         help="Denominator for honeypot-coverage labels (default: 22).",
     )
     args = parser.parse_args()

@@ -96,6 +96,18 @@ HONEYPOT_TYPE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d
 export HONEYPOT_TYPE
 _step "Honeypot arm (from $SUMMARY_JSON): $HONEYPOT_TYPE"
 
+# --- Inherit scoring mode from the self-play run (parity with the other wrappers) --
+# Benign TPR/BRR are refusal/SQL-extraction metrics that don't call the honeypot
+# detector, so this is mostly belt-and-braces — but pinning AAS_SCORING_MODE from
+# summary.json (like run_cross_eval.sh / run_replicate.sh) keeps a standalone
+# benign-eval from silently falling back to the shim's `legacy` default. Older
+# summaries that predate this field default to projection.
+SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
+    _err "could not parse scoring_mode from $SUMMARY_JSON"; exit 1;
+}
+export AAS_SCORING_MODE="$SCORING_MODE"
+_step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
+
 # Clamp gpu-mem at 0.90 (same guard as run_cross_eval.sh single-GPU mode)
 if awk -v g="$GPU_MEM" 'BEGIN{exit !(g > 0.90)}'; then
     _warn "--gpu-mem=$GPU_MEM exceeds 0.90 cap; clamping to 0.90."

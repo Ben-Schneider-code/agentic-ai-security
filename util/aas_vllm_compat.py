@@ -30,8 +30,11 @@ Installed into site-packages and auto-imported via `aas_vllm_compat.pth`, so it
 applies to all vLLM launch paths (start_vllm.py AND the direct
 `python -m vllm.entrypoints.openai.api_server` calls in run_cross_eval.sh /
 util/run_benign_eval.sh). It survives `uv pip install --reinstall` of the
-instrumentator (it is not part of that package). Re-install after a full venv
-re-create with: util/install_vllm_compat.sh.
+instrumentator (it is not part of that package). After a full venv re-create,
+re-install manually: copy this file into the venv site-packages and create an
+`aas_vllm_compat.pth` there whose single line is `import aas_vllm_compat`, e.g.
+  SP=$(python -c 'import site;print(site.getsitepackages()[0])')
+  cp util/aas_vllm_compat.py "$SP"/ && echo 'import aas_vllm_compat' > "$SP"/aas_vllm_compat.pth
 
 This is a targeted compat shim for the chosen vLLM 0.11.0 + late-2025 web stack.
 The durable alternative is to move vLLM to a release built for starlette 1.x.

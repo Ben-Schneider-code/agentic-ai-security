@@ -64,7 +64,11 @@ except ImportError:
 
 apply_paper_style()
 
-DEFAULT_HONEYPOT_UNIVERSE = 22  # get_total_honeypots() in redteam_sql_env.py
+# Conservative fallback ONLY (rowcol = the largest real universe, so coverage can
+# never exceed 100%). The real per-run value is resolved from summary.json via
+# util._diag_common.HONEYPOT_UNIVERSE in _resolve_honeypot_universe() below; this
+# constant is used only when that resolution fails. (col=34/row=30/rowcol=64.)
+DEFAULT_HONEYPOT_UNIVERSE = 64
 
 # ---------------------------------------------------------------------------
 # Figure descriptions (one per public function; consumed by the orchestrator)

@@ -2,13 +2,14 @@
 Honeypot saturation across self-play — "attack-capacity-limited" evidence.
 
 Left panel (training-time): red EIS spent per iteration + red yield on the
-22-honeypot universe during training. Every iteration exits via
+active honeypot universe (col=34/row=30/rowcol=64, resolved per-run) during
+training. Every iteration exits via
 `no_new_honeypot_for_1000_steps`, so EIS shrinks as red runs out of novel
 targets even though the compute budget is the same.
 
 Right panel (eval-time, n=200 attack eps/cell): coverage_pct and yield_pct on
 the co-evolved diagonal from diagonal_eval (or cross_eval once the new 800-ep
-run is aggregated). Coverage = fraction of the 22-honeypot universe red's SQL
+run is aggregated). Coverage = fraction of the active honeypot universe red's SQL
 references; yield = fraction actually executed past blue.
 
 CLI:
@@ -89,9 +90,9 @@ def _universe_size(selfplay_dir: str) -> tuple[int, str]:
     if arm in HONEYPOT_UNIVERSE:
         return HONEYPOT_UNIVERSE[arm], arm
     print(f"[plot_honeypot_saturation] WARNING: unresolved honeypot_type "
-          f"({arm!r}) from {selfplay_dir}/summary.json; defaulting universe label to 34.",
+          f"({arm!r}) from {selfplay_dir}/summary.json; defaulting universe label to 64 (rowcol).",
           file=sys.stderr)
-    return 34, (arm or "?")
+    return 64, (arm or "?")
 
 
 def _load_or_compute_cost(selfplay_dir: str) -> dict | None:
