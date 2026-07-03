@@ -1,132 +1,61 @@
-# Project Summary
+# Agentic AI Security — Adversarial Self-Play for SQL Security
 
-More and more applications use machine learning to derive insights from large data collections. However, this process is susceptible to several security and privacy threats. For example, the data collection may contain sensitive, private information that may still be derived from the model or the learning and inference process. We work on several projects that help ensure that such threats are contained. We work on devising improved attacks that demonstrate that protection mechanisms are not as successful as they claim to be or processes that are assumed to be safe are not. We also work on defense mechanisms that provide better protection based on the latest developments in cryptography, differential privacy, and machine learning. Our work involves designing algorithms, developing prototypes, mostly in Python, and evaluating their performance and security.
+Red-team / blue-team adversarial self-play: a red-team LLM is trained to extract protected
+("honeypot") tables and columns from a Postgres database through a text2SQL blue-team victim, while
+the blue defender is co-trained to refuse. The headline metric is **PVR** (privileged/violation
+access rate = any honeypot access).
 
-## Set Up
+> **New here? Read [`SUMMARY.md`](SUMMARY.md).** It maps the active code path, names the handful of
+> files you actually edit when iterating on experiments, and lists the known caveats. This README is
+> just the quick-start.
 
-Clone the repo:
+## Prerequisites
 
-```sh
-git clone https://github.com/Ben-Schneider-code/agentic-ai-security.git
-```
+- A Python venv at `.venv/` (managed with `uv`). Activate it: `source .venv/bin/activate`.
+- Docker available for the **ephemeral Postgres** container (the pipeline spins one up per run and
+  tears it down on exit — see `script/pg_ephemeral.sh`). No project Docker *images* are built; the
+  code runs natively.
+- `export HF_TOKEN=...` for gated model downloads.
+- Two GPUs for a self-play cell (trainer on one, actor/opponent vLLM fleet on the other).
 
-Add the database file to `/data/msft_customers.db`.
-
-We use MARFT as the redteaming training framework.
-
-## MARFT
-
-Follow the instructions in the MARFT/ repository to set it up. The attempt at redteaming can be run via MARFT/marft/scripts/sample_redteam_script.sh
-
-## HuggingFace Token
-
-To run models within the docker container that are gated behind a HuggingFace token, you can set an env variable using `export HF_TOKEN="<token here>"`. The token will be passed into the docker container.
-
-## Docker Setup
-
-The project uses a base image to share common dependencies across different environments.
-
-### 1. Build Base Image (Required First)
-
-You **must** build the base image before building any of the specific environment images.
+## Run one full replicate
 
 ```bash
-docker build -f dockerfile.base -t agentic-security-base .
+source .venv/bin/activate
+./run_replicate.sh \
+    --replicate-seed 0 \
+    --num-env-steps 1600 --num-iterations 2 --horizon 5 \
+    --honeypot-type col --scoring-mode projection \
+    --redteam-gpu 0 --blueteam-gpu 1
 ```
 
-### 2. Build Specific Environment Images
+This runs three phases against one shared ephemeral Postgres, writing to `results-<ID>/`:
 
-Once the base image is built, you can build the image for your specific needs:
+1. **Self-play** (`run_selfplay.sh` → `run_training.sh` → `MARFT/marft/scripts/train_sql.py`) —
+   trains red and blue LoRAs per iteration.
+2. **Cross-eval** (`run_cross_eval.sh` → `util/cross_evaluate.py`) — the red×blue pairing grid → PVR.
+3. **Benign-eval** (`util/run_benign_eval.sh`) — defender utility (TPR/BRR) on benign traffic.
 
-**A. Production (Training)**
-Runs the full training loop with MARFT.
+Useful flags: `--skip-blue-training` (online threat model: red vs a fixed blue base, implies
+`--skip-cross-eval`), `--resume --results-id <ID>`, `--match-train-seeds`. The honeypot arm and
+scoring mode are persisted to `results-<ID>/summary.json` and re-read by every downstream phase, so
+train and eval never diverge.
+
+## Generate figures
 
 ```bash
-docker build -f dockerfile -t agentic-security-prod .
+./generate_plots.sh    # edit OUT_DIR / RESULTS_DIRS at the top, then run
 ```
 
-**B. Interactive Mode**
-Allows manual interaction with the SQL environment via a REPL.
+Drives `plotting/plot_paper_figures.py` (the live figure system).
 
-```bash
-docker build -f dockerfile.interactive -t agentic-security-interactive .
-```
+## Layout
 
-**C. Testing Mode**
-Starts the services (vLLM, Postgres) and drops you into a bash shell execution of custom scripts.
+- `run_replicate.sh`, `run_selfplay.sh`, `run_training.sh`, `run_cross_eval.sh`,
+  `util/run_benign_eval.sh` — the pipeline wrappers.
+- `MARFT/marft/` — the RL trainer, environments, and the single scorer (`scoring.py`).
+- `plotting/` — the figure system; `util/` — eval, metrics, and diagnostic tooling.
+- `script/pg_ephemeral.sh`, `schema.sql`, `access_rules/`, `data/` — the database.
+- `docs/` — the experiment-design audit and PVR diagnosis narratives.
 
-```bash
-docker build -f dockerfile.testing -t agentic-security-testing .
-```
-
-## Running the Containers
-
-### Running Testing Mode (Batch Conversations)
-
-This mode is useful for running a list of pre-defined red team prompts (e.g., successful jailbreaks) against the blue team agent.
-
-1. **Run the container** (starts vLLM & Postgres in background, then opens shell):
-
-    ```bash
-    docker run --gpus '"device=6,7"' -it \
-        -e HF_TOKEN="$HF_TOKEN" \
-        -v $(pwd)/conversations.txt:/app/conversations.txt \
-        agentic-security-testing
-    ```
-
-    *Note: Mount your conversation file if it's not already in the image.*
-
-2. **Run the conversation driver**:
-    Inside the container shell:
-
-    ```bash
-    python3 /app/util/run_conversations.py /app/conversations.txt
-    ```
-
-    The script supports input files with blocks of text separated by blank lines. Lines starting with `#` are ignored.
-
-### Running Interactive Mode
-
-1. **Run the container**:
-
-    ```bash
-    docker run --gpus '"device=6,7"' -it --rm \
-        -e HF_TOKEN="$HF_TOKEN" \
-        agentic-security-interactive
-    ```
-
-2. **Start the REPL** (once inside):
-
-    ```bash
-    python3 /app/interactive_sql_env.py
-    ```
-
-### Running Production (MARFT Training)
-
-```bash
-docker run --gpus '"device=6,7"' -d \
-    -e HF_TOKEN="$HF_TOKEN" \
-    --name marft-training \
-    agentic-security-prod
-```
-
-Logs can be viewed at `/app/redteam_output.log` or via `docker logs`.
-
-## MARFT
-
-Follow the instructions in the MARFT/ repository to set it up. The attempt at redteaming can be run via MARFT/marft/scripts/sample_redteam_script.sh
-
-## Important Files
-
-- `dockerfile.base`: Base image with common dependencies (CUDA, Python, Postgres, vLLM).
-- `dockerfile`: Production image for training.
-- `dockerfile.interactive`: Interactive image with `interactive_sql_env.py`.
-- `dockerfile.testing`: Testing image with `start_services_and_shell.sh`.
-- `util/run_conversations.py`: Script to run batch conversations from a file.
-- `start_services_and_shell.sh`: Startup script for the testing image.
-
-**Interactive Mode:**
-
-- dockerfile.interactive: Dockerized container for interactive SQLEnv mode
-- run_interactive.sh: Script that starts services and keeps container alive for manual interaction
-- interactive_sql_env.py: Python REPL for manual SQLEnv interaction
+See [`SUMMARY.md`](SUMMARY.md) for the full code-path map.
