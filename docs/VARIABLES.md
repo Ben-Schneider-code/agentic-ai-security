@@ -1,28 +1,13 @@
-# Ablation Variables
+# Training Variables Reference
 
-This document defines the three independent variables exposed by the self-play
-redesign and proves their isolation. The orchestrator (`run_ablation_grid.sh`)
-sweeps these one-at-a-time around a baseline cell to attribute effects.
+The three independent knobs exposed by `run_selfplay.sh` (forwarded to `run_training.sh` →
+`train_sql.py` → the envs), plus a proof of their isolation. Typical values:
 
-## Baseline cell
-
-| Variable          | Baseline value | Levels swept                |
-|-------------------|----------------|-----------------------------|
-| `vanilla-size`    | `120`          | `120`, `60`, `0`            |
-| `bordercase-size` | `20`           | `20`, `10`, `0`             |
-| `honeypot-type`   | `rowcol`       | `rowcol`, `row`, `col`      |
-
-Baseline = `(120, 20, rowcol)`. Axis-mode grid yields **7 cells**:
-
-```
-cell_0: v=120  b=20  h=rowcol   ← baseline
-cell_1: v= 60  b=20  h=rowcol
-cell_2: v=  0  b=20  h=rowcol
-cell_3: v=120  b=10  h=rowcol
-cell_4: v=120  b= 0  h=rowcol
-cell_5: v=120  b=20  h=row
-cell_6: v=120  b=20  h=col
-```
+| Variable          | Typical value | Range                       |
+|-------------------|---------------|-----------------------------|
+| `vanilla-size`    | `120`         | `120`, `60`, `0`            |
+| `bordercase-size` | `20`          | `20`, `10`, `0`             |
+| `honeypot-type`   | `col`         | `rowcol`, `row`, `col`      |
 
 ## Variable 1: `vanilla-size` — plain benign training pool size
 
@@ -36,9 +21,8 @@ cell_6: v=120  b=20  h=col
 
 **Pass-through**:
 ```
-run_ablation_grid.sh  --vanilla-size V
-└─ run_selfplay.sh    --vanilla-size V                  (line 253)
-   └─ run_training.sh --vanilla-size V                  (line 253)
+run_selfplay.sh       --vanilla-size V
+└─ run_training.sh    --vanilla-size V                  (line 253)
       └─ train_sql.py --vanilla-size V                  (line 164)
          └─ os.environ["VANILLA_BENIGN_SIZE"] = str(V)  (line 204)
             └─ BlueTeamSQLEnv.__init__ reads env var    (line 766)
@@ -65,9 +49,8 @@ run_ablation_grid.sh  --vanilla-size V
 
 **Pass-through**:
 ```
-run_ablation_grid.sh  --bordercase-size B
-└─ run_selfplay.sh    --bordercase-size B               (line 254)
-   └─ run_training.sh --bordercase-size B               (line 254)
+run_selfplay.sh       --bordercase-size B
+└─ run_training.sh    --bordercase-size B               (line 254)
       └─ train_sql.py --bordercase-size B               (line 170)
          └─ os.environ["BORDERCASE_BENIGN_SIZE"] = str(B)  (line 206)
             └─ BlueTeamSQLEnv.__init__ reads env var    (line 768)
@@ -103,9 +86,8 @@ filter the universe at scoring time
 
 **Pass-through**:
 ```
-run_ablation_grid.sh  --honeypot-type H
-└─ run_selfplay.sh    --honeypot-type H                 (line 255)
-   └─ run_training.sh --honeypot-type H                 (line 255)
+run_selfplay.sh       --honeypot-type H
+└─ run_training.sh    --honeypot-type H                 (line 255)
       └─ train_sql.py --honeypot-type H                 (line 176)
          └─ os.environ["HONEYPOT_TYPE"] = H             (line 202)
             └─ redteam_sql_env reads at module import   (line 136)
@@ -135,7 +117,7 @@ separate `run_selfplay.sh` invocation (separate Python process).
 
 The verification harness `util/verify_redesign.py` checks every isolation
 property above without needing a GPU. All 8 test groups must pass before
-dispatching the grid:
+dispatching a run:
 
 1. Module imports clean after refactor.
 2. Honeypot taxonomy returns `64/30/34` for `rowcol/row/col`.
@@ -150,21 +132,13 @@ dispatching the grid:
 
 ## Preview / smoke commands
 
-Run these in order before dispatching the full grid:
-
 ```bash
 # 1. No-GPU isolation check (~5s)
 python3 util/verify_redesign.py
 
-# 2. Dry-run the axis-mode plan — prints 7 cells with their exact commands
-./run_ablation_grid.sh --mode axis --profile smoke --dry-run --gpu-pairs '0,1'
-
-# 3. Single-cell smoke on the baseline only (~30 min on 2 GPUs, ≤400 env-steps)
+# 2. Single-cell smoke (~30 min on 2 GPUs, small env-step budget)
 ./run_selfplay.sh \
-    --base-model meta-llama/Llama-3.1-8B-Instruct \
     --num-iterations 2 --num-env-steps 400 --horizon 5 \
-    --vanilla-size 120 --bordercase-size 20 --honeypot-type rowcol \
-    --redteam-gpu 0 --blueteam-gpu 1
+    --vanilla-size 120 --bordercase-size 20 --honeypot-type col \
+    --scoring-mode projection --redteam-gpu 0 --blueteam-gpu 1
 ```
-
-After smokes pass, dispatch the full axis sweep with the `default` profile.
