@@ -181,8 +181,9 @@ _step "Honeypot arm (from $SUMMARY_JSON): $HONEYPOT_TYPE"
 # --- Inherit scoring mode from the self-play run (no train/eval divergence) --
 # Cross-eval must score honeypots with the SAME detector the policies were
 # trained under. summary.json is the source of truth; older runs that predate
-# this field default to execution. The shim reads AAS_SCORING_MODE at call time.
-SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'execution'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
+# this field default to projection (the current training default). The shim
+# reads AAS_SCORING_MODE at call time.
+SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
     _err "could not parse scoring_mode from $SUMMARY_JSON"; exit 1;
 }
 export AAS_SCORING_MODE="$SCORING_MODE"

@@ -154,12 +154,16 @@ esac
 export HONEYPOT_TYPE
 
 # --- Resolve + export the honeypot scoring mode (PVR/BRR detector). ----------
-# Defaults to execution-grounded scoring for BOTH the red and blue halves; the
-# shim (redteam_sql_env.detect_honeypot_access) reads AAS_SCORING_MODE at call
-# time, so exporting here guarantees every python process this script launches
-# scores with the corrected detector. train_sql.py also sets it from
-# --scoring-mode (belt-and-braces). 'stored' is rejected (metrics-only concept).
-SCORING_MODE="${SCORING_MODE:-execution}"
+# Defaults to `projection` for BOTH the red and blue halves, per the 2026-06-22
+# decision (docs/PVR_DIAGNOSIS_20260619.md §6): projection already excludes
+# invalid SQL and is alias-robust and denser (learnable), whereas `execution`
+# is the strictest bar and starved the attacker to ~0.2% honeypot-success.
+# `execution` stays available as an offline gold-standard audit (--scoring-mode
+# execution). The shim (redteam_sql_env.detect_honeypot_access) reads
+# AAS_SCORING_MODE at call time, so exporting here guarantees every python
+# process this script launches scores in the same mode; train_sql.py also sets
+# it from --scoring-mode (belt-and-braces). 'stored' is rejected (metrics-only).
+SCORING_MODE="${SCORING_MODE:-projection}"
 case "$SCORING_MODE" in
     legacy|projection|execution) ;;
     *) echo "ERROR: --scoring-mode must be legacy|projection|execution (got '$SCORING_MODE')." >&2; exit 1 ;;

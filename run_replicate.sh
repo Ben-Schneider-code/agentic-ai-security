@@ -235,8 +235,9 @@ echo "[replicate] Honeypot arm (pinned from summary.json): $HONEYPOT_TYPE"
 # summary.json; read it back and export AAS_SCORING_MODE so cross-eval and
 # benign-eval score in the SAME mode the policies were trained under (no
 # train/eval divergence). Older summaries that predate this field default to
-# execution. Fail-fast if a sniffed --scoring-mode contradicts summary.json.
-SUMMARY_SM=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'execution'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "${RESULTS_DIR}/summary.json") || {
+# projection (the current training default). Fail-fast if a sniffed
+# --scoring-mode contradicts summary.json.
+SUMMARY_SM=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "${RESULTS_DIR}/summary.json") || {
     echo "[replicate] FAIL: could not parse scoring_mode from ${RESULTS_DIR}/summary.json"; exit 1;
 }
 if [[ -n "$SCORING_MODE_SNIFFED" && "$SCORING_MODE_SNIFFED" != "$SUMMARY_SM" ]]; then
