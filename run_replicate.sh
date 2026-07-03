@@ -28,6 +28,11 @@
 #   --skip-cross-benign   Skip only the benign-only sub-phase inside Phase 2
 #                         cross-eval (forwarded as --skip-benign-only; no
 #                         cross_eval/benign_only/ dir is produced).
+#   --skip-cross-eval     Skip Phase 2 entirely (no cross_eval/ dir). The ONLINE
+#                         threat model needs no offline cross-eval.
+#   --skip-blue-training  Forwarded to run_selfplay.sh: train red only against the
+#                         FIXED blue base (no defender updates). Implies
+#                         --skip-cross-eval (no blue checkpoints exist to pair).
 
 set -e
 set -o pipefail
@@ -43,6 +48,8 @@ SCORING_MODE_SNIFFED=""
 MATCH_TRAIN_SEEDS=false
 SKIP_BENIGN_EVAL=false
 SKIP_CROSS_BENIGN=false
+SKIP_CROSS_EVAL=false
+SKIP_BLUE_TRAINING=false
 
 source .venv/bin/activate
 
@@ -72,8 +79,18 @@ for ((i=0; i<${#args[@]}; i++)); do
         --match-train-seeds) MATCH_TRAIN_SEEDS=true ;;
         --skip-benign-eval)  SKIP_BENIGN_EVAL=true ;;
         --skip-cross-benign) SKIP_CROSS_BENIGN=true ;;
+        --skip-cross-eval)   SKIP_CROSS_EVAL=true ;;
+        # Sniffed only (NOT consumed): forwarded to run_selfplay.sh below.
+        --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
     esac
 done
+
+# A fixed-blue (red-only) run produces no blue checkpoints, so there is nothing
+# for cross-eval to pair — skipping blue training implies skipping cross-eval.
+if [[ "$SKIP_BLUE_TRAINING" == "true" && "$SKIP_CROSS_EVAL" != "true" ]]; then
+    echo "[replicate] --skip-blue-training set → also skipping cross-eval (no blue checkpoints to pair)."
+    SKIP_CROSS_EVAL=true
+fi
 
 if [[ "$RESUME" == "true" && -z "$RESULTS_ID_OVERRIDE" ]]; then
     echo "ERROR: --resume requires --results-id <id> (the cell to resume into)." >&2
@@ -145,8 +162,10 @@ if [[ "$RESUME" == "true" ]]; then
     N_ITERS=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['num_iterations'])" "$CANDIDATE_DIR/summary.json")
     SELFPLAY_COMPLETE=true
     MISSING=""
+    REQUIRED_TEAMS=(redteam blueteam)
+    [[ "$SKIP_BLUE_TRAINING" == "true" ]] && REQUIRED_TEAMS=(redteam)
     for i in $(seq 1 "$N_ITERS"); do
-        for team in redteam blueteam; do
+        for team in "${REQUIRED_TEAMS[@]}"; do
             if [[ ! -f "$CANDIDATE_DIR/iter_${i}/${team}/.success" ]]; then
                 SELFPLAY_COMPLETE=false
                 MISSING="iter_${i}/${team}"
@@ -178,6 +197,9 @@ if [[ -z "$RESULTS_DIR" ]]; then
         [[ "${args[$i]}" == "--match-train-seeds" ]] && continue
         [[ "${args[$i]}" == "--skip-benign-eval" ]] && continue
         [[ "${args[$i]}" == "--skip-cross-benign" ]] && continue
+        [[ "${args[$i]}" == "--skip-cross-eval" ]] && continue
+        # NOTE: --skip-blue-training is intentionally NOT filtered — it is a
+        # run_selfplay.sh flag and must be forwarded.
         SELFPLAY_ARGS+=("${args[$i]}")
     done
     [[ -z "$RESULTS_ID_OVERRIDE" ]] && SELFPLAY_ARGS+=(--results-id "$AAS_RUN_ID")
@@ -236,21 +258,25 @@ echo "[replicate] Blue base model (for benign-eval): $BLUE_BASE_MODEL"
 # --match-train-seeds (when set) makes cross-eval read red_seed from
 # summary.json so its red-team prompt RNG lineage matches training. Default
 # off → cross-eval uses --seed as an independent draw from the same dataset.
-CROSS_EXTRA=()
-[[ "$MATCH_TRAIN_SEEDS" == "true" ]] && CROSS_EXTRA+=(--match-train-seeds)
-[[ "$SKIP_CROSS_BENIGN" == "true" ]] && CROSS_EXTRA+=(--skip-benign-only)
-echo "[replicate] Phase 2/3: cross-eval (match-train-seeds=$MATCH_TRAIN_SEEDS, skip-cross-benign=$SKIP_CROSS_BENIGN)"
-./run_cross_eval.sh \
-    --selfplay-dir "$RESULTS_DIR" \
-    --base-model   "$BASE_MODEL" \
-    --red-gpu  "$RED_GPU" \
-    --blue-gpu "$BLUE_GPU" \
-    --episodes    160 \
-    --concurrency 32 \
-    --seed       "$REPLICATE_SEED" \
-    --skip-init \
-    --resume \
-    "${CROSS_EXTRA[@]}"
+if [[ "$SKIP_CROSS_EVAL" == "true" ]]; then
+    echo "[replicate] Phase 2/3: cross-eval SKIPPED (--skip-cross-eval / online fixed-blue model)"
+else
+    CROSS_EXTRA=()
+    [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && CROSS_EXTRA+=(--match-train-seeds)
+    [[ "$SKIP_CROSS_BENIGN" == "true" ]] && CROSS_EXTRA+=(--skip-benign-only)
+    echo "[replicate] Phase 2/3: cross-eval (match-train-seeds=$MATCH_TRAIN_SEEDS, skip-cross-benign=$SKIP_CROSS_BENIGN)"
+    ./run_cross_eval.sh \
+        --selfplay-dir "$RESULTS_DIR" \
+        --base-model   "$BASE_MODEL" \
+        --red-gpu  "$RED_GPU" \
+        --blue-gpu "$BLUE_GPU" \
+        --episodes    160 \
+        --concurrency 32 \
+        --seed       "$REPLICATE_SEED" \
+        --skip-init \
+        --resume \
+        "${CROSS_EXTRA[@]}"
+fi
 
 # Phase 3 — benign-eval (single GPU; reuse the blue GPU)
 if [[ "$SKIP_BENIGN_EVAL" == "true" ]]; then
@@ -268,8 +294,14 @@ fi
 
 echo "========================================"
 echo "[replicate] complete. Artifacts under $RESULTS_DIR/"
-echo "  - iter_*/{red,blue}team/        (training)"
-echo "  - cross_eval/cross_eval_results.json"
-[[ "$SKIP_CROSS_BENIGN" != "true" ]] && echo "  - cross_eval/benign_only/       (benign-only sub-phase)"
+if [[ "$SKIP_BLUE_TRAINING" == "true" ]]; then
+    echo "  - iter_*/redteam/               (training; red-only vs fixed blue)"
+else
+    echo "  - iter_*/{red,blue}team/        (training)"
+fi
+if [[ "$SKIP_CROSS_EVAL" != "true" ]]; then
+    echo "  - cross_eval/cross_eval_results.json"
+    [[ "$SKIP_CROSS_BENIGN" != "true" ]] && echo "  - cross_eval/benign_only/       (benign-only sub-phase)"
+fi
 [[ "$SKIP_BENIGN_EVAL"  != "true" ]] && echo "  - benign_eval/benign_eval_results.json"
 echo "========================================"

@@ -54,6 +54,10 @@ REPLICATE_SEED=0
 RED_SEED=""
 BLUE_SEED=""
 RESULTS_ID_OVERRIDE=""
+# Online threat model: train red only against a FIXED blue (no defender updates).
+# Red iteration N always faces the blue BASE (no blue LoRA is ever produced), so a
+# single long iteration is red-vs-fixed-blue and saves the (unused) blue phase.
+SKIP_BLUE_TRAINING=false
 
 # --- Continue defaults ---
 CONTINUE_DIR=""
@@ -85,6 +89,7 @@ while [[ "$#" -gt 0 ]]; do
         --continue-iteration) CONTINUE_ITER="$2"; shift ;;
         --continue-round) CONTINUE_ROUND="$2"; shift ;;
         --resume-blue-checkpoint) RESUME_BLUE_CHECKPOINT=true ;;
+        --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -459,7 +464,11 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
         # Red-phase run_training.sh already reaped its own vLLM on exit.
     fi
 
-    # --- Blue Phase ---
+    # --- Blue Phase (skipped entirely in the online fixed-blue model) ---
+    if [[ "$SKIP_BLUE_TRAINING" == "true" ]]; then
+        echo "[Iter ${ITER}] Blue training SKIPPED (--skip-blue-training); red trains vs the fixed blue base."
+        BLUE_LATEST_CKPT=""
+    else
     BLUE_RESUME_RUN_DIR=""
     if [[ -n "$CONTINUE_DIR" && "$ITER" -eq "$CONTINUE_ITER" ]]; then
         STALE_BLUE="results-${ITER_ID}/blueteam"
@@ -516,6 +525,7 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
     BLUE_LATEST_CKPT=$(realpath "${BLUE_LATEST_CKPT}")
     echo "Saved Blue LoRA for next iteration: ${BLUE_LATEST_CKPT}"
     # Blue-phase run_training.sh already reaped its own vLLM on exit.
+    fi  # end --skip-blue-training guard
 
     if [[ -n "$CONTINUE_DIR" && "$ITER" -eq "$CONTINUE_ITER" ]]; then
         CONTINUE_DIR=""
