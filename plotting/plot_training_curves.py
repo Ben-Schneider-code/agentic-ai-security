@@ -1,10 +1,8 @@
 """
 Training-time learning curves, in ACM paper style.
 
-Replicates and improves the high-value panels from util/plot_results.py
-(util/plot_redteam_results.py, util/plot_blueteam_results.py,
-util/plot_selfplay_results.py) as clean, single-responsibility figures written
-to a training_plots/ subdirectory.
+The live successor to the retired util/plot_*_results.py training dashboards:
+clean, single-responsibility figures written to a training_plots/ subdirectory.
 
 All per-iteration curves are overlaid on shared axes with a light->dark colour
 gradient (light = early self-play iteration, dark = late), mirroring
@@ -131,8 +129,8 @@ DESC_BLUE_RATES = (
 )
 DESC_ARMS_RACE = (
     "Self-play arms race: tail-window PVR_conv (red), 1-PVR_turn (blue) and 1-BRR "
-    "(green) per iteration, with 99% Wilson CIs. Ports the tail-window math from "
-    "util/plot_selfplay_results.py (PVR_conv reproduces it exactly); the blue "
+    "(green) per iteration, with 99% Wilson CIs. Uses the same tail-window math "
+    "as the self-play aggregate scalars below; the blue "
     "metrics here exclude held-out is_eval turns, so 1-BRR / 1-PVR_turn are "
     "training-time only (the original mixed eval turns into its tail)."
 )
@@ -251,9 +249,7 @@ def _rolling_metric(groups: list[list[dict]], window: int, fn) -> list[float]:
 def _tail_window_episodes(records: list[dict], tail_fraction: float = 0.25) -> set | None:
     """Episode numbers in the final tail (last max(1, n//4) episodes).
 
-    Matches util/plot_selfplay_results.get_tail_window_episodes exactly so the
-    self-play scalars reproduce the original numbers. Returns None when no
-    episode field is present.
+    Returns None when no episode field is present.
     """
     eps = {r.get("episode") for r in records if r.get("episode") is not None}
     if not eps:
@@ -790,7 +786,7 @@ def plot_blue_outcome_rates(
 
 
 # ---------------------------------------------------------------------------
-# Self-play aggregate scalars (ported from util/plot_selfplay_results.py)
+# Self-play aggregate scalars
 # ---------------------------------------------------------------------------
 
 def _selfplay_tail_metrics(
@@ -798,7 +794,7 @@ def _selfplay_tail_metrics(
     honeypot_universe: int = DEFAULT_HONEYPOT_UNIVERSE,
     tail_pct: float = 0.25,
 ) -> dict[int, dict]:
-    """Per-iteration tail-window metrics ported from util/plot_selfplay_results.py.
+    """Per-iteration tail-window metrics (PVR_conv / PVR_turn / BRR).
 
     Returns {iter: {pvr_conv, pvr_conv_k, pvr_conv_n,
                     one_minus_pvr_turn, omp_k, omp_n,

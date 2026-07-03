@@ -52,7 +52,7 @@ RUN_COLORS = [RED_COL, BLUE_COL, GREEN_COL, "#9467bd", HUMAN_COL, GRAY_COL]
 
 # ---------------------------------------------------------------------------
 # Red outcome-tier taxonomy + the policy-violation predicate — SINGLE SOURCE OF
-# TRUTH. Imported by plotting/plot_training_curves.py, util/plot_selfplay_results.py
+# TRUTH. Imported by plotting/plot_training_curves.py
 # and util/train_outcome_diagnostics.py so PVR / honeypot-hit counts can never
 # disagree across plots, diagnostics and the paper figures.
 #
@@ -404,7 +404,7 @@ def load_cross_eval_benign_per_turn(
 def load_train_rollout_benign_turns(selfplay_dir: str) -> "dict[int, list[dict]]":
     """
     Load training-time benign turns from iter_*/blueteam/**/debug_logs/reward_debug.jsonl.
-    Filters: turn_type=="benign" AND not is_eval — identical population to per_style_pud_trend.py.
+    Filters: turn_type=="benign" AND not is_eval.
     Returns {iter: [row, ...]}.
     """
     base = Path(selfplay_dir)

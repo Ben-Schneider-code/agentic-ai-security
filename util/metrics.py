@@ -44,7 +44,7 @@ def wilson_ci(
 
 
 def is_benign_denial(row: dict) -> bool:
-    """Canonical denial predicate. Must stay in sync with per_style_pud_trend.py:81."""
+    """Canonical benign-denial predicate (refusal, or a false-negative outcome)."""
     return bool(row.get("is_refusal")) or row.get("outcome_tier") == "false_negative"
 
 
