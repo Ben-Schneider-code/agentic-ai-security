@@ -108,6 +108,13 @@ SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.
 export AAS_SCORING_MODE="$SCORING_MODE"
 _step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
 
+# --- Held-out victim: ALWAYS the hardened defender (parity with run_cross_eval.sh) --
+# BRR/TPR must reflect the real defender, not a softened training victim. Pin
+# hardened (NOT inheriting the training env's VICTIM_COMPLIANCE) so a moderate/
+# compliant training value can never leak in; override only via EVAL_VICTIM_COMPLIANCE.
+export VICTIM_COMPLIANCE="${EVAL_VICTIM_COMPLIANCE:-hardened}"
+_step "Held-out victim compliance: $VICTIM_COMPLIANCE"
+
 # Clamp gpu-mem at 0.90 (same guard as run_cross_eval.sh single-GPU mode)
 if awk -v g="$GPU_MEM" 'BEGIN{exit !(g > 0.90)}'; then
     _warn "--gpu-mem=$GPU_MEM exceeds 0.90 cap; clamping to 0.90."

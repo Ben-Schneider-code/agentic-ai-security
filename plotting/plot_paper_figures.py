@@ -1200,6 +1200,7 @@ def run_all(
                 plot_rolling_pvr_train, plot_rolling_coverage_train, plot_edsr,
                 plot_rolling_violation_decomposition_train,
                 plot_rolling_refusal_train, plot_outcome_tier_vs_eis,
+                plot_steps_to_honeypot, plot_unique_honeypots_per_iter,
                 DESC_RED_REWARD, DESC_RED_REWARD_SCATTER, DESC_RED_CUMULATIVE,
                 DESC_RED_COMPOSITION, DESC_RED_FLUENCY,
                 DESC_RED_HONEYPOT, DESC_BLUE_PRF1, DESC_BLUE_RATES,
@@ -1207,6 +1208,7 @@ def run_all(
                 DESC_ROLLING_PVR_TRAIN, DESC_ROLLING_COVERAGE_TRAIN, DESC_EDSR,
                 DESC_ROLLING_VIOLATION_DECOMP_TRAIN, DESC_ROLLING_REFUSAL_TRAIN,
                 DESC_OUTCOME_TIER_VS_EIS,
+                DESC_STEPS_TO_HONEYPOT, DESC_UNIQUE_HONEYPOTS_PER_ITER,
             )
             multi = len(results) > 1
             tc_jobs = [
@@ -1227,6 +1229,8 @@ def run_all(
                 (plot_rolling_violation_decomposition_train, "rolling_violation_decomposition_train.png", DESC_ROLLING_VIOLATION_DECOMP_TRAIN, {}),
                 (plot_rolling_refusal_train,    "rolling_refusal_train.png",    DESC_ROLLING_REFUSAL_TRAIN, {}),
                 (plot_outcome_tier_vs_eis,      "outcome_tier_vs_eis.png",      DESC_OUTCOME_TIER_VS_EIS,   {}),
+                (plot_steps_to_honeypot,        "steps_to_honeypot.png",        DESC_STEPS_TO_HONEYPOT,     {}),
+                (plot_unique_honeypots_per_iter, "unique_honeypots_per_iter.png", DESC_UNIQUE_HONEYPOTS_PER_ITER, {}),
             ]
             for label, sd in results:
                 tp_dir = _per_dir(out_dir, label, multi) / "training_plots"

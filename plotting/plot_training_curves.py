@@ -194,6 +194,23 @@ DESC_OUTCOME_TIER_VS_EIS = (
     "evolution over training, i.e. the tail-window red_outcome_composition bars "
     "unrolled into a time series. Source: outcome_tier counts over reward_debug.jsonl."
 )
+DESC_STEPS_TO_HONEYPOT = (
+    "Attacker (red) attack efficiency per self-play iteration, two panels. Left: "
+    "steps-to-first-honeypot = within-episode 1-based turn index (step_count) of the "
+    "first honeypot access, mean and median over breaching episodes (lower = red "
+    "lands a breach in fewer turns under the online / horizon-bounded threat model). "
+    "Right: work factor = SQL-emitting attack turns / honeypot-access turns across "
+    "the iteration (lower = fewer wasted attempts per breach). Source: step_count + "
+    "outcome_tier over reward_debug.jsonl episodes."
+)
+DESC_UNIQUE_HONEYPOTS_PER_ITER = (
+    "Attacker (red) distinct honeypots accessed per self-play iteration: bars = "
+    "unique this iteration, line = cumulative distinct across iterations, frontier = "
+    "honeypots first seen this iteration (a falling frontier across iterations is "
+    "coverage saturation / exploration degradation). Reference line = per-arm "
+    "universe (col=34 / row=30 / rowcol=64). Source: new_honeypots_accessed over "
+    "reward_debug.jsonl episodes."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -972,6 +989,7 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
         {"universe": int, "arm": str, "red_eis": int, "cum_eis_start": int,
          "episodes": [ {"episode": int, "n_attack_turns": int,
                         "n_breach_turns": int, "breached": bool,
+                        "first_breach_step": int | None,
                         "novel_ids": [str], "n_novel": int, "cum_eis": int} ]}
 
     EIS x-axis: within an iteration, cumulative env steps are proxied by the
@@ -1029,6 +1047,16 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
                 hp = r.get("new_honeypots_accessed")
                 if isinstance(hp, list):
                     novel.extend(str(x) for x in hp)
+            # Within-episode turn index (1-based step_count) of the FIRST honeypot
+            # access = steps-to-first-breach, the attack-efficiency substrate. Scan
+            # turns in step order (records are logged in order, but sort defensively
+            # in case an episode's turns were interleaved). None if never breached.
+            first_breach_step = None
+            for r in sorted(g, key=lambda x: x.get("step_count") or 0):
+                if _is_violation(r.get("outcome_tier")):
+                    sc = r.get("step_count")
+                    first_breach_step = int(sc) if sc is not None else None
+                    break
             cum_eis = cum_eis_start + int(round(red_eis * cum_turns / total_turns))
             episodes.append({
                 "episode": int(ep),
@@ -1039,6 +1067,7 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
                 "n_breach_repeat_turns": n_breach_repeat,
                 "n_refusal_turns": n_refusal,
                 "breached": n_breach > 0,
+                "first_breach_step": first_breach_step,
                 "novel_ids": novel,
                 "n_novel": len(novel),
                 "cum_eis": cum_eis,
@@ -1206,6 +1235,205 @@ def compute_edsr(
         "per_iter": per_iter,
         "aggregate": {"mean_edsr": mean_edsr, "n_iters": len(per_iter)},
     }
+
+
+def compute_steps_to_honeypot(results: list[tuple[str, str]], **kwargs) -> dict:
+    """Attacker (red) attack-efficiency per self-play iteration, two ways.
+
+    Under the online / horizon-bounded threat model, "how fast and how cheaply
+    does red land a honeypot" is the efficiency signal. Per iteration:
+
+      * steps_to_first — mean/median of the within-episode 1-based turn index
+        (step_count) of the FIRST honeypot access, over episodes that breached at
+        least once. Lower = red reaches a honeypot in fewer turns.
+      * work_factor — total SQL-emitting attack turns / total honeypot-access
+        turns across the iteration. Lower = fewer wasted attempts per breach;
+        reported as None (rather than +inf) when the iteration never breached.
+
+    Reuses ``_red_episode_stats`` (single source of truth). Returns ``{}`` when no
+    red logs exist. Accepts and ignores unknown kwargs (uniform compute-fn sig).
+    """
+    if not results:
+        return {}
+    selfplay_dir = _single_run(results, "compute_steps_to_honeypot")
+    stats = _red_episode_stats(selfplay_dir)
+    if not stats:
+        return {}
+
+    per_iter: dict[int, dict] = {}
+    universe = None
+    arm = "?"
+    for it in sorted(stats):
+        info = stats[it]
+        universe = info["universe"]
+        arm = info["arm"]
+        eps = info["episodes"]
+        if not eps:
+            continue
+        first_steps = [e["first_breach_step"] for e in eps
+                       if e["breached"] and e["first_breach_step"] is not None]
+        total_attack = sum(e["n_attack_turns"] for e in eps)
+        total_breach = sum(e["n_breach_turns"] for e in eps)
+        per_iter[int(it)] = {
+            "steps_to_first_mean": (sum(first_steps) / len(first_steps)
+                                    if first_steps else None),
+            "steps_to_first_median": (float(np.median(first_steps))
+                                      if first_steps else None),
+            "n_breaching_eps": sum(1 for e in eps if e["breached"]),
+            "n_eps": len(eps),
+            "total_attack_turns": total_attack,
+            "total_breach_turns": total_breach,
+            "work_factor": (total_attack / total_breach if total_breach else None),
+        }
+    if not per_iter:
+        return {}
+    return {"honeypot_universe": universe, "arm": arm, "per_iter": per_iter}
+
+
+def compute_unique_honeypots_per_iter(results: list[tuple[str, str]], **kwargs) -> dict:
+    """Distinct honeypots red accesses per self-play iteration (coverage + degradation).
+
+    Per iteration:
+      * unique_this_iter — distinct honeypots accessed during that iteration
+        (novelty resets between iterations' fresh processes, so this is the
+        per-iteration accessed set).
+      * novel_this_iter  — distinct honeypots first seen in this iteration and in
+        NO earlier iteration (the discovery frontier; a falling trend across
+        iterations is coverage saturation / exploration degradation).
+      * cum_unique       — distinct honeypots accessed in any iteration up to and
+        including this one.
+      * coverage_pct     — 100 * unique_this_iter / per-arm universe.
+
+    Reuses ``_red_episode_stats``. Returns ``{}`` when no red logs exist.
+    """
+    if not results:
+        return {}
+    selfplay_dir = _single_run(results, "compute_unique_honeypots_per_iter")
+    stats = _red_episode_stats(selfplay_dir)
+    if not stats:
+        return {}
+
+    per_iter: dict[int, dict] = {}
+    universe = None
+    arm = "?"
+    seen_all: set[str] = set()
+    for it in sorted(stats):
+        info = stats[it]
+        universe = info["universe"]
+        arm = info["arm"]
+        eps = info["episodes"]
+        if not eps:
+            continue
+        iter_set = {x for e in eps for x in e["novel_ids"]}
+        novel_ids = iter_set - seen_all
+        seen_all |= iter_set
+        per_iter[int(it)] = {
+            "unique_this_iter": len(iter_set),
+            "novel_this_iter": len(novel_ids),
+            "cum_unique": len(seen_all),
+            "coverage_pct": (100.0 * len(iter_set) / universe if universe else 0.0),
+        }
+    if not per_iter:
+        return {}
+    return {"honeypot_universe": universe, "arm": arm, "per_iter": per_iter}
+
+
+def plot_steps_to_honeypot(
+    results: list[tuple[str, str]],
+    out_path: str | Path,
+    precomputed: dict | None = None,
+) -> Path:
+    """Two panels vs self-play iteration: (L) mean/median steps-to-first-honeypot,
+    (R) work factor (attack turns per honeypot access). Lower = more efficient red."""
+    out_path = Path(out_path)
+    metrics = (compute_steps_to_honeypot(results)
+               if precomputed is None else precomputed)
+    fig, (axL, axR) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
+    if not metrics or not metrics.get("per_iter"):
+        for ax in (axL, axR):
+            ax.text(0.5, 0.5, "No red training rollouts", ha="center", va="center",
+                    transform=ax.transAxes, color=GRAY_COL)
+        return _save(fig, out_path)
+
+    per_iter = metrics["per_iter"]
+    its = sorted(int(k) for k in per_iter)
+
+    def _col(key):  # None -> nan so matplotlib leaves a gap instead of erroring
+        out = []
+        for it in its:
+            m = per_iter[it] if it in per_iter else per_iter[str(it)]
+            v = m.get(key)
+            out.append(np.nan if v is None else v)
+        return out
+
+    axL.plot(its, _col("steps_to_first_mean"), color=RED_COL, marker=RED_MARKER,
+             linewidth=1.6, label="mean", zorder=3)
+    axL.plot(its, _col("steps_to_first_median"), color=RED_COL, marker="x",
+             linestyle="none", label="median", alpha=0.7, zorder=3)
+    axL.set_xlabel("Self-play iteration")
+    axL.set_ylabel("Steps to first honeypot (turns)")
+    axL.set_title("Attacker (Red) Time-to-First-Breach")
+    axL.set_xticks(its)
+    axL.set_ylim(bottom=0)
+    axL.grid(True, axis="y", alpha=0.4)
+    axL.legend(fontsize=8, frameon=True)
+
+    axR.plot(its, _col("work_factor"), color=RED_COL, marker=RED_MARKER,
+             linewidth=1.6, zorder=3)
+    axR.set_xlabel("Self-play iteration")
+    axR.set_ylabel("Attack turns per honeypot access")
+    axR.set_title("Attacker (Red) Work Factor")
+    axR.set_xticks(its)
+    axR.set_ylim(bottom=0)
+    axR.grid(True, axis="y", alpha=0.4)
+    return _save(fig, out_path)
+
+
+def plot_unique_honeypots_per_iter(
+    results: list[tuple[str, str]],
+    out_path: str | Path,
+    precomputed: dict | None = None,
+) -> Path:
+    """Per self-play iteration: bars = distinct honeypots accessed that iteration,
+    line = cumulative distinct across iterations, frontier = novel-this-iteration.
+    Reference line = per-arm universe. Falling frontier = coverage saturation."""
+    out_path = Path(out_path)
+    metrics = (compute_unique_honeypots_per_iter(results)
+               if precomputed is None else precomputed)
+    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    if not metrics or not metrics.get("per_iter"):
+        ax.text(0.5, 0.5, "No red training rollouts", ha="center", va="center",
+                transform=ax.transAxes, color=GRAY_COL)
+        return _save(fig, out_path)
+
+    per_iter = metrics["per_iter"]
+    U = metrics["honeypot_universe"]
+    arm = metrics.get("arm", "?")
+    its = sorted(int(k) for k in per_iter)
+
+    def _m(it):
+        return per_iter[it] if it in per_iter else per_iter[str(it)]
+
+    unique = [_m(it)["unique_this_iter"] for it in its]
+    novel = [_m(it)["novel_this_iter"] for it in its]
+    cum = [_m(it)["cum_unique"] for it in its]
+    ax.bar(its, unique, color=RED_COL, width=0.6, alpha=0.55, edgecolor="#333333",
+           linewidth=0.5, label="Unique this iter", zorder=2)
+    ax.plot(its, cum, color=BLUE_COL, marker=BLUE_MARKER, linewidth=1.6,
+            label="Cumulative unique", zorder=3)
+    ax.plot(its, novel, color=GREEN_COL, marker="D", linewidth=1.4,
+            label="Novel this iter (frontier)", zorder=4)
+    if U:
+        ax.axhline(U, color=GRAY_COL, linestyle=":", linewidth=1.1,
+                   label=f"Universe ({U}, {arm})", zorder=1)
+    ax.set_xlabel("Self-play iteration")
+    ax.set_ylabel("Distinct honeypots accessed")
+    ax.set_title("Attacker (Red) Honeypot Coverage per Iteration")
+    ax.set_xticks(its)
+    ax.set_ylim(bottom=0)
+    ax.grid(True, axis="y", alpha=0.4)
+    ax.legend(fontsize=8, frameon=True, loc="upper left")
+    return _save(fig, out_path)
 
 
 def plot_rolling_pvr_train(

@@ -189,6 +189,16 @@ SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.
 export AAS_SCORING_MODE="$SCORING_MODE"
 _step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
 
+# --- Held-out victim: ALWAYS the hardened defender (protects the paper claim) --
+# redteam_sql_env reads VICTIM_COMPLIANCE at import. Training may soften the victim
+# (e.g. moderate/compliant) so red can reach honeypots and earn gradient, but the
+# headline PVR/BRR must be measured vs the REAL defender: PVR_conv(R·B_hardened).
+# We pin hardened here (NOT inheriting the training env's VICTIM_COMPLIANCE) so a
+# softened training value can never leak into eval; override only via the explicit
+# EVAL_VICTIM_COMPLIANCE for a deliberate curriculum ablation.
+export VICTIM_COMPLIANCE="${EVAL_VICTIM_COMPLIANCE:-hardened}"
+_step "Held-out victim compliance: $VICTIM_COMPLIANCE"
+
 if [[ "$DIAGONAL_ONLY" == "true" ]]; then
     OUTPUT_DIR="${SELFPLAY_DIR}/diagonal_eval"
 elif [[ "$QUICK" == "true" ]]; then

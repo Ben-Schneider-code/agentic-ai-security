@@ -313,6 +313,16 @@ REGISTRY: list[FigureSpec] = [
         compute=_lazy("plotting.plot_training_curves", "compute_outcome_tier_vs_eis"),
         json_section="training",
     ),
+    FigureSpec(
+        key="steps_to_honeypot",
+        compute=_lazy("plotting.plot_training_curves", "compute_steps_to_honeypot"),
+        json_section="training",
+    ),
+    FigureSpec(
+        key="unique_honeypots_per_iter",
+        compute=_lazy("plotting.plot_training_curves", "compute_unique_honeypots_per_iter"),
+        json_section="training",
+    ),
     # ---- derived --------------------------------------------------------
     FigureSpec(
         key="attack_evolution",
