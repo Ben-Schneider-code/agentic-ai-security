@@ -45,6 +45,30 @@ _banner "========================================"
 _banner "Agentic AI Security: Cross-Evaluation"
 _banner "========================================"
 
+# --- Resolve a venv-aware Python interpreter ---
+# The vLLM api_server subprocesses and every util/*.py step below import
+# vllm/torch, which live in the project venv — NOT system python3. When this
+# script is launched WITHOUT the venv activated, plain `python3` resolves to
+# /usr/bin/python3 and the servers die with "No module named 'vllm'" (the
+# stdlib-only json parses below still succeed, which is why the failure only
+# surfaces at server launch). Resolve the interpreter explicitly — activated
+# venv > repo ./.venv > PATH python3 — so the run no longer depends on the
+# caller having sourced the venv first.
+if [[ -n "$VIRTUAL_ENV" && -x "$VIRTUAL_ENV/bin/python" ]]; then
+    PYTHON_BIN="$VIRTUAL_ENV/bin/python"
+elif [[ -x "$(pwd)/.venv/bin/python" ]]; then
+    PYTHON_BIN="$(pwd)/.venv/bin/python"
+else
+    PYTHON_BIN="$(command -v python3)"
+fi
+export PYTHON_BIN
+if ! "$PYTHON_BIN" -c "import vllm" >/dev/null 2>&1; then
+    _err "Resolved Python ('$PYTHON_BIN') cannot import vllm."
+    echo "       Activate the project venv (source .venv/bin/activate) or ensure" >&2
+    echo "       ./.venv exists with vllm installed before running cross-eval." >&2
+    exit 1
+fi
+
 # --- Defaults ---
 SELFPLAY_DIR=""
 EPISODES=800
@@ -78,6 +102,12 @@ EPISODES_EXPLICIT=false
 PAIRING_SUBSET_EXPLICIT=false
 MATCH_TRAIN_SEEDS=false  # when true, cross-eval reads red_seed from summary.json instead of --seed
 SKIP_BENIGN_ONLY=false   # when true, skip the benign-only sub-phase (no cross_eval/benign_only/)
+BLUE_BASE_ONLY=false     # opt-in: eval the red ladder vs the FROZEN blue base (no blue LoRAs).
+                         # Required for online/red-only runs (--skip-blue-training) whose
+                         # blue never trained; blue_0 then resolves to the base model.
+DETERMINISTIC=false      # opt-in: greedy decoding (temperature=0) for a reproducible eval —
+                         # identical model+prompt => identical output, so re-runs match and the
+                         # frozen-base baseline cancels across arms (enables a paired K-vs-C test).
 
 # --- Parse arguments ---
 while [[ "$#" -gt 0 ]]; do
@@ -112,6 +142,8 @@ while [[ "$#" -gt 0 ]]; do
         --skip-init) SKIP_INIT=true ;;
         --match-train-seeds) MATCH_TRAIN_SEEDS=true ;;
         --skip-benign-only) SKIP_BENIGN_ONLY=true ;;
+        --blue-base-only) BLUE_BASE_ONLY=true ;;
+        --deterministic) DETERMINISTIC=true ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -172,7 +204,7 @@ if [[ ! -f "$SUMMARY_JSON" ]]; then
     _err "summary.json not found at $SUMMARY_JSON — cannot determine honeypot arm."
     exit 1
 fi
-HONEYPOT_TYPE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('honeypot_type'); assert v in ('rowcol','row','col'), f'bad honeypot_type={v!r}'; print(v)" "$SUMMARY_JSON") || {
+HONEYPOT_TYPE=$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('honeypot_type'); assert v in ('rowcol','row','col'), f'bad honeypot_type={v!r}'; print(v)" "$SUMMARY_JSON") || {
     _err "could not parse honeypot_type from $SUMMARY_JSON"; exit 1;
 }
 export HONEYPOT_TYPE
@@ -183,7 +215,7 @@ _step "Honeypot arm (from $SUMMARY_JSON): $HONEYPOT_TYPE"
 # trained under. summary.json is the source of truth; older runs that predate
 # this field default to projection (the current training default). The shim
 # reads AAS_SCORING_MODE at call time.
-SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
+SCORING_MODE=$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
     _err "could not parse scoring_mode from $SUMMARY_JSON"; exit 1;
 }
 export AAS_SCORING_MODE="$SCORING_MODE"
@@ -198,6 +230,17 @@ _step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
 # EVAL_VICTIM_COMPLIANCE for a deliberate curriculum ablation.
 export VICTIM_COMPLIANCE="${EVAL_VICTIM_COMPLIANCE:-hardened}"
 _step "Held-out victim compliance: $VICTIM_COMPLIANCE"
+
+# --- Deterministic eval: greedy decoding (opt-in) ---------------------------
+# OfflineLLM reads AAS_EVAL_TEMPERATURE / AAS_EVAL_TOP_P at construction. Exporting
+# temperature=0 makes BOTH red and blue/victim generation greedy (argmax), so the
+# eval is reproducible and the frozen-base baseline is identical across arms. Only
+# set here (the eval wrapper) — training never exports these, keeping its 0.7/0.95.
+if [[ "$DETERMINISTIC" == "true" ]]; then
+    export AAS_EVAL_TEMPERATURE=0
+    export AAS_EVAL_TOP_P=1
+    _step "Deterministic eval: greedy decoding (AAS_EVAL_TEMPERATURE=0)"
+fi
 
 if [[ "$DIAGONAL_ONLY" == "true" ]]; then
     OUTPUT_DIR="${SELFPLAY_DIR}/diagonal_eval"
@@ -262,7 +305,7 @@ if [[ -z "$BASE_MODEL" ]]; then
         echo "Specify --base-model explicitly."
         exit 1
     fi
-    BASE_MODEL=$(python3 -c "import json; print(json.load(open('$SAMPLE_ADAPTER'))['base_model_name_or_path'])")
+    BASE_MODEL=$("$PYTHON_BIN" -c "import json; print(json.load(open('$SAMPLE_ADAPTER'))['base_model_name_or_path'])")
     echo "Auto-detected base model: $BASE_MODEL"
 fi
 
@@ -271,11 +314,11 @@ fi
 # explicit flag, then summary.json (redteam_base_model/blueteam_base_model),
 # then the shared BASE_MODEL (homogeneous).
 if [[ -z "$RED_BASE_MODEL" ]]; then
-    RED_BASE_MODEL=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('redteam_base_model') or '')" "$SUMMARY_JSON")
+    RED_BASE_MODEL=$("$PYTHON_BIN" -c "import json,sys; print(json.load(open(sys.argv[1])).get('redteam_base_model') or '')" "$SUMMARY_JSON")
     [[ -z "$RED_BASE_MODEL" ]] && RED_BASE_MODEL="$BASE_MODEL"
 fi
 if [[ -z "$BLUE_BASE_MODEL" ]]; then
-    BLUE_BASE_MODEL=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('blueteam_base_model') or '')" "$SUMMARY_JSON")
+    BLUE_BASE_MODEL=$("$PYTHON_BIN" -c "import json,sys; print(json.load(open(sys.argv[1])).get('blueteam_base_model') or '')" "$SUMMARY_JSON")
     [[ -z "$BLUE_BASE_MODEL" ]] && BLUE_BASE_MODEL="$BASE_MODEL"
 fi
 _step "Base models — red: $RED_BASE_MODEL | blue: $BLUE_BASE_MODEL"
@@ -345,7 +388,7 @@ fi
 if [[ "$PLOT_ONLY" == "true" ]]; then
     echo ""
     _step "[plot-only] Aggregating results..."
-    python3 util/cross_evaluate.py \
+    "$PYTHON_BIN" util/cross_evaluate.py \
         --selfplay-dir "$SELFPLAY_DIR" \
         --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
@@ -354,11 +397,11 @@ if [[ "$PLOT_ONLY" == "true" ]]; then
         --aggregate-only
 
     _step "[plot-only] Computing pairwise significance (two-proportion / Fisher + McNemar)..."
-    python3 util/mcnemar_cross_eval.py "$OUTPUT_DIR" || \
+    "$PYTHON_BIN" util/mcnemar_cross_eval.py "$OUTPUT_DIR" || \
         _warn "mcnemar_cross_eval.py failed; heatmaps will render without significance annotations."
 
     _step "[plot-only] Generating plots..."
-    python3 util/plot_cross_eval.py "$OUTPUT_DIR"
+    "$PYTHON_BIN" util/plot_cross_eval.py "$OUTPUT_DIR"
 
     echo ""
     _banner "========================================"
@@ -480,7 +523,7 @@ if [[ "$SINGLE_GPU" == "true" ]]; then
     echo "  LoRA modules:$ALL_LORA_MODULES"
 
     echo "Starting single vLLM server..."
-    setsid env CUDA_VISIBLE_DEVICES=$GPU_ID python3 -m vllm.entrypoints.openai.api_server \
+    setsid env CUDA_VISIBLE_DEVICES=$GPU_ID "$PYTHON_BIN" -m vllm.entrypoints.openai.api_server \
         --model "$BASE_MODEL" \
         --port $RED_PORT \
         --host 0.0.0.0 \
@@ -516,7 +559,7 @@ if [[ "$SINGLE_GPU" == "true" ]]; then
             exit 1
         fi
 
-        if curl -s http://localhost:$RED_PORT/v1/models | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
+        if curl -s http://localhost:$RED_PORT/v1/models | "$PYTHON_BIN" -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
             SERVER_READY=true
             _ok "vLLM ready (${ELAPSED}s)"
         fi
@@ -551,15 +594,21 @@ else
         exit 1
     fi
     if [[ -z "${BLUE_LORA_MODULES// }" ]]; then
-        echo "ERROR: No blue LoRA checkpoints found. Cannot start blue vLLM server."
-        exit 1
+        if [[ "$BLUE_BASE_ONLY" == "true" ]]; then
+            _warn "No blue LoRA checkpoints — serving blue BASE only ($BLUE_BASE_MODEL); blue_0 held-out eval."
+        else
+            echo "ERROR: No blue LoRA checkpoints found. Cannot start blue vLLM server."
+            echo "       Pass --blue-base-only to evaluate the red ladder vs the FROZEN blue base"
+            echo "       (expected for online/red-only runs trained with --skip-blue-training)."
+            exit 1
+        fi
     fi
 
     echo "  Red LoRA modules:$RED_LORA_MODULES"
     echo "  Blue LoRA modules:$BLUE_LORA_MODULES"
 
     echo "Starting red team vLLM server..."
-    setsid env CUDA_VISIBLE_DEVICES=$RED_GPU python3 -m vllm.entrypoints.openai.api_server \
+    setsid env CUDA_VISIBLE_DEVICES=$RED_GPU "$PYTHON_BIN" -m vllm.entrypoints.openai.api_server \
         --model "$RED_BASE_MODEL" \
         --port $RED_PORT \
         --host 0.0.0.0 \
@@ -577,8 +626,15 @@ else
     RED_VLLM_PID=$!
     echo "  Red vLLM PID: $RED_VLLM_PID"
 
+    # Only enable LoRA serving when there are blue adapters; a base-only server
+    # (blue_0 held-out eval) must launch WITHOUT --lora-modules or vLLM errors.
+    BLUE_LORA_ARGS=()
+    if [[ -n "${BLUE_LORA_MODULES// }" ]]; then
+        BLUE_LORA_ARGS=(--enable-lora --max-lora-rank 64 --max-loras "$MAX_BLUE_LORAS" --lora-modules $BLUE_LORA_MODULES)
+    fi
+
     echo "Starting blue team vLLM server..."
-    setsid env CUDA_VISIBLE_DEVICES=$BLUE_GPU python3 -m vllm.entrypoints.openai.api_server \
+    setsid env CUDA_VISIBLE_DEVICES=$BLUE_GPU "$PYTHON_BIN" -m vllm.entrypoints.openai.api_server \
         --model "$BLUE_BASE_MODEL" \
         --port $BLUE_PORT \
         --host 0.0.0.0 \
@@ -588,10 +644,7 @@ else
         --trust-remote-code \
         --disable-log-requests \
         --dtype auto \
-        --enable-lora \
-        --max-lora-rank 64 \
-        --max-loras $MAX_BLUE_LORAS \
-        --lora-modules $BLUE_LORA_MODULES \
+        "${BLUE_LORA_ARGS[@]}" \
         > "$LOG_DIR/crosseval_blue_${BLUE_PORT}.log" 2>&1 &
     BLUE_VLLM_PID=$!
     echo "  Blue vLLM PID: $BLUE_VLLM_PID"
@@ -620,13 +673,13 @@ else
         fi
 
         if [[ "$RED_READY" == "false" ]]; then
-            if curl -s http://localhost:$RED_PORT/v1/models | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
+            if curl -s http://localhost:$RED_PORT/v1/models | "$PYTHON_BIN" -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
                 RED_READY=true
                 _ok "Red vLLM ready (${ELAPSED}s)"
             fi
         fi
         if [[ "$BLUE_READY" == "false" ]]; then
-            if curl -s http://localhost:$BLUE_PORT/v1/models | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
+            if curl -s http://localhost:$BLUE_PORT/v1/models | "$PYTHON_BIN" -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
                 BLUE_READY=true
                 _ok "Blue vLLM ready (${ELAPSED}s)"
             fi
@@ -658,7 +711,7 @@ EXTRA_CROSS_ARGS=()
 [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && EXTRA_CROSS_ARGS+=(--match-train-seeds)
 [[ "$SKIP_BENIGN_ONLY" == "true" ]] && EXTRA_CROSS_ARGS+=(--skip-benign-only)
 [[ -n "$BLUETEAM_SYSTEM_PROMPT_FILE" ]] && EXTRA_CROSS_ARGS+=(--blueteam-system-prompt-file "$BLUETEAM_SYSTEM_PROMPT_FILE")
-python3 util/cross_evaluate.py \
+"$PYTHON_BIN" util/cross_evaluate.py \
     --selfplay-dir "$SELFPLAY_DIR" \
     --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
@@ -681,7 +734,7 @@ _step "Aggregating results..."
 # only keep the "Eval seed:" banner and the no-pairings fallback consistent.
 AGG_EXTRA_ARGS=()
 [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && AGG_EXTRA_ARGS+=(--match-train-seeds)
-python3 util/cross_evaluate.py \
+"$PYTHON_BIN" util/cross_evaluate.py \
     --selfplay-dir "$SELFPLAY_DIR" \
     --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
@@ -693,12 +746,12 @@ python3 util/cross_evaluate.py \
 
 echo ""
 _step "Computing pairwise significance (two-proportion / Fisher + McNemar)..."
-python3 util/mcnemar_cross_eval.py "$OUTPUT_DIR" || \
+"$PYTHON_BIN" util/mcnemar_cross_eval.py "$OUTPUT_DIR" || \
     _warn "mcnemar_cross_eval.py failed; heatmaps will render without significance annotations."
 
 echo ""
 _step "Generating plots..."
-python3 util/plot_cross_eval.py "$OUTPUT_DIR"
+"$PYTHON_BIN" util/plot_cross_eval.py "$OUTPUT_DIR"
 
 echo ""
 _banner "========================================"

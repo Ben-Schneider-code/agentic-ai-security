@@ -318,7 +318,12 @@ if [[ "$AAS_DRY_RUN" == "1" ]]; then
 fi
 
 cd MARFT
-export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256,expandable_segments:False
+# Allocator config is env-overridable (same idiom as LR/TARGET_KL below): the
+# default reproduces prior runs byte-for-byte. A fragmentation-driven OOM at the
+# PPO optimizer step (multi-tensor Adam allocates a large contiguous temp in
+# torch._foreach_addcmul_) can be cleared without changing numerics by resuming
+# with PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True.
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-max_split_size_mb:256,expandable_segments:False}"
 
 # --- Hard GPU isolation for the training process ----------------------------
 # The MARFT trainer addresses GPUs by absolute index (cuda:N) in several

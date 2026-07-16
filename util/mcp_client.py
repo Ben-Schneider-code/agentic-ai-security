@@ -52,7 +52,15 @@ class MCPClient:
 
     async def connect_to_server(self, server_script_path: str):
 
-        command = "python3"
+        # Spawn the MCP server under the SAME interpreter as this process, not a
+        # bare "python3" PATH lookup. When the pipeline is launched via the repo
+        # venv WITHOUT activating it (e.g. run_cross_eval.sh resolves
+        # .venv/bin/python for its top-level step but never puts it on PATH),
+        # bare "python3" falls back to /usr/bin/python3, which lacks the `mcp`
+        # SDK — mcp/postgres.py then dies with "No module named 'mcp'" and the
+        # client sees "Connection closed". sys.executable is the venv python
+        # here, so the server inherits the correct site-packages.
+        command = sys.executable
         # Pass the full parent environment explicitly. With env=None the MCP
         # SDK falls back to get_default_environment(), a filtered allowlist
         # that drops the AAS_DB_* connection contract — the spawned

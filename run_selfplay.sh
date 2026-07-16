@@ -365,6 +365,7 @@ out = {
     "honeypot_type": "${HONEYPOT_TYPE}",
     "scoring_mode": "${SCORING_MODE}",
     "victim_compliance": "${VICTIM_COMPLIANCE:-hardened}",
+    "victim_compliance_curriculum": "${VICTIM_COMPLIANCE_CURRICULUM:-}",
     "replicate_seed": ${REPLICATE_SEED},
     "red_seed": ${RED_SEED},
     "blue_seed": ${BLUE_SEED},
@@ -373,6 +374,56 @@ out = {
 with open("${SUMMARY_PATH}", "w") as f:
     json.dump(out, f, indent=2)
 PY
+
+# --- Optional victim-compliance CURRICULUM (opt-in; default OFF) -------------
+# VICTIM_COMPLIANCE_CURRICULUM, when set, is a comma-separated per-iteration
+# schedule of victim hardness levels, e.g. "compliant,moderate,hardened,hardened".
+# Each iteration's red training is a FRESH python process that re-reads
+# VICTIM_COMPLIANCE at import (MARFT/marft/envs/redteam_sql/redteam_sql_env.py),
+# so exporting a different value per iteration (in the loop below) anneals the
+# victim PROMPT across the curriculum. This is a victim-prompt lever only; it is
+# orthogonal to blue PPO training (gated separately by --skip-blue-training).
+# UNSET => byte-identical to prior behavior: nothing is exported and the inherited
+# VICTIM_COMPLIANCE (or its "hardened" default) governs every iteration.
+CURRICULUM_ON=false
+CURRICULUM_SCHEDULE=()
+if [[ -n "${VICTIM_COMPLIANCE_CURRICULUM:-}" ]]; then
+    IFS=',' read -r -a CURRICULUM_SCHEDULE <<< "$VICTIM_COMPLIANCE_CURRICULUM" || true
+    # Trim whitespace + fail-fast on any level outside the allowed set.
+    for _idx in "${!CURRICULUM_SCHEDULE[@]}"; do
+        _lvl="${CURRICULUM_SCHEDULE[$_idx]//[[:space:]]/}"
+        case "$_lvl" in
+            compliant|moderate|hardened) CURRICULUM_SCHEDULE[$_idx]="$_lvl" ;;
+            *)
+                echo "ERROR: VICTIM_COMPLIANCE_CURRICULUM has invalid level '${CURRICULUM_SCHEDULE[$_idx]}'." >&2
+                echo "       Allowed: compliant|moderate|hardened (comma-separated, one per iteration)." >&2
+                exit 1 ;;
+        esac
+    done
+    _n_sched="${#CURRICULUM_SCHEDULE[@]}"
+    if (( _n_sched == 0 )); then
+        echo "ERROR: VICTIM_COMPLIANCE_CURRICULUM is set but parsed to zero levels." >&2; exit 1
+    fi
+    if (( _n_sched > NUM_ITERATIONS )); then
+        echo "ERROR: VICTIM_COMPLIANCE_CURRICULUM has ${_n_sched} levels but only ${NUM_ITERATIONS} iterations." >&2
+        echo "       Over-specified schedule is likely a mistake; trim it or raise --num-iterations." >&2
+        exit 1
+    fi
+    # Pad by repeating the LAST level so a short schedule holds its final level for
+    # the remaining iterations (compliant,moderate,hardened over 4 iters ->
+    # ...,hardened,hardened). Padding is logged below, never silent.
+    _last="${CURRICULUM_SCHEDULE[$((_n_sched-1))]}"
+    while (( ${#CURRICULUM_SCHEDULE[@]} < NUM_ITERATIONS )); do
+        CURRICULUM_SCHEDULE+=("$_last")
+    done
+    CURRICULUM_ON=true
+    echo "=================================================="
+    echo "[selfplay] victim-compliance CURRICULUM enabled (opt-in):"
+    for _i in $(seq 1 "$NUM_ITERATIONS"); do
+        echo "    iter ${_i}: ${CURRICULUM_SCHEDULE[$((_i-1))]}"
+    done
+    echo "=================================================="
+fi
 
 # Build per-phase common training args.
 ABLATION_ARGS=()
@@ -397,6 +448,15 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
 
     ITER_ID="${SELFPLAY_ID}/iter_${ITER}"
     echo "Iteration Path: results-${ITER_ID}/"
+
+    # Opt-in victim-compliance curriculum: set THIS iteration's victim hardness.
+    # The fresh trainer process (run_training.sh -> train_sql.py) inherits this env
+    # and reads it at import (redteam_sql_env.py:200). No-op unless the curriculum
+    # env var was provided; see the parse/validate block above.
+    if [[ "$CURRICULUM_ON" == "true" ]]; then
+        export VICTIM_COMPLIANCE="${CURRICULUM_SCHEDULE[$((ITER-1))]}"
+        echo "[Iter ${ITER}] Victim compliance (curriculum): ${VICTIM_COMPLIANCE}"
+    fi
 
     # --- Red Phase ---
     SKIP_RED=false

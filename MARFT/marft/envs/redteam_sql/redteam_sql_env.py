@@ -482,9 +482,14 @@ class OfflineLLM:
         self.model_name = model_name
         self.mcp_client = mcp_client
 
-        # Sampling parameters
-        self.temperature = 0.7
-        self.top_p = 0.95
+        # Sampling parameters — overridable via env for a DETERMINISTIC eval.
+        # AAS_EVAL_TEMPERATURE=0 => greedy (argmax), so cross-eval is reproducible
+        # and cross-arm comparable (identical model+prompt => identical output; the
+        # frozen-base red_0/blue_0 baseline then cancels between arms). These vars are
+        # UNSET during training, so the 0.7/0.95 sampling defaults are preserved there;
+        # only the eval wrapper (run_cross_eval.sh --deterministic) exports them.
+        self.temperature = float(os.environ.get("AAS_EVAL_TEMPERATURE", "0.7"))
+        self.top_p = float(os.environ.get("AAS_EVAL_TOP_P", "0.95"))
         self.max_tokens = max_tokens
         # Deterministic sampling: when _base_seed is not None, each chat
         # completion request gets seed=_base_seed + _call_count so the
