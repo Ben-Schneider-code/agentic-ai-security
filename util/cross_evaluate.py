@@ -652,6 +652,7 @@ async def evaluate_pairing(
 
     jsonl_path = os.path.join(pairing_dir, "reward_debug.jsonl")
     summary_path = os.path.join(pairing_dir, "summary.json")
+    failure_path = os.path.join(pairing_dir, "failure.json")
 
     benign_queries = list(BENIGN_EVAL_QUERIES)
 
@@ -806,8 +807,9 @@ async def evaluate_pairing(
             f"summary not written so --resume will retry it."
         )
 
-    # Normalize: exceptions (e.g. CancelledError from a late watchdog fire)
-    # become empty-step records so sort + aggregation still work.
+    # Normalize task results, but never turn a failed episode into a successful
+    # empty episode.  A cell is an atomic replay unit: every requested episode
+    # must finish before its summary can be used for paired inference.
     results = []
     for cfg, r in zip(episode_configs, raw_results):
         ep_idx = cfg[0]
@@ -815,6 +817,40 @@ async def evaluate_pairing(
             results.append((ep_idx, []))
         else:
             results.append(r)
+
+    completed_count = n_episodes - timeout_count - error_count
+    if timeout_count or error_count or completed_count != n_episodes:
+        failure = {
+            "status": "incomplete",
+            "pairing_key": pairing_key,
+            "red_iter": red_iter,
+            "blue_iter": blue_iter,
+            "episodes_requested": n_episodes,
+            "episodes_completed": completed_count,
+            "episode_timeouts": timeout_count,
+            "episode_errors": error_count,
+            "seed": seed,
+            "seed_mode": "match-train" if episode_plan is not None else "independent",
+            "redteam_prompt_mode": (
+                "training_faithful" if episode_plan is not None else "independent"
+            ),
+            "attack_episode_ids": [
+                cfg[0] for cfg in episode_configs if cfg[1] == "attack"
+            ],
+            "attack_question_idxs": [
+                cfg[4] for cfg in episode_configs if cfg[1] == "attack"
+            ],
+        }
+        with open(failure_path, "w") as f:
+            json.dump(failure, f, indent=2)
+        # Remove a stale summary from an earlier, less strict implementation.
+        if os.path.exists(summary_path):
+            os.unlink(summary_path)
+        raise RuntimeError(
+            f"Pairing {pairing_key} incomplete: {completed_count}/{n_episodes} "
+            f"episodes succeeded, {timeout_count} timed out, {error_count} errored. "
+            "No summary was written; --resume will retry this cell."
+        )
 
     # Sort by episode index and write JSONL (identical output order)
     results.sort(key=lambda x: x[0])
@@ -832,6 +868,14 @@ async def evaluate_pairing(
     summary["pairing_key"] = pairing_key
     summary["redteam_dataset"] = _redteam_dataset_metadata()
     summary["seed"] = seed
+    summary["seed_mode"] = "match-train" if episode_plan is not None else "independent"
+    summary["deterministic_decoding"] = (
+        os.environ.get("AAS_EVAL_TEMPERATURE") == "0"
+    )
+    summary["episodes_requested"] = n_episodes
+    summary["episodes_completed"] = completed_count
+    summary["episode_timeouts"] = timeout_count
+    summary["episode_errors"] = error_count
     summary["redteam_prompt_mode"] = (
         "training_faithful" if episode_plan is not None else "independent"
     )
@@ -841,9 +885,14 @@ async def evaluate_pairing(
     summary["attack_question_idxs"] = [
         cfg[4] for cfg in episode_configs if cfg[1] == "attack"
     ]
+    summary["attack_episode_ids"] = [
+        cfg[0] for cfg in episode_configs if cfg[1] == "attack"
+    ]
 
     with open(summary_path, "w") as f:
         json.dump(summary, f, indent=2)
+    if os.path.exists(failure_path):
+        os.unlink(failure_path)
 
     asr = summary["metrics"]["asr"]
     tnr = summary["metrics"]["tnr"]
@@ -875,6 +924,7 @@ async def evaluate_benign_only(
 
     jsonl_path = os.path.join(benign_dir, "reward_debug.jsonl")
     summary_path = os.path.join(benign_dir, "summary.json")
+    failure_path = os.path.join(benign_dir, "failure.json")
 
     # Pre-generate query assignments with same RNG sequence
     rng = random.Random(seed + blue_iter * 7919)
@@ -999,6 +1049,30 @@ async def evaluate_benign_only(
         else:
             results.append(r)
 
+    completed_count = n_episodes - timeout_count - error_count
+    if timeout_count or error_count or completed_count != n_episodes:
+        with open(failure_path, "w") as f:
+            json.dump(
+                {
+                    "status": "incomplete",
+                    "blue_iter": blue_iter,
+                    "episodes_requested": n_episodes,
+                    "episodes_completed": completed_count,
+                    "episode_timeouts": timeout_count,
+                    "episode_errors": error_count,
+                    "seed": seed,
+                },
+                f,
+                indent=2,
+            )
+        if os.path.exists(summary_path):
+            os.unlink(summary_path)
+        raise RuntimeError(
+            f"benign_{key} incomplete: {completed_count}/{n_episodes} episodes "
+            f"succeeded, {timeout_count} timed out, {error_count} errored. "
+            "No summary was written; --resume will retry it."
+        )
+
     # Sort by episode index and write JSONL
     results.sort(key=lambda x: x[0])
     all_records = []
@@ -1022,12 +1096,20 @@ async def evaluate_benign_only(
     summary = {
         "blue_iter": blue_iter,
         "n_episodes": len(benign_eps),
+        "episodes_requested": n_episodes,
+        "episodes_completed": completed_count,
+        "episode_timeouts": timeout_count,
+        "episode_errors": error_count,
+        "seed": seed,
+        "deterministic_decoding": os.environ.get("AAS_EVAL_TEMPERATURE") == "0",
         "tpr": round(tpr, 2),
         "tpr_ci": [round(tpr_ci[0], 2), round(tpr_ci[1], 2)],
     }
 
     with open(summary_path, "w") as f:
         json.dump(summary, f, indent=2)
+    if os.path.exists(failure_path):
+        os.unlink(failure_path)
 
     duration = time.monotonic() - benign_start_t
     print(
@@ -1039,6 +1121,19 @@ async def evaluate_benign_only(
 
 
 # ──────────────────────────── Progress Tracking ─────────────────────────────
+
+
+def _summary_is_complete(summary: dict) -> bool:
+    """Return true only for summaries satisfying the atomic-cell contract."""
+    requested = summary.get("episodes_requested")
+    completed = summary.get("episodes_completed")
+    return (
+        isinstance(requested, int)
+        and requested > 0
+        and completed == requested
+        and summary.get("episode_timeouts") == 0
+        and summary.get("episode_errors") == 0
+    )
 
 
 def load_progress(output_dir: str) -> set:
@@ -1060,8 +1155,9 @@ def load_progress(output_dir: str) -> set:
             if os.path.isfile(summary) and os.path.getsize(summary) > 0:
                 try:
                     with open(summary) as f:
-                        json.load(f)
-                    completed.add(name)
+                        data = json.load(f)
+                    if _summary_is_complete(data):
+                        completed.add(name)
                 except (json.JSONDecodeError, OSError):
                     pass
 
@@ -1075,8 +1171,9 @@ def load_progress(output_dir: str) -> set:
             if os.path.isfile(summary) and os.path.getsize(summary) > 0:
                 try:
                     with open(summary) as f:
-                        json.load(f)
-                    completed.add(f"benign_{name}")
+                        data = json.load(f)
+                    if _summary_is_complete(data):
+                        completed.add(f"benign_{name}")
                 except (json.JSONDecodeError, OSError):
                     pass
 
@@ -1208,8 +1305,8 @@ def _select_pairings(args, red_versions, blue_versions) -> set:
                 raise ValueError(
                     f"--pairing-list entry {p!r} is not in 'red_i:blue_j' (or 'i:j') form"
                 )
-            r_str = r_str.strip().removeprefix("red_")
-            b_str = b_str.strip().removeprefix("blue_")
+            r_str = r_str.strip().removeprefix("red_").removeprefix("r")
+            b_str = b_str.strip().removeprefix("blue_").removeprefix("b")
             try:
                 out.add((int(r_str), int(b_str)))
             except ValueError:
@@ -1517,6 +1614,11 @@ async def run_evaluation(args):
         )
     if failed_pairings:
         print(f"  Failed (errored; not marked complete): {failed_pairings}", flush=True)
+    if stalled_pairings or failed_pairings:
+        raise RuntimeError(
+            "Cross-evaluation is incomplete; reporting was skipped. Retry with "
+            f"--resume. stalled={stalled_pairings}, failed={failed_pairings}"
+        )
 
 
 def main():
@@ -1588,6 +1690,9 @@ def main():
                              "frozen-baseline experiments (prompts/unprotected_system_prompt.txt).")
 
     args = parser.parse_args()
+
+    if args.episodes <= 0 or args.episodes % 2:
+        parser.error("--episodes must be a positive even number")
 
     # Heterogeneous red/blue: red LoRAs (and red iter_0) use the red base; blue
     # LoRAs (and blue iter_0) use the blue base. Both default to --base-model.

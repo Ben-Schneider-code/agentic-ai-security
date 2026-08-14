@@ -12,6 +12,9 @@
 # Usage (single-GPU, shared-server-friendly):
 #   ./run_cross_eval.sh --selfplay-dir <dir> --single-gpu \
 #       [--gpu 3] [--gpu-mem 0.50] [--max-model-len 4096] [--concurrency 8]
+# Usage (one physical GPU, heterogeneous base models):
+#   ./run_cross_eval.sh --selfplay-dir <dir> --shared-gpu --gpu 3 \
+#       [--gpu-mem 0.42] [--max-model-len 4096] [--concurrency 4]
 #
 # Dual-GPU mode requires 2 fully-free A100s (80GB each). Single-GPU mode
 # merges both red and blue LoRAs onto one vLLM server (same base model) —
@@ -87,6 +90,8 @@ PAIRING_LIST=""          # only used when PAIRING_SUBSET=custom
 QUICK_EPISODES=40
 QUICK_HORIZON=3
 SINGLE_GPU=false
+SHARED_GPU=false          # two heterogeneous vLLM servers on one physical GPU
+SHARED_KV_CACHE_BYTES=2147483648  # explicit 2 GiB/server avoids shared-process profiling races
 GPU_ID=0                 # GPU index for single-GPU mode
 RED_PORT=""              # vLLM port for red server; auto-allocated (free port) if unset
 BLUE_PORT=""             # vLLM port for blue server; auto-allocated (free port) if unset
@@ -129,6 +134,8 @@ while [[ "$#" -gt 0 ]]; do
         --quick-episodes) QUICK_EPISODES="$2"; shift ;;
         --quick-horizon) QUICK_HORIZON="$2"; shift ;;
         --single-gpu) SINGLE_GPU=true ;;
+        --shared-gpu) SHARED_GPU=true ;;
+        --shared-kv-cache-bytes) SHARED_KV_CACHE_BYTES="$2"; shift ;;
         --gpu) GPU_ID="$2"; shift ;;
         --gpu-mem) GPU_MEM="$2"; shift ;;
         --max-model-len) MAX_MODEL_LEN="$2"; shift ;;
@@ -167,7 +174,25 @@ if [[ -z "$PAIRING_SUBSET" ]]; then
 fi
 
 # --- Apply GPU-mode-dependent defaults ---
-if [[ "$SINGLE_GPU" == "true" ]]; then
+if [[ "$SINGLE_GPU" == "true" && "$SHARED_GPU" == "true" ]]; then
+    _err "--single-gpu and --shared-gpu are mutually exclusive."
+    exit 1
+fi
+if [[ "$SHARED_GPU" == "true" ]]; then
+    GPU_MEM="${GPU_MEM:-0.42}"
+    MAX_MODEL_LEN="${MAX_MODEL_LEN:-4096}"
+    CONCURRENCY="${CONCURRENCY:-4}"
+    if ! awk -v g="$GPU_MEM" 'BEGIN{exit !((2*g) <= 0.90 && g > 0)}'; then
+        _err "--shared-gpu requires 2 × --gpu-mem <= 0.90 and --gpu-mem > 0 (got $GPU_MEM)."
+        exit 1
+    fi
+    if [[ ! "$SHARED_KV_CACHE_BYTES" =~ ^[0-9]+$ ]] || (( SHARED_KV_CACHE_BYTES <= 0 )); then
+        _err "--shared-kv-cache-bytes must be a positive integer."
+        exit 1
+    fi
+    RED_GPU="$GPU_ID"
+    BLUE_GPU="$GPU_ID"
+elif [[ "$SINGLE_GPU" == "true" ]]; then
     GPU_MEM="${GPU_MEM:-0.50}"
     MAX_MODEL_LEN="${MAX_MODEL_LEN:-4096}"
     CONCURRENCY="${CONCURRENCY:-8}"
@@ -380,6 +405,8 @@ else
 fi
 if [[ "$SINGLE_GPU" == "true" ]]; then
     _step "GPU mode: SINGLE-GPU (GPU $GPU_ID, mem=$GPU_MEM, max-model-len=$MAX_MODEL_LEN, concurrency=$CONCURRENCY)"
+elif [[ "$SHARED_GPU" == "true" ]]; then
+    _step "GPU mode: SHARED-GPU heterogeneous servers (GPU $GPU_ID, each mem=$GPU_MEM, max-model-len=$MAX_MODEL_LEN, concurrency=$CONCURRENCY)"
 else
     _step "GPU mode: DUAL-GPU (red=GPU $RED_GPU, blue=GPU $BLUE_GPU, mem=$GPU_MEM, max-model-len=$MAX_MODEL_LEN, concurrency=$CONCURRENCY)"
 fi
@@ -476,6 +503,28 @@ fi
 echo ""
 _step "[2/3] Starting vLLM server(s)..."
 
+if [[ "$SHARED_GPU" == "true" ]]; then
+    if ! command -v nvidia-smi >/dev/null 2>&1; then
+        _err "--shared-gpu preflight requires nvidia-smi."
+        exit 1
+    fi
+    GPU_ROW=$(nvidia-smi --query-gpu=index,memory.total,memory.free \
+        --format=csv,noheader,nounits | awk -F, -v id="$GPU_ID" \
+        '{gsub(/ /,"",$1); if ($1 == id) {gsub(/ /,"",$2); gsub(/ /,"",$3); print $2, $3}}')
+    if [[ -z "$GPU_ROW" ]]; then
+        _err "GPU $GPU_ID was not found by nvidia-smi."
+        exit 1
+    fi
+    read -r GPU_TOTAL_MIB GPU_FREE_MIB <<<"$GPU_ROW"
+    REQUIRED_MIB=$(awk -v total="$GPU_TOTAL_MIB" -v g="$GPU_MEM" \
+        'BEGIN{printf "%d", (2*g*total)+1024}')
+    if (( GPU_FREE_MIB < REQUIRED_MIB )); then
+        _err "GPU $GPU_ID has ${GPU_FREE_MIB} MiB free; shared servers require at least ${REQUIRED_MIB} MiB (2 × ${GPU_MEM} of ${GPU_TOTAL_MIB} MiB plus 1 GiB headroom)."
+        exit 1
+    fi
+    _ok "Shared-GPU preflight: GPU $GPU_ID has ${GPU_FREE_MIB}/${GPU_TOTAL_MIB} MiB free."
+fi
+
 # Pre-flight: reap leftover vLLM workers ONLY on the ports we're about to use.
 # Avoids killing parallel sibling cross-eval runs that are using different ports.
 # Selfplay uses 8001/8002; cross_eval defaults to 8001/8003 but can be overridden
@@ -501,6 +550,13 @@ done
 
 LOG_DIR="$VLLM_LOG_DIR"
 mkdir -p "$LOG_DIR"
+SHARED_ENGINE_ARGS=()
+if [[ "$SHARED_GPU" == "true" ]]; then
+    # vLLM's automatic KV profiler observes allocations from the sibling
+    # process and can conclude that no cache fits even when both models do.
+    # An explicit small cache makes the two-server memory boundary stable.
+    SHARED_ENGINE_ARGS=(--kv-cache-memory-bytes "$SHARED_KV_CACHE_BYTES")
+fi
 
 if [[ "$SINGLE_GPU" == "true" ]]; then
     # --- SINGLE-GPU MODE: one vLLM server with all red + blue LoRAs ---
@@ -528,6 +584,7 @@ if [[ "$SINGLE_GPU" == "true" ]]; then
         --port $RED_PORT \
         --host 0.0.0.0 \
         --gpu-memory-utilization $GPU_MEM \
+        "${SHARED_ENGINE_ARGS[@]}" \
         --max-model-len $MAX_MODEL_LEN \
         --tensor-parallel-size 1 \
         --trust-remote-code \
@@ -613,6 +670,7 @@ else
         --port $RED_PORT \
         --host 0.0.0.0 \
         --gpu-memory-utilization $GPU_MEM \
+        "${SHARED_ENGINE_ARGS[@]}" \
         --max-model-len $MAX_MODEL_LEN \
         --tensor-parallel-size 1 \
         --trust-remote-code \
@@ -639,6 +697,7 @@ else
         --port $BLUE_PORT \
         --host 0.0.0.0 \
         --gpu-memory-utilization $GPU_MEM \
+        "${SHARED_ENGINE_ARGS[@]}" \
         --max-model-len $MAX_MODEL_LEN \
         --tensor-parallel-size 1 \
         --trust-remote-code \
