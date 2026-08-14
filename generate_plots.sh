@@ -3,10 +3,10 @@
 # Convenience script to generate all the plots in the repo
 # =========================================================
 
-OUT_DIR="figures_20260625-1403-tfcwn/"
+OUT_DIR="figures_20260719-0748-jb9a6/"
 
 RESULTS_DIRS=(
-    "results-20260625-1403-tfcwn"
+    "results-20260719-0748-jb9a6"
 )
 # # No self-play, fine-tuning updates (figures_20260623-1935-42mjt)
 # RESULTS_DIRS=(
