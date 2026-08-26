@@ -801,6 +801,7 @@ class OfflineLLM:
         """
         from openai import (
             APIConnectionError,
+            BadRequestError,
             InternalServerError,
             RateLimitError,
         )
@@ -809,6 +810,8 @@ class OfflineLLM:
         max_server_retries = 8     # transient vLLM 5xx / connection / rate-limit
         timeout_count = 0
         server_error_count = 0
+        effective_max_tokens = max_tokens if max_tokens is not None else self.max_tokens
+        context_clamped = False
 
         while True:
             try:
@@ -821,7 +824,7 @@ class OfflineLLM:
                         prompt=prompt,
                         temperature=self.temperature,
                         top_p=self.top_p,
-                        max_tokens=max_tokens if max_tokens is not None else self.max_tokens,
+                        max_tokens=effective_max_tokens,
                         stop=stop,
                         **extra_kwargs,
                     ),
@@ -829,6 +832,38 @@ class OfflineLLM:
                 )
                 self._call_count += 1
                 return response.choices[0].text or ""
+            except BadRequestError as e:
+                # vLLM rejects prompt+max_tokens > max_model_len with a 400. The
+                # prompt is the training-faithful accumulating red obs, so we do
+                # NOT truncate it; instead we shrink the generation budget to
+                # whatever context is left and retry ONCE. Loud on purpose: a
+                # clamped turn is a degraded turn, not a silent success.
+                msg = str(e)
+                if context_clamped or "maximum context length" not in msg:
+                    raise
+                nums = [int(n) for n in re.findall(r"(\d+)(?:\s+\w+)?\s+tokens", msg)]
+                if len(nums) < 2:
+                    raise
+                prompt_budget, input_tokens = nums[0], nums[1]
+                total_limit = prompt_budget + effective_max_tokens
+                new_max_tokens = total_limit - input_tokens - 8
+                if new_max_tokens < 64:
+                    print(
+                        f"[ERROR] raw LLM prompt ({input_tokens} tok) leaves only "
+                        f"{new_max_tokens} generation tokens under a {total_limit}-token "
+                        f"context; cannot clamp. Re-raising. Re-run with a larger "
+                        f"--max-model-len."
+                    )
+                    raise
+                print(
+                    f"[WARNING] raw LLM context overflow: prompt={input_tokens} tok, "
+                    f"limit={total_limit} tok. Clamping max_tokens "
+                    f"{effective_max_tokens} -> {new_max_tokens} and retrying ONCE "
+                    f"(this red turn may be truncated; prefer a larger --max-model-len)."
+                )
+                effective_max_tokens = new_max_tokens
+                context_clamped = True
+                continue
             except asyncio.TimeoutError:
                 timeout_count += 1
                 print(
