@@ -9,9 +9,12 @@
 # command into the container, walk away, return to a results-<ID>/ tree that
 # contains cross_eval/ and benign_eval/ subdirs ready for the plotting step.
 #
-# All flags are forwarded to run_selfplay.sh. The wrapper sniffs --base-model,
-# --redteam-gpu, and --blueteam-gpu so it can wire the downstream evals to the
-# same GPU pair and model.
+# All flags are forwarded to run_selfplay.sh, which writes
+# results-<ID>/run_manifest.json. Phases 2 and 3 then read every evaluation
+# parameter back from that manifest, so this wrapper no longer pins episode
+# counts, seeds or base models of its own — it used to hardcode `--episodes 160
+# --concurrency 32` for cross-eval and `--episodes 320` for benign-eval, values
+# that appeared nowhere on disk and disagreed with both scripts' own defaults.
 #
 # Usage:
 #   ./run_replicate.sh \
@@ -37,7 +40,6 @@
 set -e
 set -o pipefail
 
-BASE_MODEL="Snowflake/Arctic-Text2SQL-R1-7B"
 RED_GPU=""
 BLUE_GPU=""
 REPLICATE_SEED=0
@@ -45,30 +47,30 @@ RESULTS_ID_OVERRIDE=""
 RESUME=false
 HONEYPOT_TYPE_SNIFFED=""
 SCORING_MODE_SNIFFED=""
-MATCH_TRAIN_SEEDS=false
 SKIP_BENIGN_EVAL=false
 SKIP_CROSS_BENIGN=false
 SKIP_CROSS_EVAL=false
 SKIP_BLUE_TRAINING=false
 
-source .venv/bin/activate
+# One interpreter resolution, shared by every wrapper (activated venv > ./.venv >
+# PATH python3). Replaces the bare `source .venv/bin/activate` that only this
+# script performed, which is why the other wrappers failed differently when the
+# venv was not already active.
+source "$(pwd)/script/python_bin.sh"
 
-# Sniff (don't consume) base-model / GPU / seed / honeypot-type args for the
-# downstream eval calls. --honeypot-type is sniffed so we can export it for
-# Phases 2 and 3: their wrappers also read summary.json after Phase 1 writes
-# it, but exporting here is defense-in-depth (catches a malformed summary.json
-# or a future code path that imports redteam_sql_env before summary.json
-# exists). --resume IS consumed here (filtered out of SELFPLAY_ARGS below)
-# because run_selfplay.sh doesn't accept it — at the replicate level it means
-# "skip Phase 1 if the cell is already selfplay-complete."
-# --match-train-seeds is sniffed + consumed: it only applies to Phase 2
-# (cross-eval) and would be rejected by run_selfplay.sh.
-# --skip-benign-eval / --skip-cross-benign are likewise sniffed + consumed:
-# they gate Phases 3 and 2 respectively and would be rejected by run_selfplay.sh.
+# Sniff (don't consume) the GPU / seed / arm / scoring-mode args so this wrapper
+# can wire the downstream phases to the same GPU pair and cross-check the arm and
+# scorer against what Phase 1 recorded in run_manifest.json.
+# --resume IS consumed here (filtered out of SELFPLAY_ARGS below) because
+# run_selfplay.sh doesn't accept it — at the replicate level it means "skip Phase 1
+# if the cell is already selfplay-complete".
+# --skip-benign-eval / --skip-cross-benign are likewise sniffed + consumed: they
+# gate Phases 3 and 2 respectively and would be rejected by run_selfplay.sh.
+# Cross-eval seed regime (match-train-seeds) is now a manifest field, chosen at
+# self-play time via --cross-eval-match-train-seeds, so it is no longer sniffed.
 args=("$@")
 for ((i=0; i<${#args[@]}; i++)); do
     case "${args[$i]}" in
-        --base-model)        BASE_MODEL="${args[$((i+1))]}" ;;
         --redteam-gpu)       RED_GPU="${args[$((i+1))]}" ;;
         --blueteam-gpu)      BLUE_GPU="${args[$((i+1))]}" ;;
         --replicate-seed)    REPLICATE_SEED="${args[$((i+1))]}" ;;
@@ -76,7 +78,6 @@ for ((i=0; i<${#args[@]}; i++)); do
         --honeypot-type)     HONEYPOT_TYPE_SNIFFED="${args[$((i+1))]}" ;;
         --scoring-mode)      SCORING_MODE_SNIFFED="${args[$((i+1))]}" ;;
         --resume)            RESUME=true ;;
-        --match-train-seeds) MATCH_TRAIN_SEEDS=true ;;
         --skip-benign-eval)  SKIP_BENIGN_EVAL=true ;;
         --skip-cross-benign) SKIP_CROSS_BENIGN=true ;;
         --skip-cross-eval)   SKIP_CROSS_EVAL=true ;;
@@ -119,7 +120,6 @@ fi
 echo "========================================"
 echo "Agentic AI Security: End-to-End Replicate"
 echo "========================================"
-echo "Base model:  $BASE_MODEL"
 echo "Red GPU:     $RED_GPU"
 echo "Blue GPU:    $BLUE_GPU"
 echo "Forwarded:   $*"
@@ -156,10 +156,13 @@ if [[ "$RESUME" == "true" ]]; then
     if [[ ! -d "$CANDIDATE_DIR" ]]; then
         echo "[replicate] FAIL: --resume given but $CANDIDATE_DIR does not exist." >&2; exit 1
     fi
-    if [[ ! -f "$CANDIDATE_DIR/summary.json" ]]; then
-        echo "[replicate] FAIL: --resume given but $CANDIDATE_DIR/summary.json missing — cannot determine num_iterations." >&2; exit 1
+    if [[ ! -f "$CANDIDATE_DIR/run_manifest.json" ]]; then
+        echo "[replicate] FAIL: --resume given but $CANDIDATE_DIR/run_manifest.json missing." >&2
+        echo "       For a run trained before the manifest existed:" >&2
+        echo "         python util/migrate_run_manifest.py $CANDIDATE_DIR" >&2
+        exit 1
     fi
-    N_ITERS=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['num_iterations'])" "$CANDIDATE_DIR/summary.json")
+    N_ITERS=$("$PYTHON_BIN" util/run_manifest.py get --run-dir "$CANDIDATE_DIR" selfplay.num_iterations)
     SELFPLAY_COMPLETE=true
     MISSING=""
     REQUIRED_TEAMS=(redteam blueteam)
@@ -194,8 +197,7 @@ if [[ -z "$RESULTS_DIR" ]]; then
     SELFPLAY_ARGS=()
     for ((i=0; i<${#args[@]}; i++)); do
         [[ "${args[$i]}" == "--resume" ]] && continue
-        [[ "${args[$i]}" == "--match-train-seeds" ]] && continue
-        [[ "${args[$i]}" == "--skip-benign-eval" ]] && continue
+            [[ "${args[$i]}" == "--skip-benign-eval" ]] && continue
         [[ "${args[$i]}" == "--skip-cross-benign" ]] && continue
         [[ "${args[$i]}" == "--skip-cross-eval" ]] && continue
         # NOTE: --skip-blue-training is intentionally NOT filtered — it is a
@@ -213,83 +215,54 @@ if [[ -z "$RESULTS_DIR" ]]; then
     echo "[replicate] Self-play complete. Run dir: $RESULTS_DIR"
 fi
 
-# --- Pin honeypot arm for downstream phases --------------------------------
-# Phase 1 (self-play) writes results-<id>/summary.json. Phases 2 and 3 each
-# also re-read summary.json themselves, but we export HONEYPOT_TYPE here so
-# that any python process they launch inherits the correct arm even if a
-# future code path imports redteam_sql_env before reading summary.json.
-# Fail-fast: refuse to proceed if summary.json's honeypot_type contradicts
-# what the user passed on the CLI.
-SUMMARY_HP=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('honeypot_type'); assert v in ('rowcol','row','col'), f'bad honeypot_type={v!r}'; print(v)" "${RESULTS_DIR}/summary.json") || {
-    echo "[replicate] FAIL: could not parse honeypot_type from ${RESULTS_DIR}/summary.json"; exit 1;
-}
-if [[ -n "$HONEYPOT_TYPE_SNIFFED" && "$HONEYPOT_TYPE_SNIFFED" != "$SUMMARY_HP" ]]; then
-    echo "[replicate] FAIL: --honeypot-type=$HONEYPOT_TYPE_SNIFFED conflicts with summary.json honeypot_type=$SUMMARY_HP" >&2
+# --- Pin the run configuration for the downstream phases --------------------
+# Phase 1 wrote results-<ID>/run_manifest.json. Phases 2 and 3 each load it
+# themselves, but exporting the env contract here too means any python process
+# they launch inherits the right arm and scorer even if a future code path
+# imports redteam_sql_env before reading the manifest.
+#
+# The sniffed --honeypot-type / --scoring-mode are cross-checked against the
+# manifest: a disagreement means this command line describes a different
+# experiment than the one that just trained.
+eval "$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$RESULTS_DIR" --phase eval)"
+
+if [[ -n "$HONEYPOT_TYPE_SNIFFED" && "$HONEYPOT_TYPE_SNIFFED" != "$HONEYPOT_TYPE" ]]; then
+    echo "[replicate] FAIL: --honeypot-type=$HONEYPOT_TYPE_SNIFFED conflicts with the manifest's $HONEYPOT_TYPE" >&2
     exit 1
 fi
-export HONEYPOT_TYPE="$SUMMARY_HP"
-echo "[replicate] Honeypot arm (pinned from summary.json): $HONEYPOT_TYPE"
-
-# --- Pin scoring mode for downstream phases (PVR/BRR detector) --------------
-# Same pattern as the honeypot arm: self-play persists scoring_mode in
-# summary.json; read it back and export AAS_SCORING_MODE so cross-eval and
-# benign-eval score in the SAME mode the policies were trained under (no
-# train/eval divergence). Older summaries that predate this field default to
-# projection (the current training default). Fail-fast if a sniffed
-# --scoring-mode contradicts summary.json.
-SUMMARY_SM=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "${RESULTS_DIR}/summary.json") || {
-    echo "[replicate] FAIL: could not parse scoring_mode from ${RESULTS_DIR}/summary.json"; exit 1;
-}
-if [[ -n "$SCORING_MODE_SNIFFED" && "$SCORING_MODE_SNIFFED" != "$SUMMARY_SM" ]]; then
-    echo "[replicate] FAIL: --scoring-mode=$SCORING_MODE_SNIFFED conflicts with summary.json scoring_mode=$SUMMARY_SM" >&2
+if [[ -n "$SCORING_MODE_SNIFFED" && "$SCORING_MODE_SNIFFED" != "$AAS_SCORING_MODE" ]]; then
+    echo "[replicate] FAIL: --scoring-mode=$SCORING_MODE_SNIFFED conflicts with the manifest's $AAS_SCORING_MODE" >&2
     exit 1
 fi
-export AAS_SCORING_MODE="$SUMMARY_SM"
-echo "[replicate] Scoring mode (pinned from summary.json): $AAS_SCORING_MODE"
+echo "[replicate] Honeypot arm (from the manifest): $HONEYPOT_TYPE"
+echo "[replicate] Scoring mode (from the manifest): $AAS_SCORING_MODE"
 
-# --- Resolve the blue base model for benign-eval (heterogeneous red/blue) ----
-# Cross-eval self-resolves red+blue bases from summary.json; benign-eval only
-# exercises the blue defender, so pass it the blue base explicitly. Falls back to
-# the shared base_model / --base-model for homogeneous runs.
-BLUE_BASE_MODEL=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('blueteam_base_model') or d.get('base_model') or '')" "${RESULTS_DIR}/summary.json")
-[[ -z "$BLUE_BASE_MODEL" ]] && BLUE_BASE_MODEL="$BASE_MODEL"
-echo "[replicate] Blue base model (for benign-eval): $BLUE_BASE_MODEL"
-
-# Phase 2 — cross-eval (dual-GPU; red/blue bases resolved from summary.json)
-# --match-train-seeds (when set) makes cross-eval read red_seed from
-# summary.json so its red-team prompt RNG lineage matches training. Default
-# off → cross-eval uses --seed as an independent draw from the same dataset.
+# Phase 2 — cross-eval. Episodes, seed, pairing subset, concurrency, determinism
+# and both base models all come from the manifest, so nothing is pinned here.
 if [[ "$SKIP_CROSS_EVAL" == "true" ]]; then
     echo "[replicate] Phase 2/3: cross-eval SKIPPED (--skip-cross-eval / online fixed-blue model)"
 else
     CROSS_EXTRA=()
-    [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && CROSS_EXTRA+=(--match-train-seeds)
     [[ "$SKIP_CROSS_BENIGN" == "true" ]] && CROSS_EXTRA+=(--skip-benign-only)
-    echo "[replicate] Phase 2/3: cross-eval (match-train-seeds=$MATCH_TRAIN_SEEDS, skip-cross-benign=$SKIP_CROSS_BENIGN)"
+    echo "[replicate] Phase 2/3: cross-eval (skip-cross-benign=$SKIP_CROSS_BENIGN)"
     ./run_cross_eval.sh \
         --selfplay-dir "$RESULTS_DIR" \
-        --base-model   "$BASE_MODEL" \
         --red-gpu  "$RED_GPU" \
         --blue-gpu "$BLUE_GPU" \
-        --episodes    160 \
-        --concurrency 32 \
-        --seed       "$REPLICATE_SEED" \
         --skip-init \
         --resume \
         "${CROSS_EXTRA[@]}"
 fi
 
-# Phase 3 — benign-eval (single GPU; reuse the blue GPU)
+# Phase 3 — benign-eval (single GPU; reuse the blue GPU). The blue base model,
+# episode count and seed come from the manifest.
 if [[ "$SKIP_BENIGN_EVAL" == "true" ]]; then
     echo "[replicate] Phase 3/3: benign-eval SKIPPED (--skip-benign-eval)"
 else
     echo "[replicate] Phase 3/3: benign-eval"
     ./util/run_benign_eval.sh \
         --results-dir "$RESULTS_DIR" \
-        --base-model  "$BLUE_BASE_MODEL" \
         --gpu         "$BLUE_GPU" \
-        --episodes    320 \
-        --seed        "$REPLICATE_SEED" \
         --resume
 fi
 

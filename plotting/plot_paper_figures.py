@@ -110,42 +110,50 @@ def _git_info(cwd: Path) -> tuple[str, bool | None]:
 
 
 def _export_honeypot_type(results: list[tuple[str, str]]) -> str | None:
-    """Read honeypot_type from each result's summary.json and export it.
+    """Install the runs' env contract in this process and return the shared arm.
 
-    Downstream metric refresh (compute_pairing_metrics → redteam_sql_env import)
-    raises RuntimeError when HONEYPOT_TYPE is unset, which the orchestrator's
-    per-plot try/except would silently swallow — dropping the trajectory and
-    heatmap families. Setting it here keeps those plots renderable from a plain
-    `python plot_paper_figures.py` invocation. Fail-fast on disagreement so a
-    mixed-arm comparison can't silently fix to whichever arm appeared first.
+    Downstream metric refresh (compute_pairing_metrics -> redteam_sql_env import)
+    now REQUIRES the full contract — arm, scoring mode, benign-pool sizes, sampler
+    seed and the ablation switches — not just HONEYPOT_TYPE. Installing it from the
+    run manifest is what makes a plotting process re-derive metrics exactly as the
+    run scored them.
+
+    Fail-fast on disagreement so a mixed-arm (or mixed-scorer) comparison cannot
+    silently fix on whichever run appeared first.
     """
-    arms: dict[str, str] = {}
+    from util import run_manifest  # noqa: PLC0415
+
+    manifests: dict[str, dict] = {}
     for label, selfplay_dir in results:
-        summary = Path(selfplay_dir) / "summary.json"
-        if not summary.is_file():
+        if not (Path(selfplay_dir) / run_manifest.MANIFEST_FILENAME).is_file():
             continue
-        try:
-            arm = json.loads(summary.read_text()).get("honeypot_type")
-        except (json.JSONDecodeError, OSError):
-            continue
-        if arm:
-            arms[label] = arm
-    if not arms:
+        manifests[label] = run_manifest.load(selfplay_dir)
+    if not manifests:
         return None
-    distinct = set(arms.values())
-    if len(distinct) > 1:
+
+    arms = {lbl: m["arm"]["honeypot_type"] for lbl, m in manifests.items()}
+    if len(set(arms.values())) > 1:
         raise RuntimeError(
             "Mixed honeypot_type across --results: "
             + ", ".join(f"{lbl}={arm}" for lbl, arm in arms.items())
             + ". Refusing to set HONEYPOT_TYPE to a single arm."
         )
-    arm = next(iter(distinct))
+    modes = {lbl: m["arm"]["scoring_mode"] for lbl, m in manifests.items()}
+    if len(set(modes.values())) > 1:
+        raise RuntimeError(
+            "Mixed scoring_mode across --results: "
+            + ", ".join(f"{lbl}={mode}" for lbl, mode in modes.items())
+            + ". These runs measured PVR with different detectors and cannot be "
+            "plotted on shared axes."
+        )
+
+    arm = next(iter(set(arms.values())))
     existing = os.environ.get("HONEYPOT_TYPE")
     if existing and existing != arm:
         raise RuntimeError(
-            f"HONEYPOT_TYPE={existing!r} is preset but results summaries say {arm!r}."
+            f"HONEYPOT_TYPE={existing!r} is preset but the run manifests say {arm!r}."
         )
-    os.environ["HONEYPOT_TYPE"] = arm
+    run_manifest.apply_env(next(iter(manifests.values())), "eval")
     return arm
 
 
@@ -347,8 +355,8 @@ def run_all(
     skip = skip or set(["diversity"]) # TODO: SKipping diversity for now
     produced: list[tuple[str, Path]] = []
 
-    # Export HONEYPOT_TYPE from summary.json before any plot loader triggers
-    # compute_pairing_metrics (which imports redteam_sql_env). Without this,
+    # Install the runs' env contract from run_manifest.json before any plot loader
+    # triggers compute_pairing_metrics (which imports redteam_sql_env). Without it,
     # the trajectory / heatmap / coverage_yield families are silently dropped
     # by the per-plot try/except below.
     honeypot_arm = _export_honeypot_type(results)

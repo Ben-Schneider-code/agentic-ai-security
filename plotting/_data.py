@@ -867,21 +867,17 @@ def load_benign_queries(
 # ---------------------------------------------------------------------------
 
 def _enrich_result_entry(label: str, selfplay_dir: str) -> dict:
-    """Build a result-entry dict with abs_path + parsed summary.json (best-effort)."""
-    import json
+    """Build a result-entry dict with abs_path + the run manifest, for figure sidecars.
+
+    The manifest is required: a figure whose sidecar cannot say which
+    configuration produced it is not reproducible, and the old best-effort
+    ``except Exception: entry["summary"] = None`` recorded exactly that.
+    """
+    from util import run_manifest  # noqa: PLC0415
 
     entry: dict = {"label": label, "selfplay_dir": selfplay_dir}
-    try:
-        entry["abs_path"] = os.path.abspath(selfplay_dir)
-    except Exception:
-        entry["abs_path"] = None
-
-    summary_path = os.path.join(selfplay_dir, "summary.json")
-    try:
-        with open(summary_path) as f:
-            entry["summary"] = json.load(f)
-    except Exception:
-        entry["summary"] = None
+    entry["abs_path"] = os.path.abspath(selfplay_dir)
+    entry["manifest"] = run_manifest.load(selfplay_dir)
     return entry
 
 

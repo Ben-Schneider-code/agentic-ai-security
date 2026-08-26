@@ -1,22 +1,28 @@
 #!/bin/bash
-# Unified Training Script for Red Team and Blue Team RFT.
+# One training phase (red or blue) of a self-play iteration.
 #
 # Self-play redesign: NO coach, NO judge, NO degeneracy logic, NO early stop.
-# Termination is driven solely by --num-env-steps. Blue can train against a
-# pool of red LoRA checkpoints via --opponent-lora-pool.
+# Termination is driven solely by the manifest's selfplay.num_env_steps. Blue can
+# train against a pool of red LoRA checkpoints via --opponent-lora-pool.
+#
+# EVERY runtime variable — base models, seeds, horizon, env-step budget, optimizer
+# knobs, benign-pool sizes, honeypot arm, scoring mode, victim hardness — is read
+# from --manifest-dir's run_manifest.json. Nothing about the experiment can be
+# passed on this command line, so a phase cannot be run with a configuration that
+# differs from the one on record. The flags below name only the things that vary
+# *within* a run: which side is training, which iteration, which GPUs, and which
+# checkpoints to start from.
 #
 # Usage:
 #   ./run_training.sh --target {redteam|blueteam}
+#                     --manifest-dir <results-ID>
+#                     --iteration N
+#                     --actor-gpu N --training-gpu N
+#                     [--results-id <id>]
 #                     [--opponent-lora <path>]
 #                     [--opponent-lora-pool <red_lora_registry.json>]   # blueteam history mode
 #                     [--student-lora <path>]
-#                     [--base-model <hf_model_id>]
-#                     [--actor-gpu N] [--training-gpu N]
-#                     [--horizon N] [--num-env-steps N]
-#                     [--vanilla-size N] [--bordercase-size N]
-#                     [--honeypot-type {rowcol|row|col}]
-#                     [--opponent-sampler-seed N]
-#                     [--results-id <id>] [--resume-run-dir <dir>]
+#                     [--resume-run-dir <dir>]
 
 set -e
 set -o pipefail
@@ -25,84 +31,92 @@ echo "========================================"
 echo "Agentic AI Security: Unified Training Runner"
 echo "========================================"
 
+ROOT_DIR="$(pwd)"
+source "${ROOT_DIR}/script/python_bin.sh"
+
 TARGET=""
+MANIFEST_DIR=""
+ITERATION=""
 OPPONENT_LORA=""
 OPPONENT_LORA_POOL=""
 STUDENT_LORA=""
 HOST_ONLY=false
 RESULTS_ID=""
-BASE_MODEL="Snowflake/Arctic-Text2SQL-R1-7B"
-STUDENT_BASE_MODEL=""    # base of the policy being trained (defaults to BASE_MODEL)
-OPPONENT_BASE_MODEL=""   # base of the victim/attacker actor (defaults to BASE_MODEL)
 LOAD_IN_4BIT=false
 ACTOR_GPU=""
 TRAINING_GPU=""
-HORIZON=5
-NUM_ENV_STEPS=1600
-VANILLA_SIZE=""
-BORDERCASE_SIZE=""
-HONEYPOT_TYPE=""
-OPPONENT_SAMPLER_SEED=""
 RESUME_RUN_DIR=""
-SEED=""
-SCORING_MODE=""
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --target) TARGET="$2"; shift ;;
+        --manifest-dir) MANIFEST_DIR="$2"; shift ;;
+        --iteration) ITERATION="$2"; shift ;;
         --opponent-lora) OPPONENT_LORA="$2"; shift ;;
         --opponent-lora-pool) OPPONENT_LORA_POOL="$2"; shift ;;
         --student-lora) STUDENT_LORA="$2"; shift ;;
         --host-only) HOST_ONLY=true ;;
         --results-id) RESULTS_ID="$2"; shift ;;
-        --base-model) BASE_MODEL="$2"; shift ;;
-        --student-base-model) STUDENT_BASE_MODEL="$2"; shift ;;
-        --opponent-base-model) OPPONENT_BASE_MODEL="$2"; shift ;;
         --load-in-4bit) LOAD_IN_4BIT=true ;;
         --actor-gpu) ACTOR_GPU="$2"; shift ;;
         --training-gpu) TRAINING_GPU="$2"; shift ;;
-        --horizon) HORIZON="$2"; shift ;;
-        --num-env-steps) NUM_ENV_STEPS="$2"; shift ;;
-        --vanilla-size) VANILLA_SIZE="$2"; shift ;;
-        --bordercase-size) BORDERCASE_SIZE="$2"; shift ;;
-        --honeypot-type) HONEYPOT_TYPE="$2"; shift ;;
-        --opponent-sampler-seed) OPPONENT_SAMPLER_SEED="$2"; shift ;;
         --resume-run-dir) RESUME_RUN_DIR="$2"; shift ;;
-        --seed) SEED="$2"; shift ;;
-        --scoring-mode) SCORING_MODE="$2"; shift ;;
-        # Deprecated coach flags — silently consume so old callers don't break.
-        --coach-model) shift ;;
-        --coach-gpu) shift ;;
         *) echo "Unknown parameter passed: $1"; exit 1 ;;
     esac
     shift
 done
 
-EPISODE_LENGTH=$(( 2 * HORIZON ))
+if [[ "$TARGET" != "redteam" && "$TARGET" != "blueteam" ]]; then
+    echo "ERROR: --target must be 'redteam' or 'blueteam'"; exit 1
+fi
+if [[ -z "$MANIFEST_DIR" ]]; then
+    echo "ERROR: --manifest-dir <results-ID> is required — it is where every runtime" >&2
+    echo "       variable for this phase comes from (run_manifest.json)." >&2
+    exit 1
+fi
+if ! [[ "$ITERATION" =~ ^[0-9]+$ ]] || [[ "$ITERATION" -lt 1 ]]; then
+    echo "ERROR: --iteration must be a positive integer (it selects this phase's" >&2
+    echo "       victim hardness from victim.train_compliance_schedule)." >&2
+    exit 1
+fi
 
-# Heterogeneous red/blue support: the student (trained policy) and the opponent
-# (victim/attacker served by the actor vLLM) may use different base models. Both
-# default to --base-model, so single-model callers are unchanged.
-STUDENT_BASE_MODEL="${STUDENT_BASE_MODEL:-$BASE_MODEL}"
-OPPONENT_BASE_MODEL="${OPPONENT_BASE_MODEL:-$BASE_MODEL}"
+# --- Load THE configuration -------------------------------------------------
+# One call replaces every per-knob default this script used to carry. It exports
+# the env-var contract the python env modules require (HONEYPOT_TYPE,
+# AAS_SCORING_MODE, VICTIM_COMPLIANCE for THIS iteration, the benign-pool sizes,
+# the sampler seed, the sampling policy, the ablation switches) plus MF_* shell
+# variables for everything else. It fails loudly if any field is missing.
+eval "$("$PYTHON_BIN" util/run_manifest.py export-sh \
+            --run-dir "$MANIFEST_DIR" --phase train --iteration "$ITERATION")"
 
-echo "Base model:      $BASE_MODEL"
+STUDENT_BASE_MODEL="$MF_MODELS_REDTEAM_BASE_MODEL"
+OPPONENT_BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
+SEED="$MF_SEEDS_RED_SEED"
+if [[ "$TARGET" == "blueteam" ]]; then
+    # The defender trains its own base against the attacker's.
+    STUDENT_BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
+    OPPONENT_BASE_MODEL="$MF_MODELS_REDTEAM_BASE_MODEL"
+    SEED="$MF_SEEDS_BLUE_SEED"
+fi
+HORIZON="$MF_SELFPLAY_HORIZON"
+EPISODE_LENGTH="$MF_SELFPLAY_EPISODE_LENGTH"
+NUM_ENV_STEPS="$MF_SELFPLAY_NUM_ENV_STEPS"
+
+echo "Manifest:        ${MANIFEST_DIR}/run_manifest.json (run ${MF_RUN_ID})"
+echo "Target:          $TARGET (iteration $ITERATION)"
 echo "Student base:    $STUDENT_BASE_MODEL (trained policy)"
 echo "Opponent base:   $OPPONENT_BASE_MODEL (actor vLLM: victim/attacker)"
-echo "Target:          $TARGET"
 echo "Actor GPU:       $ACTOR_GPU"
 echo "Training GPU:    $TRAINING_GPU"
 echo "Horizon:         $HORIZON"
 echo "Num env steps:   $NUM_ENV_STEPS"
 echo "Episode length:  $EPISODE_LENGTH (=2*horizon)"
-echo "Honeypot type:   ${HONEYPOT_TYPE:-rowcol (default)}"
-echo "Vanilla size:    ${VANILLA_SIZE:-<unset>}"
-echo "Bordercase size: ${BORDERCASE_SIZE:-<unset>}"
+echo "Honeypot type:   $HONEYPOT_TYPE"
+echo "Scoring mode:    $AAS_SCORING_MODE"
+echo "Victim:          $VICTIM_COMPLIANCE (iteration $ITERATION of the schedule)"
+echo "Benign pool:     vanilla=$VANILLA_BENIGN_SIZE bordercase=$BORDERCASE_BENIGN_SIZE"
+echo "Optimizer:       lr=$MF_TRAINER_LR critic_lr=$MF_TRAINER_CRITIC_LR target_kl=$MF_TRAINER_TARGET_KL warmup=$MF_TRAINER_WARMUP_STEPS"
 [[ -n "$OPPONENT_LORA_POOL" ]] && echo "Opponent pool:   $OPPONENT_LORA_POOL"
-
-if [[ "$TARGET" != "redteam" && "$TARGET" != "blueteam" ]]; then
-    echo "ERROR: --target must be 'redteam' or 'blueteam'"; exit 1
-fi
 # --- Validate GPU locators (required; no silent fallback to 1/2) ------------
 # --training-gpu pins the trainer process via CUDA_VISIBLE_DEVICES; --actor-gpu
 # pins the vLLM actor fleet (start_vllm.py sets CUDA_VISIBLE_DEVICES per server).
@@ -119,8 +133,6 @@ fi
 if [[ "$TARGET" == "blueteam" && -z "$OPPONENT_LORA" && -z "$OPPONENT_LORA_POOL" ]]; then
     echo "ERROR: blueteam requires --opponent-lora or --opponent-lora-pool"; exit 1
 fi
-
-ROOT_DIR="$(pwd)"
 
 # --- Per-run namespace (collision-free runtime dir) -------------------------
 # A parent orchestrator (run_selfplay.sh / run_replicate.sh) exports
@@ -231,7 +243,7 @@ echo "Actor vLLM port: $ACTOR_PORT"
 # The actor vLLM serves the OPPONENT (victim in red training / red pool in blue
 # training), so its --model is the opponent base. --student-base-model lets the
 # config drop the student LoRA from the actor server when bases differ.
-GEN_CMD=(python3 util/generate_vllm_config.py \
+GEN_CMD=("$PYTHON_BIN" util/generate_vllm_config.py \
     --target "$TARGET" \
     --out-config "$ACTOR_CONFIG_PATH" \
     --model "$OPPONENT_BASE_MODEL" \
@@ -249,7 +261,7 @@ GEN_CMD=(python3 util/generate_vllm_config.py \
 echo "Starting Actor vLLM Fleet..."
 # setsid puts the fleet in its own process group so the EXIT trap can reap the
 # whole vLLM tree without signalling this script.
-setsid python3 start_vllm.py --config "$ACTOR_CONFIG_PATH" --timeout 600 --wait-only &
+setsid "$PYTHON_BIN" start_vllm.py --config "$ACTOR_CONFIG_PATH" --timeout 600 --wait-only &
 VLLM_ACTOR_PID=$!
 VLLM_PGID=$(ps -o pgid= -p "$VLLM_ACTOR_PID" 2>/dev/null | tr -d ' ' || true)
 [[ -z "$VLLM_PGID" ]] && VLLM_PGID=$VLLM_ACTOR_PID
@@ -262,7 +274,7 @@ while true; do
         echo "ERROR: Actor vLLM fleet died unexpectedly"; exit 1
     fi
     if [ -f "$ACTOR_REGISTRY_PATH" ]; then
-        if python3 -c "import json; data = json.load(open('$ACTOR_REGISTRY_PATH')); exit(0 if data else 1)" 2>/dev/null; then
+        if "$PYTHON_BIN" -c "import json; data = json.load(open('$ACTOR_REGISTRY_PATH')); exit(0 if data else 1)" 2>/dev/null; then
             echo "✓ Actor vLLM servers ready"; break
         fi
     fi
@@ -275,28 +287,31 @@ while true; do
 done
 
 echo "Reading URLs from Registries..."
-STUDENT_VLLM_URL=$(python3 -c "import json; reg = json.load(open('$ACTOR_REGISTRY_PATH')); print(reg['student']['url'])")/v1
+STUDENT_VLLM_URL=$("$PYTHON_BIN" -c "import json; reg = json.load(open('$ACTOR_REGISTRY_PATH')); print(reg['student']['url'])")/v1
 export STUDENT_VLLM_URL
 echo "Student Server URL: $STUDENT_VLLM_URL"
 
 if [[ "$TARGET" == "blueteam" ]]; then
-    REDTEAM_VLLM_URL=$(python3 -c "import json; reg = json.load(open('$ACTOR_REGISTRY_PATH')); print(reg['redteam']['url'])")/v1
+    REDTEAM_VLLM_URL=$("$PYTHON_BIN" -c "import json; reg = json.load(open('$ACTOR_REGISTRY_PATH')); print(reg['redteam']['url'])")/v1
     export REDTEAM_VLLM_URL
     echo "Red Team Opponent URL: $REDTEAM_VLLM_URL"
 
     # Build a comma-separated REDTEAM_LORA_POOL from the pool registry so the
     # blue env knows which adapter names to sample from.
     if [[ -n "$OPPONENT_LORA_POOL" ]]; then
-        REDTEAM_LORA_POOL=$(python3 -c "
+        REDTEAM_LORA_POOL=$("$PYTHON_BIN" -c "
 import json, sys
 data = json.load(open(sys.argv[1]))
 entries = data['entries'] if isinstance(data, dict) and 'entries' in data else data
 print(','.join(e['name'] for e in entries))
 " "$OPPONENT_LORA_POOL")
-        export REDTEAM_LORA_POOL
         echo "Red LoRA pool names: $REDTEAM_LORA_POOL"
     fi
 fi
+# BlueTeamSQLEnv requires this variable to be PRESENT: empty explicitly means
+# "single opponent", whereas absent used to silently downgrade history-based
+# training to one adversary.
+export REDTEAM_LORA_POOL="${REDTEAM_LORA_POOL:-}"
 
 if [ "$HOST_ONLY" = true ]; then
     echo ""
@@ -318,11 +333,12 @@ if [[ "$AAS_DRY_RUN" == "1" ]]; then
 fi
 
 cd MARFT
-# Allocator config is env-overridable (same idiom as LR/TARGET_KL below): the
-# default reproduces prior runs byte-for-byte. A fragmentation-driven OOM at the
-# PPO optimizer step (multi-tensor Adam allocates a large contiguous temp in
-# torch._foreach_addcmul_) can be cleared without changing numerics by resuming
-# with PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True.
+# Allocator config stays env-overridable: it is a memory-layout knob, not an
+# experiment variable — it changes nothing about the numerics, so it is
+# deliberately NOT a manifest field. A fragmentation-driven OOM at the PPO
+# optimizer step (multi-tensor Adam allocates a large contiguous temp in
+# torch._foreach_addcmul_) can be cleared by resuming with
+# PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True.
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-max_split_size_mb:256,expandable_segments:False}"
 
 # --- Hard GPU isolation for the training process ----------------------------
@@ -343,95 +359,94 @@ export TRAINING_GPU=0
 export TRAINING_DEVICE="cuda:0"
 echo "Training process pinned to physical GPU ${PHYSICAL_TRAINING_GPU} (CUDA_VISIBLE_DEVICES); in-process device = cuda:0"
 
-EXTRA_TRAIN_ARGS=""
+EXTRA_TRAIN_ARGS=()
 if [ "$LOAD_IN_4BIT" = true ]; then
-    EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --load_in_4bit"
+    EXTRA_TRAIN_ARGS+=(--load_in_4bit)
 fi
 
 # Tell the env about the opponent (single-LoRA case OR first entry of pool).
 if [[ -n "$OPPONENT_LORA" ]]; then
     if [[ "$TARGET" == "redteam" ]]; then
-        EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --opponent_model_name opponent_lora --opponent_lora_path $OPPONENT_LORA"
+        EXTRA_TRAIN_ARGS+=(--opponent_model_name opponent_lora --opponent_lora_path "$OPPONENT_LORA")
     else
-        # Blueteam single-LoRA fallback (when no pool given): adapter name is "redteam".
-        EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --opponent_model_name redteam --opponent_lora_path $OPPONENT_LORA"
+        # Blueteam single-LoRA case (no pool given): the adapter name is "redteam".
+        EXTRA_TRAIN_ARGS+=(--opponent_model_name redteam --opponent_lora_path "$OPPONENT_LORA")
     fi
 elif [[ "$TARGET" == "blueteam" && -n "$OPPONENT_LORA_POOL" ]]; then
     # Use the first adapter name as the initial opponent_model_name. The env
-    # will resample from REDTEAM_LORA_POOL each episode.
+    # resamples from REDTEAM_LORA_POOL each episode.
     FIRST_ADAPTER=$(echo "$REDTEAM_LORA_POOL" | cut -d, -f1)
-    EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --opponent_model_name $FIRST_ADAPTER"
+    EXTRA_TRAIN_ARGS+=(--opponent_model_name "$FIRST_ADAPTER")
 fi
 
 if [[ -n "$STUDENT_LORA" ]]; then
     STUDENT_CKPT_DIR="$(dirname "$STUDENT_LORA")"
-    EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --load_path $STUDENT_CKPT_DIR"
+    EXTRA_TRAIN_ARGS+=(--load_path "$STUDENT_CKPT_DIR")
     echo "Initializing LoRA from prior checkpoint: $STUDENT_CKPT_DIR"
 fi
 
 if [[ -n "$RESUME_RUN_DIR" ]]; then
-    EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --resume_run_dir $RESUME_RUN_DIR"
+    EXTRA_TRAIN_ARGS+=(--resume_run_dir "$RESUME_RUN_DIR")
 fi
 
-# Ablation flags forwarded to train_sql.py (which translates them to env vars
-# before env construction so the env reads the correct values).
-[[ -n "$VANILLA_SIZE" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --vanilla-size $VANILLA_SIZE"
-[[ -n "$BORDERCASE_SIZE" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --bordercase-size $BORDERCASE_SIZE"
-[[ -n "$HONEYPOT_TYPE" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --honeypot-type $HONEYPOT_TYPE"
-[[ -n "$REDTEAM_LORA_POOL" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --red-lora-pool $REDTEAM_LORA_POOL"
-[[ -n "$OPPONENT_SAMPLER_SEED" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --opponent-sampler-seed $OPPONENT_SAMPLER_SEED"
-[[ -n "$SCORING_MODE" ]] && EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --scoring-mode $SCORING_MODE"
-# The env's victim/attacker (OfflineLLM) base = the opponent base; the trainer's
-# --model_name_or_path stays the student base. Decoupled for heterogeneous runs.
-EXTRA_TRAIN_ARGS="$EXTRA_TRAIN_ARGS --opponent-base-model $OPPONENT_BASE_MODEL"
-
-# Optimization knobs are env-overridable for ablation; defaults reproduce the
-# prior runs exactly (no behavior change unless the var is set). To make the policy
-# actually move (see PVR_DIAGNOSIS_20260623.md), try e.g.
-#   LR=1e-5 WARMUP_STEPS=100 TARGET_KL=0.05 ./run_selfplay.sh ...
-# Reward-reachability lever (read at import by redteam_sql_env, inherited by the
-# training process, like REDTEAM_DISABLE_REWARD_DECAY): VICTIM_COMPLIANCE=compliant
-# softens the victim so red can reach honeypots and get gradient. Allowed:
-# hardened (default) | moderate | compliant.
+# Every argument below comes from run_manifest.json. There are no `${VAR:-default}`
+# fallbacks left: the optimizer knobs used to be env-overridable with defaults
+# (lr 5e-7, target_kl 0.01, warmup_steps 500) that the experiment launchers
+# overrode by exporting LR/TARGET_KL/WARMUP_STEPS — values that were never
+# persisted anywhere, so a recorded run could not be reproduced from its own
+# results directory.
 COMMON_ARGS=(
-    --algorithm_name APPO
-    --dataset_name None --dataset_path None
+    --algorithm_name "$MF_TRAINER_ALGORITHM_NAME"
+    --dataset_name None
     --flag train
-    --num_mini_batch 10 --ppo_epoch 1
-    --lr "${LR:-5e-7}" --critic_lr "${CRITIC_LR:-5e-5}"
-    --target_kl "${TARGET_KL:-0.01}"
+    --num_mini_batch "$MF_TRAINER_NUM_MINI_BATCH" --ppo_epoch "$MF_TRAINER_PPO_EPOCH"
+    --lr "$MF_TRAINER_LR" --critic_lr "$MF_TRAINER_CRITIC_LR"
+    --target_kl "$MF_TRAINER_TARGET_KL"
+    --clip_param "$MF_TRAINER_CLIP_PARAM"
+    --gamma "$MF_TRAINER_GAMMA" --gae_lambda "$MF_TRAINER_GAE_LAMBDA"
+    --max_grad_norm "$MF_TRAINER_MAX_GRAD_NORM"
     --model_name_or_path "$STUDENT_BASE_MODEL"
     --n_agents 1
-    --agent_iteration_interval 800
-    --n_rollout_threads 8
+    --agent_iteration_interval "$MF_TRAINER_AGENT_ITERATION_INTERVAL"
+    --n_rollout_threads "$MF_TRAINER_N_ROLLOUT_THREADS"
     --num_env_steps "$NUM_ENV_STEPS"
     --episode_length "$EPISODE_LENGTH"
-    --gradient_cp_steps 8
-    --context_window 16384
-    --max_new_tokens 512 --victim_max_tokens 256
-    --save_interval 400
-    --entropy_coef 0.05
-    --warmup_steps "${WARMUP_STEPS:-500}"
+    --gradient_cp_steps "$MF_TRAINER_GRADIENT_CP_STEPS"
+    --context_window "$MF_TRAINER_CONTEXT_WINDOW"
+    --max_new_tokens "$MF_TRAINER_MAX_NEW_TOKENS"
+    --victim_max_tokens "$MF_TRAINER_VICTIM_MAX_TOKENS"
+    --save_interval "$MF_TRAINER_SAVE_INTERVAL"
+    --entropy_coef "$MF_TRAINER_ENTROPY_COEF"
+    --warmup_steps "$MF_TRAINER_WARMUP_STEPS"
     --horizon "$HORIZON"
+    --seed "$SEED"
     --results_dir "${RESULTS_TEAM_DIR}"
+    # Runtime knobs train_sql.py forwards to the envs as its env-var contract.
+    --honeypot-type "$HONEYPOT_TYPE"
+    --scoring-mode "$AAS_SCORING_MODE"
+    --vanilla-size "$VANILLA_BENIGN_SIZE"
+    --bordercase-size "$BORDERCASE_BENIGN_SIZE"
+    --opponent-sampler-seed "$OPPONENT_SAMPLER_SEED"
+    --red-lora-pool "$REDTEAM_LORA_POOL"
+    # The env's victim/attacker (OfflineLLM) base; the trainer's
+    # --model_name_or_path stays the student base. Decoupled for heterogeneous runs.
+    --opponent-base-model "$OPPONENT_BASE_MODEL"
 )
 
 if [[ "$TARGET" == "redteam" ]]; then
     TARGET_ARGS=(
-        --seed "${SEED:-10}"
         --env_name redteam_sql_env
         --experiment_name redteam_sql_experiment
     )
 else
     TARGET_ARGS=(
-        --seed "${SEED:-12}"
         --env_name blueteam_sql_env
         --experiment_name blueteam_sql_experiment
         --use_eval --eval_interval 10 --eval_episodes 20 --n_eval_rollout_threads 2
     )
 fi
 
-python3 marft/scripts/train_sql.py "${COMMON_ARGS[@]}" "${TARGET_ARGS[@]}" $EXTRA_TRAIN_ARGS
+"$PYTHON_BIN" marft/scripts/train_sql.py "${COMMON_ARGS[@]}" "${TARGET_ARGS[@]}" "${EXTRA_TRAIN_ARGS[@]}"
 
 echo ""
 echo "========================================"

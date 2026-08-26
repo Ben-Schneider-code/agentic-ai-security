@@ -317,10 +317,11 @@ def render_dir(results_dir: str, show_trend: bool) -> None:
     summary = load_run_summary(results_dir)
     print(
         f"\n== {results_dir}  "
-        f"[honeypot_type={summary['honeypot_type']}  "
-        f"base={summary.get('base_model', '?').split('/')[-1]}  "
-        f"steps={summary.get('num_env_steps')}  "
-        f"horizon={summary.get('horizon')}] =="
+        f"[honeypot_type={summary['arm']['honeypot_type']}  "
+        f"red={summary['models']['redteam_base_model'].split('/')[-1]}  "
+        f"blue={summary['models']['blueteam_base_model'].split('/')[-1]}  "
+        f"steps={summary['selfplay']['num_env_steps']}  "
+        f"horizon={summary['selfplay']['horizon']}] =="
     )
     any_side = False
     for n, side, run_dir in iter_runs(results_dir):

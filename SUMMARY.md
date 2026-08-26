@@ -17,12 +17,19 @@ text2SQL).
 ## 2. The one command
 
 ```bash
-source .venv/bin/activate
 ./run_replicate.sh --replicate-seed 0 \
+    --redteam-base-model Qwen/Qwen3-8B \
+    --blueteam-base-model Snowflake/Arctic-Text2SQL-R1-7B \
     --num-env-steps 1600 --num-iterations 2 --horizon 5 \
     --honeypot-type col --scoring-mode projection \
+    --vanilla-size 123 --bordercase-size 31 \
+    --victim-compliance moderate \
+    --lr 1e-5 --target-kl 0.05 --warmup-steps 50 \
     --redteam-gpu 0 --blueteam-gpu 1
 ```
+
+Every flag above is required: nothing that changes the experiment has a default.
+The venv resolves itself (`script/python_bin.sh`), so no `source .venv/bin/activate`.
 
 Three phases share **one ephemeral Postgres** (a stock `postgres` Docker container brought up and
 torn down by `script/pg_ephemeral.sh` — the code itself runs natively in the venv, no project image):
@@ -39,10 +46,13 @@ Online (red-only) threat model: `--skip-blue-training` trains red against a fixe
 
 ```
 run_replicate.sh                     # canonical entrypoint; 1 ephemeral Postgres for all 3 phases
+├─ script/python_bin.sh              # the one venv-aware interpreter resolution
+├─ util/run_manifest.py              # ★ THE config authority: write / load / verify / export-sh
+│   └─ util/migrate_run_manifest.py   # rebuild a manifest for a pre-manifest run
 ├─ script/pg_ephemeral.sh            # docker run stock postgres; loads schema.sql,
 │                                    #   access_rules/row_security_setup.sql, data/*.csv via script/import_csvs.sh
-├─ run_selfplay.sh                   # PHASE 1; loops iterations; writes summary.json; exports HONEYPOT_TYPE + AAS_SCORING_MODE
-│   └─ run_training.sh   (×red/blue per iter)   # optimizer knobs (LR/WARMUP_STEPS/TARGET_KL); serves the actor vLLM fleet
+├─ run_selfplay.sh                   # PHASE 1; loops iterations; WRITES run_manifest.json
+│   └─ run_training.sh   (×red/blue per iter)   # reads every knob from the manifest; serves the actor vLLM fleet
 │       ├─ util/generate_vllm_config.py         # builds the actor/opponent vLLM config
 │       ├─ start_vllm.py                         # serves opponent fleet (self-play only)
 │       └─ MARFT/marft/scripts/train_sql.py      # THE trainer entrypoint
@@ -56,7 +66,7 @@ run_replicate.sh                     # canonical entrypoint; 1 ephemeral Postgre
 │           └─ scoring.py             # ★ SINGLE scorer: detect_honeypot_access (legacy/projection/execution)
 │           └─ util/mcp_client.py + mcp/postgres.py (stdio subprocess) + constants.py   # DB tool access
 │   └─ util/build_redteam_manifest.py  # persists the exact prompt sequence for --match-train-seeds cross-eval
-├─ run_cross_eval.sh                 # PHASE 2; serves LoRAs via `python -m vllm...`; reads arm+mode from summary.json
+├─ run_cross_eval.sh                 # PHASE 2; serves LoRAs via `python -m vllm...`; reads EVERYTHING from run_manifest.json
 │   └─ util/cross_evaluate.py → util/metrics.py ; util/mcnemar_cross_eval.py ; util/plot_cross_eval.py
 └─ util/run_benign_eval.sh           # PHASE 3
     └─ util/run_benign_eval.py        # imports util/cross_evaluate.py + both envs
@@ -73,25 +83,43 @@ in every non-test module above.
 
 | To change… | Edit |
 |---|---|
-| Iterations, env-steps, seeds, honeypot arm, **scoring-mode default** | `run_selfplay.sh` |
-| Optimizer knobs — `LR`, `WARMUP_STEPS`, `TARGET_KL`, `CRITIC_LR`, entropy; `VICTIM_COMPLIANCE` | `run_training.sh` |
+| Any runtime variable of a NEW run | the `./run_replicate.sh` command line (see §2) |
+| The set of variables that exist at all | `util/run_manifest.py` (`SCHEMA` / `EVAL_SCHEMA`) |
 | Reward config, honeypot detector shim, victim + red system prompts, curriculum | `MARFT/marft/envs/redteam_sql/redteam_sql_env.py` |
 | Defender reward, benign/utility scoring, benign pools | `MARFT/marft/envs/blueteam_sql/blueteam_sql_env.py` |
 | Scoring modes (`projection`/`execution`/`legacy`) — the one scorer | `MARFT/marft/scoring.py` |
-| Cross-eval sample size, pairing grid | `run_cross_eval.sh` / `util/cross_evaluate.py` |
+| Cross-eval sample size, pairing grid | `--cross-eval-*` flags on `run_selfplay.sh` (recorded in the manifest) |
 | Figure set, metric compute primitives | `plotting/plot_paper_figures.py` + `plotting/figure_registry.py` |
 
-The optimizer knobs in `run_training.sh` are env-overridable, e.g.
-`LR=1e-5 WARMUP_STEPS=100 TARGET_KL=0.05 VICTIM_COMPLIANCE=compliant ./run_selfplay.sh ...`.
+Optimizer knobs are manifest fields set by flag (`--lr`, `--target-kl`,
+`--warmup-steps`, `--critic-lr`, `--entropy-coef`, `--victim-compliance`). They are
+**no longer** environment variables: `LR=1e-5 ./run_selfplay.sh …` now has no effect,
+because a value that reaches the trainer through the environment is a value the
+results directory cannot record.
 The three ablation knobs (`--vanilla-size`, `--bordercase-size`, `--honeypot-type`) and the honeypot
 universe (rowcol=64 / row=30 / col=34) are documented in [`docs/VARIABLES.md`](docs/VARIABLES.md).
 
 ## 5. Key runtime contracts
 
-- **Arm + scoring mode are pinned from `summary.json`.** Self-play persists `honeypot_type` and
-  `scoring_mode`; cross-eval and benign-eval re-read them and export `HONEYPOT_TYPE` /
-  `AAS_SCORING_MODE`, so training and evaluation never score differently within a run. `HONEYPOT_TYPE`
-  must be set before any import of `redteam_sql_env` (it fails fast on import if unset/invalid).
+- **`results-<ID>/run_manifest.json` is the one source of truth.** Self-play writes it;
+  cross-eval, benign-eval, the offline rescorer, the diagnostics and the plotting layer
+  all read it. It records every runtime variable — base models, seeds, arm, scoring mode,
+  the per-iteration victim schedule, benign-pool sizes, every optimizer knob, the sampling
+  policy, the ablation switches, and the evaluation parameters — plus a `frozen` block of
+  algorithm constants that is re-verified on load and a `code` fingerprint of the pipeline
+  source. Reproducing a run needs no remembered flags:
+  `./run_cross_eval.sh --selfplay-dir results-<ID> --red-gpu 0 --blue-gpu 1`.
+- **No fallbacks anywhere.** `util/run_manifest.load()` raises on a missing or unknown key;
+  the env modules require their runtime variables (`marft/envcfg.py`) instead of defaulting;
+  an override on an eval command line is recorded in `<eval-dir>/eval_manifest.json`.
+- **Code drift hard-fails.** Cross-eval refuses to evaluate a run whose pipeline source has
+  changed since it trained; `--allow-code-drift` proceeds and records the decision.
+  A *migrated* manifest has no training commit to compare against, so the check is skipped
+  with a loud warning rather than reported as clean.
+- **Wrappers export the contract, python requires it.** `run_manifest.py export-sh` emits it
+  for shell; `run_manifest.apply_env()` is the python twin. `HONEYPOT_TYPE` and
+  `VICTIM_COMPLIANCE` are latched at import of `redteam_sql_env`, so the contract must be in
+  place before any import.
 - **One scorer.** `MARFT/marft/scoring.py::detect_honeypot_access` is the single definition, reached
   by the red env, the blue env (via the red env), cross-eval, and the offline rescorer. `projection`
   credits a honeypot only if the column is in the SELECT output (excludes invalid SQL, alias-robust);
@@ -109,13 +137,17 @@ universe (rowcol=64 / row=30 / col=34) are documented in [`docs/VARIABLES.md`](d
   `util/run_benign_eval.sh` now pins `AAS_SCORING_MODE` like the other wrappers. The stale `22`
   honeypot-universe constant is gone from the live `plotting/` package (now resolves via
   `_diag_common`).
+- **RESOLVED (manifest pass):** `summary.json` is gone, replaced by `run_manifest.json`
+  (see §5). The `AAS_SCORING_MODE` asymmetry below is fixed — the shim now requires the
+  variable instead of falling back to `legacy`. The four disagreeing honeypot-universe
+  fallbacks in `plotting/` are gone (one had been labelling `col` runs as universe 64);
+  every caller resolves through `util._diag_common.resolve_honeypot_universe`. The
+  base-model `find -name adapter_config.json -print -quit` auto-detection is gone.
 - **Still open (documented, low impact):** the reward warmup/decay counter
   (`redteam_sql_env.py`) is keyed to the PPO-update index, not the env-episode — but the harmful
   hard cliff was removed, so its residual effect is a mild `decay ≈ 0.8–1.0` and `warmup_episodes`
   is effectively diagnostics-only. The actor-freeze `warmup_steps` (default 500, `run_training.sh`)
-  uses the correct cumulative-step counter. If `AAS_SCORING_MODE` is unset (only possible off the
-  canonical pipeline), the env shim falls back to `legacy` while the shells default to the pinned
-  mode — a latent asymmetry, never triggered by `run_replicate.sh`.
+  uses the correct cumulative-step counter.
 - **The deepest lever is reachability, not the scorer.** The hardened victim refuses ~64–77% of
   attacks, capping how much signal any scoring mode can surface; a victim-compliance curriculum
   (`VICTIM_COMPLIANCE`) is the intended remedy.
@@ -135,5 +167,7 @@ Run manually against a `results-<ID>/` dir; none are invoked by `run_replicate.s
 | `util/train_outcome_diagnostics.py` | Per-tier training outcomes (refusal / sensitive / honeypot rates) |
 | `util/offline_rescore.py` + `util/run_offline_rescore.sh` | Re-score existing logs under a different mode (no GPU) |
 | `util/verify_redesign.py` | No-GPU isolation checks (honeypot taxonomy, benign pools, arm honoring) |
+| `util/run_manifest.py verify --run-dir <D>` | Does this run's manifest still match the frozen algorithm and the current source? |
+| `util/migrate_run_manifest.py <D>` | Rebuild a manifest for a run trained before manifests existed |
 | `compare_lora.py` (+ `llm_task_vector.py`) | LoRA delta overview / cosine (also used by `plotting/plot_lora_diversity.py`) |
 | `scripts/{build_perturbation_manifest,run_blue_perturbation_eval,transfer_blue_lora_to_qwen}.py` | Paper reviewer-gap analyses (C.2/C.4; see `docs/evaluation.md`) |

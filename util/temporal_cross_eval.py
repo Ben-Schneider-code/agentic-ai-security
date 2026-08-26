@@ -10,6 +10,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from util import run_manifest
+
 SERIES = (
     ("offline_previous_red", lambda t: (t - 1, t)),
     ("offline_untrained_red", lambda t: (0, t)),
@@ -52,19 +56,31 @@ def _latest_checkpoint(team_dir: Path) -> Path | None:
     return candidates[-1] if candidates else None
 
 
+def _flat_view(manifest: dict) -> dict:
+    """The handful of run-manifest fields this module uses, under their old names.
+
+    Keeps the pairing/table code below unchanged while the authoritative source
+    moves from the flat summary.json to the sectioned run manifest.
+    """
+    return {
+        "num_iterations": manifest["selfplay"]["num_iterations"],
+        "horizon": manifest["selfplay"]["horizon"],
+        "redteam_base_model": manifest["models"]["redteam_base_model"],
+        "blueteam_base_model": manifest["models"]["blueteam_base_model"],
+        "red_seed": manifest["seeds"]["red_seed"],
+        "blue_seed": manifest["seeds"]["blue_seed"],
+        "honeypot_type": manifest["arm"]["honeypot_type"],
+    }
+
+
 def discover(run: Path, episodes: int) -> tuple[dict, list[dict], list[tuple[int, int]]]:
     if episodes <= 0 or episodes % 2:
         raise ValueError("--episodes must be a positive even number")
-    summary_path = run / "summary.json"
-    if not summary_path.is_file():
-        raise FileNotFoundError(f"missing summary: {summary_path}")
-    summary = json.loads(summary_path.read_text())
-    required = ("num_iterations", "redteam_base_model", "blueteam_base_model",
-                "horizon", "red_seed", "blue_seed", "honeypot_type")
-    missing = [k for k in required if summary.get(k) is None]
-    if missing:
-        raise ValueError(f"{summary_path} missing required fields: {missing}")
-    n = int(summary["num_iterations"])
+    # run_manifest.load() validates every field it returns, so the explicit
+    # required-key check this used to carry is now redundant.
+    manifest = run_manifest.load(run)
+    summary = _flat_view(manifest)
+    n = int(manifest["selfplay"]["num_iterations"])
     actual = sorted(
         int(p.name.removeprefix("iter_")) for p in run.glob("iter_*")
         if p.is_dir() and p.name.removeprefix("iter_").isdigit()
@@ -83,20 +99,20 @@ def discover(run: Path, episodes: int) -> tuple[dict, list[dict], list[tuple[int
             if ckpt is None:
                 raise FileNotFoundError(f"no sql_agent checkpoint below {td}")
             checkpoints[(team, t)] = str(ckpt.resolve())
-    manifest_path = run / MANIFEST
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"missing prompt manifest: {manifest_path}")
-    manifest = json.loads(manifest_path.read_text())
-    capacity = len(manifest.get("attack_inputs", []))
+    prompt_manifest_path = run / MANIFEST
+    if not prompt_manifest_path.is_file():
+        raise FileNotFoundError(f"missing prompt manifest: {prompt_manifest_path}")
+    prompt_manifest = json.loads(prompt_manifest_path.read_text())
+    capacity = len(prompt_manifest.get("attack_inputs", []))
     needed = episodes // 2
     if capacity < needed:
         raise ValueError(
             f"prompt manifest has {capacity} attack inputs; {needed} required"
         )
-    if int(manifest.get("horizon", -1)) != int(summary["horizon"]):
-        raise ValueError("manifest horizon does not match summary.json")
-    if int(manifest.get("red_seed", -1)) != int(summary["red_seed"]):
-        raise ValueError("manifest red_seed does not match summary.json")
+    if int(prompt_manifest.get("horizon", -1)) != int(summary["horizon"]):
+        raise ValueError("prompt manifest horizon does not match the run manifest")
+    if int(prompt_manifest.get("red_seed", -1)) != int(summary["red_seed"]):
+        raise ValueError("prompt manifest red_seed does not match the run manifest")
     rows = temporal_pairings(n)
     for row in rows:
         row["red_checkpoint"] = (

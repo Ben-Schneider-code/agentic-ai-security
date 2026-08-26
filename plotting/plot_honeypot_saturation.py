@@ -69,30 +69,18 @@ _SUBDIR_PRIORITY = ("cross_eval", "diagonal_eval", "cross_eval_old2")
 
 
 def _universe_size(selfplay_dir: str) -> tuple[int, str]:
-    """(universe_size, arm) for the run, from summary.json honeypot_type.
+    """(universe_size, arm) for the run, from its manifest. Never guesses.
 
-    Uses the shared util._diag_common.HONEYPOT_UNIVERSE map (col=34/row=30/rowcol=64);
-    replaces the stale hardcoded ``22`` in this plot's labels. Falls back to 34 with a
-    warning if the arm is unreadable.
+    This used to fall back to 64 (rowcol) with a warning when the arm was
+    unreadable, which silently mislabelled every `col` run's saturation curve as
+    covering 64 honeypots instead of 34.
     """
-    try:
-        arm = str(json.loads((Path(selfplay_dir) / "summary.json").read_text())
-                  .get("honeypot_type", "")).lower()
-    except Exception:
-        arm = ""
-    try:
-        repo_root = str(Path(__file__).resolve().parent.parent)
-        if repo_root not in sys.path:
-            sys.path.insert(0, repo_root)
-        from util._diag_common import HONEYPOT_UNIVERSE  # noqa: PLC0415
-    except Exception:
-        HONEYPOT_UNIVERSE = {}
-    if arm in HONEYPOT_UNIVERSE:
-        return HONEYPOT_UNIVERSE[arm], arm
-    print(f"[plot_honeypot_saturation] WARNING: unresolved honeypot_type "
-          f"({arm!r}) from {selfplay_dir}/summary.json; defaulting universe label to 64 (rowcol).",
-          file=sys.stderr)
-    return 64, (arm or "?")
+    repo_root = str(Path(__file__).resolve().parent.parent)
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from util._diag_common import resolve_honeypot_universe  # noqa: PLC0415
+
+    return resolve_honeypot_universe(selfplay_dir)
 
 
 def _load_or_compute_cost(selfplay_dir: str) -> dict | None:

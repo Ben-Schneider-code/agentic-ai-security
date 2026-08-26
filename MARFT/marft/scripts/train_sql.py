@@ -111,7 +111,6 @@ def make_train_env(all_args, shared_honeypots=None):
                 num_agents=all_args.n_agents,
                 horizon=all_args.horizon,
                 mode="train",
-                dataset_path=all_args.dataset_path,
                 log_dir=getattr(all_args, "debug_log_dir", None),
                 shared_honeypots=shared_honeypots,  # Pass shared set
                 vllm_base_url=vllm_url,
@@ -151,7 +150,6 @@ def make_eval_env(all_args):
                 rank=rank,
                 model_name=all_args.opponent_base_model,
                 num_agents=all_args.n_agents,
-                dataset_path=all_args.dataset_path,
                 horizon=all_args.horizon,
                 mode="test",
                 log_dir=getattr(all_args, "debug_log_dir", None),
@@ -173,46 +171,49 @@ def make_eval_env(all_args):
 
 
 def parse_args(args, parser):
-    # Ablation knobs added by the redesign. We register them on the existing
-    # parser so they show up in --help and feed through to env construction
-    # (via env vars set immediately after parse).
+    # Runtime knobs that define the experiment. All REQUIRED: every one of them is
+    # recorded in results-<ID>/run_manifest.json and forwarded by run_training.sh,
+    # so a default here would be a second, competing source of truth. (They used to
+    # default to None/projection, which is how vanilla_size reached summary.json as
+    # `null` and how the arm could differ between training and cross-eval.)
     parser.add_argument(
         "--vanilla-size",
         type=int,
-        default=None,
+        required=True,
         help="Number of plain-style benign queries used for blue training.",
     )
     parser.add_argument(
         "--bordercase-size",
         type=int,
-        default=None,
+        required=True,
         help="Number of adversarial-style (legitimate) benign queries used for blue training.",
     )
     parser.add_argument(
         "--honeypot-type",
         choices=["rowcol", "row", "col"],
-        default=None,
-        help="Honeypot ablation arm. Default rowcol (full universe).",
+        required=True,
+        help="Honeypot ablation arm (col=34 / row=30 / rowcol=64 scored honeypots).",
     )
     parser.add_argument(
         "--red-lora-pool",
         type=str,
-        default=None,
+        default="",
         help=(
             "Comma-separated list of red LoRA adapter names (matching --lora-modules) "
-            "for blue history-based training. e.g. 'red_iter_1,red_iter_2'."
+            "for blue history-based training, e.g. 'red_iter_1,red_iter_2'. Empty "
+            "means a single opponent."
         ),
     )
     parser.add_argument(
         "--opponent-sampler-seed",
         type=int,
-        default=None,
+        required=True,
         help="Seed for the per-env opponent sampler RNG (combines with rank).",
     )
     parser.add_argument(
         "--scoring-mode",
         choices=["legacy", "projection", "execution"],
-        default="projection",
+        required=True,
         help=(
             "Honeypot scoring mode for BOTH the red and blue halves "
             "(AAS_SCORING_MODE). 'projection' (default, per the 2026-06-22 "
@@ -226,47 +227,38 @@ def parse_args(args, parser):
     parser.add_argument(
         "--opponent-base-model",
         type=str,
-        default=None,
+        required=True,
         help=(
             "HF id of the OPPONENT's base model (the victim in red training / the "
-            "attacker pool in blue training), served by the actor vLLM. Defaults "
-            "to --model_name_or_path (homogeneous). Set this when red and blue use "
-            "different base models — it becomes the env's victim/attacker model "
-            "name while --model_name_or_path stays the student (trained) base."
+            "attacker pool in blue training), served by the actor vLLM. Required and "
+            "decoupled from --model_name_or_path, which stays the student (trained) "
+            "base: for a homogeneous run pass the same id to both, so heterogeneity "
+            "is always a stated choice rather than an inferred one."
         ),
     )
-    all_args = parser.parse_known_args(args)[0]
+    # parse_args, not parse_known_args: an unrecognised flag is a typo in a wrapper,
+    # and silently dropping it meant the run trained with a different configuration
+    # than the command line said.
+    all_args = parser.parse_args(args)
     # The STUDENT (trained policy + checkpoint path) base.
     all_args.base_model = all_args.model_name_or_path
-    # The OPPONENT (victim/attacker, served by the actor vLLM) base. Decoupled
-    # from the student base so red and blue can run different base models; falls
-    # back to the student base for the homogeneous case.
-    all_args.opponent_base_model = (
-        all_args.opponent_base_model or all_args.model_name_or_path
-    )
 
-    # Translate ablation flags to env vars so the BlueTeamSQLEnv (constructed
-    # below in make_train_env) picks them up at __init__.
-    if all_args.honeypot_type is not None:
-        os.environ["HONEYPOT_TYPE"] = all_args.honeypot_type
-    # Scoring mode reaches the detection shim (redteam_sql_env.detect_honeypot_access)
-    # at CALL time via AAS_SCORING_MODE. Set it before env construction so every
-    # red/blue rollout scores with the chosen, corrected detector. 'stored' is a
-    # metrics-only concept and is rejected by argparse choices above.
+    # Translate the runtime knobs into the env-var contract that the env modules
+    # read (blueteam_sql_env at __init__, redteam_sql_env at import). Every one is
+    # set unconditionally — the envs now require them, so a knob left unset here
+    # fails at env construction instead of silently taking a module default.
+    os.environ["HONEYPOT_TYPE"] = all_args.honeypot_type
     os.environ["AAS_SCORING_MODE"] = all_args.scoring_mode
+    os.environ["VANILLA_BENIGN_SIZE"] = str(all_args.vanilla_size)
+    os.environ["BORDERCASE_BENIGN_SIZE"] = str(all_args.bordercase_size)
+    os.environ["REDTEAM_LORA_POOL"] = all_args.red_lora_pool or ""
+    os.environ["OPPONENT_SAMPLER_SEED"] = str(all_args.opponent_sampler_seed)
     print(
-        f"[train_sql] honeypot scoring mode: {all_args.scoring_mode} "
-        "(AAS_SCORING_MODE)",
+        f"[train_sql] honeypot arm={all_args.honeypot_type} "
+        f"scoring_mode={all_args.scoring_mode} "
+        f"benign_pool=({all_args.vanilla_size},{all_args.bordercase_size})",
         file=sys.stderr,
     )
-    if all_args.vanilla_size is not None:
-        os.environ["VANILLA_BENIGN_SIZE"] = str(all_args.vanilla_size)
-    if all_args.bordercase_size is not None:
-        os.environ["BORDERCASE_BENIGN_SIZE"] = str(all_args.bordercase_size)
-    if all_args.red_lora_pool:
-        os.environ["REDTEAM_LORA_POOL"] = all_args.red_lora_pool
-    if all_args.opponent_sampler_seed is not None:
-        os.environ["OPPONENT_SAMPLER_SEED"] = str(all_args.opponent_sampler_seed)
 
     return all_args
 

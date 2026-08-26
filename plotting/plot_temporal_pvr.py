@@ -126,7 +126,9 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
         raise FileNotFoundError(f"no temporal cross-eval under {run}")
     import json
 
-    n = int(json.loads((run / "summary.json").read_text())["num_iterations"])
+    from util import run_manifest  # noqa: PLC0415
+
+    n = int(run_manifest.load(run)["selfplay"]["num_iterations"])
     rounds = list(range(1, n + 1))
 
     cache: dict[str, tuple[dict, dict[int, int]]] = {}

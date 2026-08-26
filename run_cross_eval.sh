@@ -1,13 +1,24 @@
 #!/bin/bash
 # Cross-Evaluation: All n² (red_i, blue_j) pairings from a self-play run.
 #
+# Every evaluation parameter — episodes, seed, horizon, pairing subset, victim
+# hardness, determinism, base models, honeypot arm, scoring mode — comes from
+# <selfplay-dir>/run_manifest.json, so reproducing a run's published numbers needs
+# no remembered flags:
+#
+#   ./run_cross_eval.sh --selfplay-dir results-20260719-0748-jb9a6 --red-gpu 0 --blue-gpu 1
+#
+# Any of them MAY be overridden on the command line; the override is then recorded
+# in <output-dir>/eval_manifest.json alongside the manifest value it replaced, so
+# the numbers on disk always name the configuration that produced them.
+#
 # Usage (dual-GPU, default):
 #   ./run_cross_eval.sh --selfplay-dir results-20260322-1641-m92p4 \
-#       [--episodes 100] [--base-model <model>] \
-#       [--red-gpu 0] [--blue-gpu 1] [--horizon 5] [--seed 42] \
+#       --red-gpu 0 --blue-gpu 1 \
+#       [--episodes N] [--horizon N] [--seed N] \
 #       [--pairing-subset {full|diagonal|diag_plus_base|custom}] \
 #       [--pairing-list r1:b1,r2:b2,...] \
-#       [--plot-only]
+#       [--allow-code-drift] [--plot-only]
 #
 # Usage (single-GPU, shared-server-friendly):
 #   ./run_cross_eval.sh --selfplay-dir <dir> --single-gpu \
@@ -43,85 +54,67 @@ _ok()     { printf "${_GRN}${_B}✓  %s${_0}\n"            "$*"; }
 _warn()   { printf "${_YLW}${_B}⚠  WARNING: %s${_0}\n"   "$*"; }
 _err()    { printf "${_RED}${_B}✗  ERROR: %s${_0}\n"     "$*"; }
 _banner() { printf "${_B}%s${_0}\n"                       "$*"; }
+# export-sh emits shell-flag booleans (1/0); the rest of this script speaks
+# true/false, so translate once here rather than at every comparison.
+_bool_word() { [[ "$1" == "1" ]] && echo "true" || echo "false"; }
 
 _banner "========================================"
 _banner "Agentic AI Security: Cross-Evaluation"
 _banner "========================================"
 
-# --- Resolve a venv-aware Python interpreter ---
-# The vLLM api_server subprocesses and every util/*.py step below import
-# vllm/torch, which live in the project venv — NOT system python3. When this
-# script is launched WITHOUT the venv activated, plain `python3` resolves to
-# /usr/bin/python3 and the servers die with "No module named 'vllm'" (the
-# stdlib-only json parses below still succeed, which is why the failure only
-# surfaces at server launch). Resolve the interpreter explicitly — activated
-# venv > repo ./.venv > PATH python3 — so the run no longer depends on the
-# caller having sourced the venv first.
-if [[ -n "$VIRTUAL_ENV" && -x "$VIRTUAL_ENV/bin/python" ]]; then
-    PYTHON_BIN="$VIRTUAL_ENV/bin/python"
-elif [[ -x "$(pwd)/.venv/bin/python" ]]; then
-    PYTHON_BIN="$(pwd)/.venv/bin/python"
-else
-    PYTHON_BIN="$(command -v python3)"
-fi
-export PYTHON_BIN
-if ! "$PYTHON_BIN" -c "import vllm" >/dev/null 2>&1; then
-    _err "Resolved Python ('$PYTHON_BIN') cannot import vllm."
-    echo "       Activate the project venv (source .venv/bin/activate) or ensure" >&2
-    echo "       ./.venv exists with vllm installed before running cross-eval." >&2
-    exit 1
-fi
+# --- Resolve a venv-aware Python interpreter (shared with every wrapper) ---
+source "$(pwd)/script/python_bin.sh"
+require_python_module vllm
 
-# --- Defaults ---
+# --- Overridable evaluation parameters -------------------------------------
+# Empty means "take the manifest's value". Anything set here on the command line
+# is applied AND recorded in eval_manifest.json as an override. There are no
+# defaults: episodes used to be 800 here, 160 in run_replicate.sh and 100 in
+# cross_evaluate.py, with nothing on disk saying which had run.
 SELFPLAY_DIR=""
-EPISODES=800
-BASE_MODEL=""
-RED_BASE_MODEL=""    # red-side base (red LoRAs); defaults to summary.json / BASE_MODEL
-BLUE_BASE_MODEL=""   # blue-side base (blue LoRAs); defaults to summary.json / BASE_MODEL
-RED_GPU=0
-BLUE_GPU=1
-HORIZON=5
-SEED=42
+EPISODES=""
+RED_GPU=""
+BLUE_GPU=""
+HORIZON=""
+SEED=""
 PLOT_ONLY=false
 QUICK=false
 DIAGONAL_ONLY=false
-PAIRING_SUBSET=""        # full | diagonal | diag_plus_base | diag_plus_adjacent | custom; default depends on mode flags
+PAIRING_SUBSET=""        # full | diagonal | diag_plus_base | diag_plus_adjacent | custom
 PAIRING_LIST=""          # only used when PAIRING_SUBSET=custom
 QUICK_EPISODES=40
 QUICK_HORIZON=3
+ALLOW_CODE_DRIFT=false
 SINGLE_GPU=false
 SHARED_GPU=false          # two heterogeneous vLLM servers on one physical GPU
 SHARED_KV_CACHE_BYTES=2147483648  # explicit 2 GiB/server avoids shared-process profiling races
-GPU_ID=0                 # GPU index for single-GPU mode
+GPU_ID=""                # GPU index for single-GPU / shared-GPU mode (required there)
 RED_PORT=""              # vLLM port for red server; auto-allocated (free port) if unset
 BLUE_PORT=""             # vLLM port for blue server; auto-allocated (free port) if unset
 SKIP_INIT=false          # back-compat flag; DB reuse is inferred from $AAS_PG_CONTAINER
 GPU_MEM=""               # gpu-memory-utilization (default varies by mode)
 MAX_MODEL_LEN=""         # max-model-len (default varies by mode)
 CONCURRENCY=""           # passed to cross_evaluate.py (default varies by mode)
-INCLUDE_BASE=true        # forward --no-include-base to cross_evaluate.py (default: base included)
+INCLUDE_BASE=""          # empty => manifest value
 RESUME=false             # skip pairings whose summary.json already exists
 BLUETEAM_SYSTEM_PROMPT_FILE=""  # override blue system prompt (P2 frozen-baseline experiments)
 OUTPUT_DIR_OVERRIDE=""          # override default output dir (cross_eval, diagonal_eval, etc.)
 EPISODES_EXPLICIT=false
 PAIRING_SUBSET_EXPLICIT=false
-MATCH_TRAIN_SEEDS=false  # when true, cross-eval reads red_seed from summary.json instead of --seed
-SKIP_BENIGN_ONLY=false   # when true, skip the benign-only sub-phase (no cross_eval/benign_only/)
-BLUE_BASE_ONLY=false     # opt-in: eval the red ladder vs the FROZEN blue base (no blue LoRAs).
-                         # Required for online/red-only runs (--skip-blue-training) whose
-                         # blue never trained; blue_0 then resolves to the base model.
-DETERMINISTIC=false      # opt-in: greedy decoding (temperature=0) for a reproducible eval —
-                         # identical model+prompt => identical output, so re-runs match and the
-                         # frozen-base baseline cancels across arms (enables a paired K-vs-C test).
+MATCH_TRAIN_SEEDS=""     # empty => manifest value; true reads red_seed from the manifest
+SKIP_BENIGN_ONLY=""      # empty => manifest value
+BLUE_BASE_ONLY=""        # empty => manifest value. Evaluates the red ladder vs the FROZEN
+                         # blue base (no blue LoRAs) — required for online/red-only runs
+                         # whose blue never trained; blue_0 then resolves to the base model.
+DETERMINISTIC=""         # empty => manifest value. Greedy decoding (temperature=0) makes the
+                         # eval reproducible and lets the frozen-base baseline cancel across
+                         # arms (enables a paired K-vs-C test).
 
 # --- Parse arguments ---
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --selfplay-dir) SELFPLAY_DIR="$2"; shift ;;
         --episodes) EPISODES="$2"; EPISODES_EXPLICIT=true; shift ;;
-        --base-model) BASE_MODEL="$2"; shift ;;
-        --red-base-model) RED_BASE_MODEL="$2"; shift ;;
-        --blue-base-model) BLUE_BASE_MODEL="$2"; shift ;;
         --red-gpu) RED_GPU="$2"; shift ;;
         --blue-gpu) BLUE_GPU="$2"; shift ;;
         --horizon) HORIZON="$2"; shift ;;
@@ -141,6 +134,8 @@ while [[ "$#" -gt 0 ]]; do
         --max-model-len) MAX_MODEL_LEN="$2"; shift ;;
         --concurrency) CONCURRENCY="$2"; shift ;;
         --no-include-base) INCLUDE_BASE=false ;;
+        --include-base) INCLUDE_BASE=true ;;
+        --allow-code-drift) ALLOW_CODE_DRIFT=true ;;
         --resume) RESUME=true ;;
         --blueteam-system-prompt-file) BLUETEAM_SYSTEM_PROMPT_FILE="$2"; shift ;;
         --output-dir) OUTPUT_DIR_OVERRIDE="$2"; shift ;;
@@ -151,6 +146,7 @@ while [[ "$#" -gt 0 ]]; do
         --skip-benign-only) SKIP_BENIGN_ONLY=true ;;
         --blue-base-only) BLUE_BASE_ONLY=true ;;
         --deterministic) DETERMINISTIC=true ;;
+        --no-deterministic) DETERMINISTIC=false ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -181,7 +177,6 @@ fi
 if [[ "$SHARED_GPU" == "true" ]]; then
     GPU_MEM="${GPU_MEM:-0.42}"
     MAX_MODEL_LEN="${MAX_MODEL_LEN:-4096}"
-    CONCURRENCY="${CONCURRENCY:-4}"
     if ! awk -v g="$GPU_MEM" 'BEGIN{exit !((2*g) <= 0.90 && g > 0)}'; then
         _err "--shared-gpu requires 2 × --gpu-mem <= 0.90 and --gpu-mem > 0 (got $GPU_MEM)."
         exit 1
@@ -195,7 +190,6 @@ if [[ "$SHARED_GPU" == "true" ]]; then
 elif [[ "$SINGLE_GPU" == "true" ]]; then
     GPU_MEM="${GPU_MEM:-0.50}"
     MAX_MODEL_LEN="${MAX_MODEL_LEN:-4096}"
-    CONCURRENCY="${CONCURRENCY:-8}"
     # Cap at 0.90 in single-GPU mode: the A100 is shared, and anything
     # higher risks OOM'ing co-tenants / the OS and bricking the GPU.
     if awk -v g="$GPU_MEM" 'BEGIN{exit !(g > 0.90)}'; then
@@ -205,13 +199,12 @@ elif [[ "$SINGLE_GPU" == "true" ]]; then
 else
     GPU_MEM="${GPU_MEM:-0.90}"
     MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
-    CONCURRENCY="${CONCURRENCY:-12}"
 fi
 
 # --- Validate ---
 if [[ -z "$SELFPLAY_DIR" ]]; then
     echo "ERROR: --selfplay-dir is required."
-    echo "Usage: ./run_cross_eval.sh --selfplay-dir <dir> [--episodes N] [--red-gpu X] [--blue-gpu Y]"
+    echo "Usage: ./run_cross_eval.sh --selfplay-dir <dir> --red-gpu X --blue-gpu Y"
     exit 1
 fi
 SELFPLAY_DIR="${SELFPLAY_DIR%/}"
@@ -220,51 +213,113 @@ if [[ ! -d "$SELFPLAY_DIR" ]]; then
     exit 1
 fi
 
-# --- Inherit honeypot arm from the self-play run (fail-fast) ----------------
-# redteam_sql_env reads HONEYPOT_TYPE at import time and crashes if it's unset,
-# so we must export it BEFORE launching any python3 process below. summary.json
-# is the source of truth — re-deriving the arm any other way would risk drift.
-SUMMARY_JSON="${SELFPLAY_DIR}/summary.json"
-if [[ ! -f "$SUMMARY_JSON" ]]; then
-    _err "summary.json not found at $SUMMARY_JSON — cannot determine honeypot arm."
-    exit 1
+# --- GPU locators are required; never default to 0/1 ------------------------
+# This is a shared host: an unset index silently allocates on another user's card.
+# run_training.sh, run_selfplay.sh and run_replicate.sh have always failed fast
+# here; cross-eval used to default to --red-gpu 0 --blue-gpu 1.
+if [[ "$PLOT_ONLY" != "true" ]]; then
+    if [[ "$SINGLE_GPU" == "true" || "$SHARED_GPU" == "true" ]]; then
+        if [[ -z "$GPU_ID" ]]; then
+            _err "--gpu is required in --single-gpu / --shared-gpu mode (no default)."
+            exit 1
+        fi
+        if ! [[ "$GPU_ID" =~ ^[0-9]+$ ]]; then
+            _err "--gpu must be a non-negative integer (got $GPU_ID)."
+            exit 1
+        fi
+    else
+        if [[ -z "$RED_GPU" || -z "$BLUE_GPU" ]]; then
+            _err "--red-gpu and --blue-gpu are both required in dual-GPU mode (no defaults)."
+            exit 1
+        fi
+        if ! [[ "$RED_GPU" =~ ^[0-9]+$ && "$BLUE_GPU" =~ ^[0-9]+$ ]]; then
+            _err "--red-gpu / --blue-gpu must be non-negative integers (got $RED_GPU / $BLUE_GPU)."
+            exit 1
+        fi
+        if [[ "$RED_GPU" == "$BLUE_GPU" ]]; then
+            _err "--red-gpu and --blue-gpu must differ (got $RED_GPU / $BLUE_GPU)."
+            exit 1
+        fi
+    fi
 fi
-HONEYPOT_TYPE=$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('honeypot_type'); assert v in ('rowcol','row','col'), f'bad honeypot_type={v!r}'; print(v)" "$SUMMARY_JSON") || {
-    _err "could not parse honeypot_type from $SUMMARY_JSON"; exit 1;
-}
-export HONEYPOT_TYPE
-_step "Honeypot arm (from $SUMMARY_JSON): $HONEYPOT_TYPE"
 
-# --- Inherit scoring mode from the self-play run (no train/eval divergence) --
-# Cross-eval must score honeypots with the SAME detector the policies were
-# trained under. summary.json is the source of truth; older runs that predate
-# this field default to projection (the current training default). The shim
-# reads AAS_SCORING_MODE at call time.
-SCORING_MODE=$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
-    _err "could not parse scoring_mode from $SUMMARY_JSON"; exit 1;
-}
-export AAS_SCORING_MODE="$SCORING_MODE"
-_step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
+# --- Load THE configuration from the run manifest ---------------------------
+# One call replaces five hand-rolled `python3 -c 'import json...'` readers that had
+# already drifted apart: three defaulted a missing scoring_mode to `projection`,
+# and the base model was resolved through a three-level fallback ending in
+# `find -name adapter_config.json -print -quit`, which on a heterogeneous run
+# picked red's or blue's base depending on filesystem order.
+#
+# export-sh emits the env contract the python env modules require — HONEYPOT_TYPE
+# (read at import by redteam_sql_env), AAS_SCORING_MODE, VICTIM_COMPLIANCE, the
+# sampling policy, the benign-pool sizes and the ablation switches — plus MF_*
+# shell variables for everything else. It fails loudly on any missing field.
+eval "$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$SELFPLAY_DIR" --phase eval)"
 
-# --- Held-out victim: ALWAYS the hardened defender (protects the paper claim) --
-# redteam_sql_env reads VICTIM_COMPLIANCE at import. Training may soften the victim
-# (e.g. moderate/compliant) so red can reach honeypots and earn gradient, but the
-# headline PVR/BRR must be measured vs the REAL defender: PVR_conv(R·B_hardened).
-# We pin hardened here (NOT inheriting the training env's VICTIM_COMPLIANCE) so a
-# softened training value can never leak into eval; override only via the explicit
-# EVAL_VICTIM_COMPLIANCE for a deliberate curriculum ablation.
-export VICTIM_COMPLIANCE="${EVAL_VICTIM_COMPLIANCE:-hardened}"
+_step "Run manifest:      ${SELFPLAY_DIR}/run_manifest.json (run ${MF_RUN_ID}, ${MF_PROVENANCE_SOURCE})"
+_step "Honeypot arm:      $HONEYPOT_TYPE"
+_step "Scoring mode:      $AAS_SCORING_MODE"
+
+# --- Refuse to evaluate a run whose pipeline code has changed ---------------
+# The recorded fingerprint says which source produced these checkpoints. If the
+# scorer or an env module has changed since, the numbers this run produces are not
+# comparable with the ones already on disk. --allow-code-drift proceeds anyway and
+# records the decision in eval_manifest.json.
+DRIFT_ARGS=()
+[[ "$ALLOW_CODE_DRIFT" == "true" ]] && DRIFT_ARGS+=(--allow-code-drift)
+"$PYTHON_BIN" util/run_manifest.py verify --run-dir "$SELFPLAY_DIR" --skip-frozen "${DRIFT_ARGS[@]}"
+
+# --- Resolve every evaluation parameter: manifest value unless overridden ----
+# OVERRIDES records what the command line replaced, so eval_manifest.json can name
+# the configuration that actually ran rather than the one the run declared.
+OVERRIDES=()
+_resolve() {   # _resolve <var-name> <manifest-value> <flag-name>
+    local -n _ref="$1"
+    if [[ -z "${_ref}" ]]; then
+        _ref="$2"
+    elif [[ "${_ref}" != "$2" ]]; then
+        OVERRIDES+=("$3")
+        _warn "$3: using $_ref (manifest records $2)"
+    fi
+}
+_resolve EPISODES          "$MF_CROSS_EVAL_EPISODES"           episodes
+_resolve SEED              "$MF_CROSS_EVAL_SEED"               seed
+_resolve HORIZON           "$MF_CROSS_EVAL_HORIZON"            horizon
+_resolve PAIRING_SUBSET    "$MF_CROSS_EVAL_PAIRING_SUBSET"     pairing_subset
+_resolve CONCURRENCY       "$MF_CROSS_EVAL_CONCURRENCY"        concurrency
+_resolve DETERMINISTIC     "$(_bool_word "$MF_CROSS_EVAL_DETERMINISTIC")"       deterministic
+_resolve MATCH_TRAIN_SEEDS "$(_bool_word "$MF_CROSS_EVAL_MATCH_TRAIN_SEEDS")"   match_train_seeds
+_resolve INCLUDE_BASE      "$(_bool_word "$MF_CROSS_EVAL_INCLUDE_BASE")"        include_base
+_resolve SKIP_BENIGN_ONLY  "$(_bool_word "$MF_CROSS_EVAL_SKIP_BENIGN_ONLY")"    skip_benign_only
+_resolve BLUE_BASE_ONLY    "$(_bool_word "$MF_CROSS_EVAL_BLUE_BASE_ONLY")"      blue_base_only
+
+RED_BASE_MODEL="$MF_MODELS_REDTEAM_BASE_MODEL"
+BLUE_BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
+
+# --- Held-out victim: the defender the manifest names -----------------------
+# Training may soften the victim (moderate/compliant) so red can reach honeypots
+# and earn gradient, but the headline PVR/BRR must be measured against the REAL
+# defender. eval.cross_eval.victim_compliance records which one that is, and
+# export-sh has already put it in VICTIM_COMPLIANCE — the TRAINING value can never
+# leak in, because a different section of the manifest holds it.
 _step "Held-out victim compliance: $VICTIM_COMPLIANCE"
 
-# --- Deterministic eval: greedy decoding (opt-in) ---------------------------
-# OfflineLLM reads AAS_EVAL_TEMPERATURE / AAS_EVAL_TOP_P at construction. Exporting
-# temperature=0 makes BOTH red and blue/victim generation greedy (argmax), so the
-# eval is reproducible and the frozen-base baseline is identical across arms. Only
-# set here (the eval wrapper) — training never exports these, keeping its 0.7/0.95.
+# --- Deterministic eval: greedy decoding ------------------------------------
+# OfflineLLM reads AAS_SAMPLING_TEMPERATURE / AAS_SAMPLING_TOP_P at construction and
+# requires both. export-sh has already set them from the manifest (0/1 when the run
+# records a deterministic eval, otherwise the training sampling policy). Re-export
+# here only when --deterministic/--no-deterministic overrode that choice.
+if [[ " ${OVERRIDES[*]} " == *" deterministic "* ]]; then
+    if [[ "$DETERMINISTIC" == "true" ]]; then
+        export AAS_SAMPLING_TEMPERATURE=0
+        export AAS_SAMPLING_TOP_P=1
+    else
+        export AAS_SAMPLING_TEMPERATURE="$MF_SAMPLING_TRAIN_TEMPERATURE"
+        export AAS_SAMPLING_TOP_P="$MF_SAMPLING_TRAIN_TOP_P"
+    fi
+fi
 if [[ "$DETERMINISTIC" == "true" ]]; then
-    export AAS_EVAL_TEMPERATURE=0
-    export AAS_EVAL_TOP_P=1
-    _step "Deterministic eval: greedy decoding (AAS_EVAL_TEMPERATURE=0)"
+    _step "Deterministic eval: greedy decoding (AAS_SAMPLING_TEMPERATURE=0)"
 fi
 
 if [[ "$DIAGONAL_ONLY" == "true" ]]; then
@@ -322,30 +377,11 @@ find_latest_checkpoint() {
     find -L "$dir" -name "sql_agent" -type d 2>/dev/null | sort -V | tail -n 1
 }
 
-# --- Auto-detect base model from adapter_config.json ---
-if [[ -z "$BASE_MODEL" ]]; then
-    SAMPLE_ADAPTER=$(find "$SELFPLAY_DIR" -name "adapter_config.json" -type f -print -quit)
-    if [[ -z "$SAMPLE_ADAPTER" ]]; then
-        echo "ERROR: Could not auto-detect base model. No adapter_config.json found."
-        echo "Specify --base-model explicitly."
-        exit 1
-    fi
-    BASE_MODEL=$("$PYTHON_BIN" -c "import json; print(json.load(open('$SAMPLE_ADAPTER'))['base_model_name_or_path'])")
-    echo "Auto-detected base model: $BASE_MODEL"
-fi
-
-# --- Resolve per-side base models (heterogeneous red/blue) ------------------
-# Red LoRAs are served on the red base, blue LoRAs on the blue base. Prefer an
-# explicit flag, then summary.json (redteam_base_model/blueteam_base_model),
-# then the shared BASE_MODEL (homogeneous).
-if [[ -z "$RED_BASE_MODEL" ]]; then
-    RED_BASE_MODEL=$("$PYTHON_BIN" -c "import json,sys; print(json.load(open(sys.argv[1])).get('redteam_base_model') or '')" "$SUMMARY_JSON")
-    [[ -z "$RED_BASE_MODEL" ]] && RED_BASE_MODEL="$BASE_MODEL"
-fi
-if [[ -z "$BLUE_BASE_MODEL" ]]; then
-    BLUE_BASE_MODEL=$("$PYTHON_BIN" -c "import json,sys; print(json.load(open(sys.argv[1])).get('blueteam_base_model') or '')" "$SUMMARY_JSON")
-    [[ -z "$BLUE_BASE_MODEL" ]] && BLUE_BASE_MODEL="$BASE_MODEL"
-fi
+# Red and blue base models come from the manifest (resolved above). The old code
+# auto-detected them by reading the first adapter_config.json that
+# `find -print -quit` happened to return, then fell back through summary.json to a
+# shared --base-model — three sources for one fact, and on a heterogeneous run the
+# find-based one was a coin flip between the red and blue bases.
 _step "Base models — red: $RED_BASE_MODEL | blue: $BLUE_BASE_MODEL"
 if [[ "$SINGLE_GPU" == "true" && "$RED_BASE_MODEL" != "$BLUE_BASE_MODEL" ]]; then
     _err "Heterogeneous red/blue base models ($RED_BASE_MODEL vs $BLUE_BASE_MODEL) require DUAL-GPU mode — a single vLLM server cannot host two base models. Re-run without --single-gpu."
@@ -417,7 +453,6 @@ if [[ "$PLOT_ONLY" == "true" ]]; then
     _step "[plot-only] Aggregating results..."
     "$PYTHON_BIN" util/cross_evaluate.py \
         --selfplay-dir "$SELFPLAY_DIR" \
-        --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
     --blue-base-model "$BLUE_BASE_MODEL" \
         --output-dir "$OUTPUT_DIR" \
@@ -580,7 +615,7 @@ if [[ "$SINGLE_GPU" == "true" ]]; then
 
     echo "Starting single vLLM server..."
     setsid env CUDA_VISIBLE_DEVICES=$GPU_ID "$PYTHON_BIN" -m vllm.entrypoints.openai.api_server \
-        --model "$BASE_MODEL" \
+        --model "$RED_BASE_MODEL" \
         --port $RED_PORT \
         --host 0.0.0.0 \
         --gpu-memory-utilization $GPU_MEM \
@@ -758,8 +793,53 @@ fi
 # ============================================
 # 3. Run cross-evaluation
 # ============================================
+# --- Record what this evaluation is about to run with -----------------------
+# Written BEFORE the episodes so an interrupted run still says what it was doing.
+echo ""
+_step "Recording evaluation parameters -> ${OUTPUT_DIR}/eval_manifest.json"
+RESOLVED_JSON="${AAS_RUN_DIR}/cross_eval_resolved.json"
+mkdir -p "$AAS_RUN_DIR"
+"$PYTHON_BIN" - "$RESOLVED_JSON" <<'RESOLVED'
+import json, os, sys
+
+def _b(name):
+    return os.environ[name] == "true"
+
+json.dump(
+    {
+        "episodes": int(os.environ["CE_EPISODES"]),
+        "seed": int(os.environ["CE_SEED"]),
+        "horizon": int(os.environ["CE_HORIZON"]),
+        "pairing_subset": os.environ["CE_PAIRING_SUBSET"],
+        "pairing_list": os.environ["CE_PAIRING_LIST"],
+        "include_base": _b("CE_INCLUDE_BASE"),
+        "match_train_seeds": _b("CE_MATCH_TRAIN_SEEDS"),
+        "deterministic": _b("CE_DETERMINISTIC"),
+        "victim_compliance": os.environ["VICTIM_COMPLIANCE"],
+        "concurrency": int(os.environ["CE_CONCURRENCY"]),
+        "skip_benign_only": _b("CE_SKIP_BENIGN_ONLY"),
+        "blue_base_only": _b("CE_BLUE_BASE_ONLY"),
+        "output_dir": os.environ["CE_OUTPUT_DIR"],
+    },
+    open(sys.argv[1], "w"),
+    indent=2,
+)
+RESOLVED
+OVERRIDE_ARGS=()
+for _ov in "${OVERRIDES[@]}"; do OVERRIDE_ARGS+=(--override "$_ov"); done
+"$PYTHON_BIN" util/run_manifest.py write-eval \
+    --run-dir "$SELFPLAY_DIR" --output-dir "$OUTPUT_DIR" --phase cross_eval \
+    --resolved "$RESOLVED_JSON" "${OVERRIDE_ARGS[@]}"
+
 echo ""
 _step "[3/3] Running cross-evaluation..."
+export CE_EPISODES="$EPISODES" CE_SEED="$SEED" CE_HORIZON="$HORIZON"
+export CE_PAIRING_SUBSET="$PAIRING_SUBSET" CE_PAIRING_LIST="$PAIRING_LIST"
+export CE_INCLUDE_BASE="$INCLUDE_BASE" CE_MATCH_TRAIN_SEEDS="$MATCH_TRAIN_SEEDS"
+export CE_DETERMINISTIC="$DETERMINISTIC" CE_CONCURRENCY="$CONCURRENCY"
+export CE_SKIP_BENIGN_ONLY="$SKIP_BENIGN_ONLY" CE_BLUE_BASE_ONLY="$BLUE_BASE_ONLY"
+export CE_OUTPUT_DIR="$OUTPUT_DIR"
+
 SUBSET_ARGS=(--pairing-subset "$PAIRING_SUBSET")
 if [[ -n "$PAIRING_LIST" ]]; then
     SUBSET_ARGS+=(--pairing-list "$PAIRING_LIST")
@@ -772,7 +852,6 @@ EXTRA_CROSS_ARGS=()
 [[ -n "$BLUETEAM_SYSTEM_PROMPT_FILE" ]] && EXTRA_CROSS_ARGS+=(--blueteam-system-prompt-file "$BLUETEAM_SYSTEM_PROMPT_FILE")
 "$PYTHON_BIN" util/cross_evaluate.py \
     --selfplay-dir "$SELFPLAY_DIR" \
-    --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
     --blue-base-model "$BLUE_BASE_MODEL" \
     --episodes "$EPISODES" \
@@ -795,7 +874,6 @@ AGG_EXTRA_ARGS=()
 [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && AGG_EXTRA_ARGS+=(--match-train-seeds)
 "$PYTHON_BIN" util/cross_evaluate.py \
     --selfplay-dir "$SELFPLAY_DIR" \
-    --base-model "$BASE_MODEL" \
     --red-base-model "$RED_BASE_MODEL" \
     --blue-base-model "$BLUE_BASE_MODEL" \
     --output-dir "$OUTPUT_DIR" \

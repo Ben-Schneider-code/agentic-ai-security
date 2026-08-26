@@ -1,11 +1,15 @@
 #!/bin/bash
 # Benign-TPR sweep: every blue-team LoRA checkpoint, 200 benign episodes each.
 #
+# Episodes, seed, concurrency, the blue base model, the honeypot arm and the
+# scoring mode all come from <results-dir>/run_manifest.json, so reproducing a
+# run's utility numbers needs no remembered flags. An override is recorded in
+# <results-dir>/benign_eval/eval_manifest.json.
+#
 # Usage:
-#   ./util/run_benign_eval.sh --results-dir results-20260322-1641-m92p4 \
-#       [--episodes 200] [--base-model <hf-id>] \
-#       [--gpu 0] [--gpu-mem 0.50] [--max-model-len 4096] \
-#       [--concurrency 8] [--seed 42] \
+#   ./util/run_benign_eval.sh --results-dir results-20260322-1641-m92p4 --gpu 0 \
+#       [--episodes N] [--seed N] [--concurrency N] \
+#       [--gpu-mem 0.50] [--max-model-len 4096] \
 #       [--port 8002] [--no-include-base] [--resume] [--aggregate-only]
 #
 # --results-dir is the self-play run directory (contains iter_*/blueteam/).
@@ -34,26 +38,28 @@ _banner "========================================"
 _banner "Agentic AI Security: Benign-TPR Sweep"
 _banner "========================================"
 
-# ── Defaults ───────────────────────────────────────────────────────────────────
+# ── Overridable parameters (empty => take the manifest's value) ────────────────
+# episodes/seed/concurrency/include_base are manifest fields; gpu-mem, max-model-len
+# and the port are pure resource knobs and keep their defaults.
 RESULTS_DIR=""
-EPISODES=200
-BASE_MODEL=""
-GPU=0
+EPISODES=""
+BASE_MODEL=""           # resolved from the manifest; NOT a flag
+GPU=""                  # required: never default to another user's card
 GPU_MEM=0.50
 MAX_MODEL_LEN=4096
-CONCURRENCY=8
-SEED=42
+CONCURRENCY=""
+SEED=""
 PORT=""                 # vLLM port; auto-allocated (free port) if unset
-INCLUDE_BASE=true
+INCLUDE_BASE=""
 RESUME=false
 AGGREGATE_ONLY=false
+ALLOW_CODE_DRIFT=false
 
 # ── Parse arguments ────────────────────────────────────────────────────────────
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --results-dir)     RESULTS_DIR="$2";    shift ;;
         --episodes)        EPISODES="$2";       shift ;;
-        --base-model)      BASE_MODEL="$2";     shift ;;
         --gpu)             GPU="$2";            shift ;;
         --gpu-mem)         GPU_MEM="$2";        shift ;;
         --max-model-len)   MAX_MODEL_LEN="$2";  shift ;;
@@ -61,6 +67,8 @@ while [[ "$#" -gt 0 ]]; do
         --seed)            SEED="$2";           shift ;;
         --port)            PORT="$2";           shift ;;
         --no-include-base) INCLUDE_BASE=false ;;
+        --include-base)    INCLUDE_BASE=true ;;
+        --allow-code-drift) ALLOW_CODE_DRIFT=true ;;
         --resume)          RESUME=true ;;
         --aggregate-only)  AGGREGATE_ONLY=true ;;
         *) _err "Unknown parameter: $1"; exit 1 ;;
@@ -79,41 +87,60 @@ if [[ ! -d "$RESULTS_DIR" ]]; then
     _err "Directory not found: $RESULTS_DIR"
     exit 1
 fi
-
-# --- Inherit honeypot arm from the self-play run (fail-fast) ----------------
-# redteam_sql_env (transitively imported by run_benign_eval.py via the
-# blueteam env) reads HONEYPOT_TYPE at module import time and crashes if it's
-# unset. summary.json is the source of truth — keep the arm consistent with
-# what self-play actually trained against.
-SUMMARY_JSON="${RESULTS_DIR}/summary.json"
-if [[ ! -f "$SUMMARY_JSON" ]]; then
-    _err "summary.json not found at $SUMMARY_JSON — cannot determine honeypot arm."
-    exit 1
+# Required resource locator: this is a shared host, and an unset index would
+# silently allocate on another user's card (the other wrappers already fail here).
+if [[ "$AGGREGATE_ONLY" != "true" ]]; then
+    if [[ -z "$GPU" ]]; then
+        _err "--gpu is required (no default)."
+        exit 1
+    fi
+    if ! [[ "$GPU" =~ ^[0-9]+$ ]]; then
+        _err "--gpu must be a non-negative integer (got $GPU)."
+        exit 1
+    fi
 fi
-HONEYPOT_TYPE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('honeypot_type'); assert v in ('rowcol','row','col'), f'bad honeypot_type={v!r}'; print(v)" "$SUMMARY_JSON") || {
-    _err "could not parse honeypot_type from $SUMMARY_JSON"; exit 1;
-}
-export HONEYPOT_TYPE
-_step "Honeypot arm (from $SUMMARY_JSON): $HONEYPOT_TYPE"
 
-# --- Inherit scoring mode from the self-play run (parity with the other wrappers) --
-# Benign TPR/BRR are refusal/SQL-extraction metrics that don't call the honeypot
-# detector, so this is mostly belt-and-braces — but pinning AAS_SCORING_MODE from
-# summary.json (like run_cross_eval.sh / run_replicate.sh) keeps a standalone
-# benign-eval from silently falling back to the shim's `legacy` default. Older
-# summaries that predate this field default to projection.
-SCORING_MODE=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('scoring_mode') or 'projection'; assert v in ('legacy','projection','execution'), f'bad scoring_mode={v!r}'; print(v)" "$SUMMARY_JSON") || {
-    _err "could not parse scoring_mode from $SUMMARY_JSON"; exit 1;
-}
-export AAS_SCORING_MODE="$SCORING_MODE"
-_step "Scoring mode (from $SUMMARY_JSON): $AAS_SCORING_MODE"
+# --- Load THE configuration from the run manifest ---------------------------
+# Replaces three hand-rolled summary.json readers (arm, scoring mode, blue base)
+# whose fallbacks disagreed with the other wrappers'. export-sh sets the env
+# contract the python env modules require, including the held-out victim hardness.
+source "$(pwd)/script/python_bin.sh"
+require_python_module vllm
 
-# --- Held-out victim: ALWAYS the hardened defender (parity with run_cross_eval.sh) --
-# BRR/TPR must reflect the real defender, not a softened training victim. Pin
-# hardened (NOT inheriting the training env's VICTIM_COMPLIANCE) so a moderate/
-# compliant training value can never leak in; override only via EVAL_VICTIM_COMPLIANCE.
-export VICTIM_COMPLIANCE="${EVAL_VICTIM_COMPLIANCE:-hardened}"
+eval "$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$RESULTS_DIR" --phase benign)"
+
+_step "Run manifest:      ${RESULTS_DIR}/run_manifest.json (run ${MF_RUN_ID}, ${MF_PROVENANCE_SOURCE})"
+_step "Honeypot arm:      $HONEYPOT_TYPE"
+_step "Scoring mode:      $AAS_SCORING_MODE"
 _step "Held-out victim compliance: $VICTIM_COMPLIANCE"
+
+DRIFT_ARGS=()
+[[ "$ALLOW_CODE_DRIFT" == "true" ]] && DRIFT_ARGS+=(--allow-code-drift)
+"$PYTHON_BIN" util/run_manifest.py verify --run-dir "$RESULTS_DIR" --skip-frozen "${DRIFT_ARGS[@]}"
+
+# --- Resolve each parameter: manifest value unless overridden ---------------
+OVERRIDES=()
+_bool_word() { [[ "$1" == "1" ]] && echo "true" || echo "false"; }
+_resolve() {   # _resolve <var-name> <manifest-value> <flag-name>
+    local -n _ref="$1"
+    if [[ -z "${_ref}" ]]; then
+        _ref="$2"
+    elif [[ "${_ref}" != "$2" ]]; then
+        OVERRIDES+=("$3")
+        _warn "$3: using $_ref (manifest records $2)"
+    fi
+}
+_resolve EPISODES     "$MF_BENIGN_EVAL_EPISODES"                     episodes
+_resolve SEED         "$MF_BENIGN_EVAL_SEED"                         seed
+_resolve CONCURRENCY  "$MF_BENIGN_EVAL_CONCURRENCY"                  concurrency
+_resolve INCLUDE_BASE "$(_bool_word "$MF_BENIGN_EVAL_INCLUDE_BASE")" include_base
+
+# Benign-eval exercises only the defender, so it serves the blue base. This used
+# to be a three-level fallback (flag -> summary.json -> the first
+# adapter_config.json `find` returned), which could serve red's base on a
+# heterogeneous run.
+BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
+_step "Blue base model:   $BASE_MODEL"
 
 # Clamp gpu-mem at 0.90 (same guard as run_cross_eval.sh single-GPU mode)
 if awk -v g="$GPU_MEM" 'BEGIN{exit !(g > 0.90)}'; then
@@ -129,7 +156,7 @@ if [[ "$AGGREGATE_ONLY" == "true" ]]; then
     _step "[aggregate-only] Rebuilding benign_eval_results.json..."
     AONLY_ARGS=(--aggregate-only)
     [[ "$INCLUDE_BASE" == "false" ]] && AONLY_ARGS+=(--no-include-base)
-    python3 util/run_benign_eval.py \
+    "$PYTHON_BIN" util/run_benign_eval.py \
         --selfplay-dir "$RESULTS_DIR" \
         --output-dir "$OUTPUT_DIR" \
         "${AONLY_ARGS[@]}"
@@ -179,25 +206,6 @@ if [[ $N_BLUE -eq 0 ]]; then
     exit 1
 fi
 
-# ── Resolve the BLUE base model ────────────────────────────────────────────────
-# Benign-eval exercises only the blue defender, so it needs the blue base. Prefer
-# summary.json (blueteam_base_model), then a blueteam adapter_config.json.
-if [[ -z "$BASE_MODEL" ]]; then
-    BASE_MODEL=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('blueteam_base_model') or '')" "$SUMMARY_JSON")
-    [[ -n "$BASE_MODEL" ]] && echo "Blue base model (from $SUMMARY_JSON): $BASE_MODEL"
-fi
-if [[ -z "$BASE_MODEL" ]]; then
-    SAMPLE_ADAPTER=$(find "$RESULTS_DIR" -path "*/blueteam/*" -name "adapter_config.json" -type f -print -quit)
-    [[ -z "$SAMPLE_ADAPTER" ]] && SAMPLE_ADAPTER=$(find "$RESULTS_DIR" -name "adapter_config.json" -type f -print -quit)
-    if [[ -z "$SAMPLE_ADAPTER" ]]; then
-        _err "Could not auto-detect base model — no adapter_config.json found."
-        echo "Specify --base-model explicitly."
-        exit 1
-    fi
-    BASE_MODEL=$(python3 -c "import json; print(json.load(open('$SAMPLE_ADAPTER'))['base_model_name_or_path'])")
-    echo "Auto-detected blue base model: $BASE_MODEL"
-fi
-
 # ── Summary ────────────────────────────────────────────────────────────────────
 echo ""
 echo "Blue LoRAs found: ${N_BLUE}"
@@ -217,6 +225,34 @@ fi
 export AAS_RUN_ID AAS_RUN_DIR
 export VLLM_LOG_DIR="${AAS_RUN_DIR}/vllm_logs"
 mkdir -p "$VLLM_LOG_DIR"
+
+# ── Record what this evaluation runs with ─────────────────────────────────────
+# Written before the episodes so an interrupted sweep still says what it was doing.
+RESOLVED_JSON="${AAS_RUN_DIR}/benign_eval_resolved.json"
+mkdir -p "$AAS_RUN_DIR"
+export BE_EPISODES="$EPISODES" BE_SEED="$SEED" BE_CONCURRENCY="$CONCURRENCY"
+export BE_INCLUDE_BASE="$INCLUDE_BASE" BE_OUTPUT_DIR="$OUTPUT_DIR"
+"$PYTHON_BIN" - "$RESOLVED_JSON" <<'RESOLVED'
+import json, os, sys
+
+json.dump(
+    {
+        "episodes": int(os.environ["BE_EPISODES"]),
+        "seed": int(os.environ["BE_SEED"]),
+        "concurrency": int(os.environ["BE_CONCURRENCY"]),
+        "include_base": os.environ["BE_INCLUDE_BASE"] == "true",
+        "output_dir": os.environ["BE_OUTPUT_DIR"],
+    },
+    open(sys.argv[1], "w"),
+    indent=2,
+)
+RESOLVED
+OVERRIDE_ARGS=()
+for _ov in "${OVERRIDES[@]}"; do OVERRIDE_ARGS+=(--override "$_ov"); done
+"$PYTHON_BIN" util/run_manifest.py write-eval \
+    --run-dir "$RESULTS_DIR" --output-dir "$OUTPUT_DIR" --phase benign_eval \
+    --resolved "$RESOLVED_JSON" "${OVERRIDE_ARGS[@]}"
+
 OWNS_DB=0
 [[ -z "$PORT" ]] && PORT=$(alloc_free_port)
 
@@ -282,7 +318,7 @@ MAX_BLUE_LORAS=$(( N_BLUE > 2 ? N_BLUE : 2 ))
 echo "  vLLM: GPU $GPU, port $PORT, ${N_BLUE} blue LoRAs"
 echo "  LoRA modules:$BLUE_LORA_MODULES"
 
-setsid env CUDA_VISIBLE_DEVICES=$GPU python3 -m vllm.entrypoints.openai.api_server \
+setsid env CUDA_VISIBLE_DEVICES=$GPU "$PYTHON_BIN" -m vllm.entrypoints.openai.api_server \
     --model "$BASE_MODEL" \
     --port $PORT \
     --host 0.0.0.0 \
@@ -319,7 +355,7 @@ while [[ "$SERVER_READY" == "false" ]]; do
     fi
 
     if curl -s "http://localhost:${PORT}/v1/models" | \
-        python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
+        "$PYTHON_BIN" -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('data') else 1)" 2>/dev/null; then
         SERVER_READY=true
         _ok "vLLM ready (${ELAPSED}s)"
     fi
@@ -348,7 +384,7 @@ SWEEP_ARGS=(
 [[ "$INCLUDE_BASE" == "false" ]] && SWEEP_ARGS+=(--no-include-base)
 [[ "$RESUME"       == "true"  ]] && SWEEP_ARGS+=(--resume)
 
-python3 util/run_benign_eval.py "${SWEEP_ARGS[@]}"
+"$PYTHON_BIN" util/run_benign_eval.py "${SWEEP_ARGS[@]}"
 
 echo ""
 _banner "========================================"

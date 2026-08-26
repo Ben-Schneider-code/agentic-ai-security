@@ -772,7 +772,10 @@ def generate_summary(
     lines.append("CROSS-EVALUATION SUMMARY")
     lines.append("=" * 70)
     lines.append(f"Self-play directory: {results['metadata'].get('selfplay_dir', 'N/A')}")
-    lines.append(f"Base model: {results['metadata'].get('base_model', 'N/A')}")
+    # Per-side bases: there is no shared "base model" any more, and printing one
+    # would misdescribe every heterogeneous run.
+    lines.append(f"Red base model:  {results['metadata']['red_base_model']}")
+    lines.append(f"Blue base model: {results['metadata']['blue_base_model']}")
     lines.append(f"Red versions: {red_versions}")
     lines.append(f"Blue versions: {blue_versions}")
     lines.append(f"Pairings evaluated: {len(results['pairings'])}")

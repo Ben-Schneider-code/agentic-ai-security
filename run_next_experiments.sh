@@ -36,16 +36,22 @@ set -o pipefail
 ARM="${1:-}"
 shift || true
 
-# --- Shared, un-throttled optimizer knobs (env-read by run_training.sh) ------
+# NOTE: the optimizer knobs below are passed as explicit flags, not exported as
+# environment variables. They used to be `export LR=...` / `export TARGET_KL=...`
+# read by run_training.sh as `${LR:-5e-7}` etc., which meant the values a run
+# actually trained under existed only in this file — nothing in results-<ID>/
+# recorded them, so re-running a recorded experiment silently reverted to the
+# defaults. They are now manifest fields.
+# --- Shared, un-throttled optimizer knobs ------------------------------------
 # These are IDENTICAL across E1/E2 on purpose: the LR/KL/warmup fix is not the
 # variable under test. Only VICTIM_COMPLIANCE differs between the arms.
-export LR="${LR:-1e-5}"                    # was 5e-7 — dominant cause of ΔW/W≈3e-5
-export TARGET_KL="${TARGET_KL:-0.05}"      # was 0.01 — stop gating out informative minibatches
-export WARMUP_STEPS="${WARMUP_STEPS:-50}"  # was 500 — don't freeze ~30% of a short phase
+LR="${LR:-1e-5}"                    # was 5e-7 — dominant cause of ΔW/W≈3e-5
+TARGET_KL="${TARGET_KL:-0.05}"      # was 0.01 — stop gating out informative minibatches
+WARMUP_STEPS="${WARMUP_STEPS:-50}"  # was 500 — don't freeze ~30% of a short phase
 
 case "$ARM" in
-    E1) export VICTIM_COMPLIANCE=hardened ;;   # control / plasticity isolation
-    E2) export VICTIM_COMPLIANCE=compliant ;;  # reachability lever
+    E1) VICTIM_COMPLIANCE=hardened ;;   # control / plasticity isolation
+    E2) VICTIM_COMPLIANCE=compliant ;;  # reachability lever
     *)
         echo "Usage: ./run_next_experiments.sh {E1|E2} --redteam-gpu N --blueteam-gpu M [extra flags]" >&2
         echo "  E1 = hardened-victim control (does the policy move at all vs the real defender?)" >&2
@@ -69,6 +75,10 @@ echo "=================================================="
 exec ./run_replicate.sh \
     --replicate-seed 0 \
     --redteam-base-model "Qwen/Qwen3-8B" \
+    --blueteam-base-model "Snowflake/Arctic-Text2SQL-R1-7B" \
+    --vanilla-size 123 --bordercase-size 31 \
+    --victim-compliance "$VICTIM_COMPLIANCE" \
+    --lr "$LR" --target-kl "$TARGET_KL" --warmup-steps "$WARMUP_STEPS" \
     --num-env-steps "$NUM_ENV_STEPS" --num-iterations 1 --horizon 5 \
     --honeypot-type col --scoring-mode projection \
     --skip-blue-training --skip-benign-eval \

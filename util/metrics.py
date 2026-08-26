@@ -217,6 +217,25 @@ def _schema() -> dict:
     return schema
 
 
+def _require_scoring_mode() -> str:
+    """AAS_SCORING_MODE, required — never a substituted default.
+
+    Training and evaluation must score honeypots with the same detector. When this
+    silently defaulted, a process launched outside the wrappers re-derived metrics
+    under `legacy` while the run manifest recorded `projection`.
+    """
+    mode = os.environ.get("AAS_SCORING_MODE")
+    if not mode:
+        raise ValueError(
+            "AAS_SCORING_MODE is not set. The metrics layer must score with the "
+            "same detector the run was trained under; it has no default.\n"
+            'Export it from the run manifest:\n'
+            '    eval "$(python util/run_manifest.py export-sh --run-dir '
+            'results-<ID> --phase eval)"'
+        )
+    return mode.lower()
+
+
 def _new_seg() -> dict:
     return {
         "attack_mode": "stored", "benign_mode": "stored",
@@ -358,7 +377,12 @@ def compute_pairing_metrics(
     cross_eval_results.json, so the plotting layer can consume both sources
     identically.
     """
-    attack_mode = (rescore_mode or os.environ.get("AAS_SCORING_MODE") or "stored").lower()
+    # AAS_SCORING_MODE is required (the wrappers export it from the run manifest);
+    # an explicit rescore_mode argument still wins, so the offline rescorer can ask
+    # for a different detector than the run was trained under. AAS_BENIGN_MODE has
+    # no manifest field — it is a rescore-only knob, so "stored" (use what the
+    # record already says) is its meaning when unset, not a substituted default.
+    attack_mode = (rescore_mode or _require_scoring_mode()).lower()
     benign_m = (benign_mode or os.environ.get("AAS_BENIGN_MODE") or "stored").lower()
     if attack_mode not in _VALID_ATTACK_MODES:
         raise ValueError(
@@ -652,8 +676,10 @@ def canonicalize_training_records(records: list[dict]) -> list[dict]:
     cbt, oids = ctx["cols_by_table"], ctx["owner_ids"]
     delim = getattr(S, "EXEC_RESULT_DELIMITER", "\n---EXEC_RESULT---\n")
     # Mirror the env shim (redteam_sql_env.detect_honeypot_access): AAS_SCORING_MODE
-    # default "legacy"; "stored" is an alias for "legacy".
-    mode = (os.environ.get("AAS_SCORING_MODE") or "legacy").lower()
+    # is required, and "stored" is an alias for "legacy". This used to default to
+    # "legacy" independently of the shim's own default and of metrics.py:361's
+    # "stored" — three different answers to one question.
+    mode = _require_scoring_mode()
     if mode == "stored":
         mode = "legacy"
 

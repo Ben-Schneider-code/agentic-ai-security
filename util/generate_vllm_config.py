@@ -102,9 +102,11 @@ def main():
     )
     parser.add_argument(
         "--model",
-        default="meta-llama/Llama-3.1-8B-Instruct",
+        required=True,
         help="Base model for the ACTOR vLLM server (the OPPONENT being served: "
-        "the victim in red training, the red pool in blue training).",
+        "the victim in red training, the red pool in blue training). Required — "
+        "the old Llama-3.1 default was dead (run_training.sh always passes this) "
+        "but would silently have served the wrong base for any other caller.",
     )
     parser.add_argument(
         "--student-base-model",

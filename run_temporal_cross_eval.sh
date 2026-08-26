@@ -36,16 +36,12 @@ if [[ "$PLAN_ONLY" != "true" && -z "$GPU_ID" ]]; then
     exit 2
 fi
 
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [[ -z "$PYTHON_BIN" ]]; then
-    if [[ -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python" ]]; then
-        PYTHON_BIN="$VIRTUAL_ENV/bin/python"
-    elif [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
-        PYTHON_BIN="$ROOT_DIR/.venv/bin/python"
-    else
-        PYTHON_BIN="$(command -v python3)"
-    fi
-fi
+source "$ROOT_DIR/script/python_bin.sh"
+
+# The temporal design deliberately departs from the run's recorded cross-eval
+# parameters: a custom pairing list, matched training seeds and greedy decoding.
+# run_cross_eval.sh records each of those in temporal_cross_eval/eval_manifest.json
+# as an override, so the contrast tables always name the settings that produced them.
 
 # This performs all filesystem, training-status, checkpoint, configuration,
 # manifest-capacity, and pairing-count validation without touching a GPU.
@@ -68,6 +64,7 @@ EXTRA_ARGS=()
     --episodes "$EPISODES" \
     --pairing-subset custom --pairing-list "$PAIRING_LIST" \
     --match-train-seeds --deterministic \
+    --skip-benign-only \
     --output-dir "$OUTPUT_DIR" \
     "${EXTRA_ARGS[@]}"
 

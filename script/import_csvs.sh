@@ -6,7 +6,7 @@ PGUSER=${PGUSER:-julia}
 PGDATABASE=${PGDATABASE:-msft_customers}
 
 # Directory holding the CSV files. No default: callers must set this
-# explicitly (script/pg_ephemeral.sh, script/init.sh, init-docker-compose.sh).
+# explicitly (script/pg_ephemeral.sh).
 : "${AAS_DATA_DIR:?AAS_DATA_DIR must be set (directory containing the CSV files)}"
 
 echo "Using user: $PGUSER"

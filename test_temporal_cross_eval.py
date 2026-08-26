@@ -3,9 +3,85 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from util import run_manifest
 from util.temporal_cross_eval import (
     _validate_cell, discover, temporal_pairings, unique_pairings,
 )
+
+
+def _fixture_manifest(n_iterations: int) -> dict:
+    """A complete, valid run manifest for the temporal-planner tests.
+
+    Written through run_manifest.build() rather than hand-rolled so that adding a
+    manifest field breaks these tests loudly instead of leaving them asserting
+    against a shape the pipeline no longer produces.
+    """
+    settable = {
+        "models": {
+            "redteam_base_model": "red/base",
+            "blueteam_base_model": "blue/base",
+        },
+        "selfplay": {
+            "num_iterations": n_iterations,
+            "num_env_steps": 1000,
+            "horizon": 5,
+            "episode_length": 10,
+            "skip_blue_training": False,
+        },
+        "arm": {"honeypot_type": "col", "scoring_mode": "projection"},
+        "victim": {"train_compliance_schedule": ["hardened"] * n_iterations},
+        "seeds": {
+            "replicate_seed": 0, "red_seed": 10,
+            "blue_seed": 12, "opponent_sampler_seed": 1234,
+        },
+        "trainer": {
+            "algorithm_name": "APPO", "lr": 1e-5, "critic_lr": 5e-5,
+            "target_kl": 0.05, "warmup_steps": 50, "entropy_coef": 0.05,
+            "num_mini_batch": 10, "ppo_epoch": 1, "gradient_cp_steps": 8,
+            "n_rollout_threads": 8, "save_interval": 400,
+            "agent_iteration_interval": 800, "context_window": 16384,
+            "max_new_tokens": 512, "victim_max_tokens": 256,
+            "clip_param": 0.2, "gamma": 0.99, "gae_lambda": 0.95,
+            "max_grad_norm": 0.5,
+        },
+        "sampling": {
+            "train_temperature": 0.7, "train_top_p": 0.95,
+            "student_temperature": 0.5, "student_top_k": 50,
+        },
+        "ablations": {
+            "vanilla_size": 123, "bordercase_size": 31,
+            "reward_decay_enabled": True, "blueteam_reverse_rewards": False,
+            "blueteam_plain_only": False, "blueteam_fixed_attack_prob": None,
+        },
+        "eval": {
+            "cross_eval": {
+                "episodes": 400, "seed": 0, "horizon": 5,
+                "pairing_subset": "custom", "include_base": True,
+                "match_train_seeds": True, "deterministic": True,
+                "victim_compliance": "hardened", "concurrency": 4,
+                "skip_benign_only": True, "blue_base_only": False,
+            },
+            "benign_eval": {
+                "episodes": 320, "seed": 0,
+                "concurrency": 8, "include_base": True,
+            },
+        },
+    }
+    # The frozen block is supplied directly so the tests need no torch import.
+    return run_manifest.build(
+        settable,
+        run_id="temporal-fixture",
+        code={"git_commit": None, "git_dirty": False, "files": {}},
+        frozen={
+            "reward_config": {"redteam": "0" * 64, "blueteam": "1" * 64},
+            "honeypot_universe": 34,
+            "honeypot_active_columns": 34,
+            "honeypot_active_owner_ids": 0,
+            "benign_pool": {"plain": 123, "adversarial": 31, "eval": 89},
+            "redteam_dataset": {"path": "fixture.csv", "rows": 200, "sha256": "2" * 64},
+            "strategy_categories": 7,
+        },
+    )
 
 
 class TemporalPairingTests(unittest.TestCase):
@@ -24,13 +100,7 @@ class TemporalPairingTests(unittest.TestCase):
     def _run(self, n=1, attacks=200):
         td = tempfile.TemporaryDirectory()
         run = Path(td.name)
-        summary = {
-            "num_iterations": n, "redteam_base_model": "red/base",
-            "blueteam_base_model": "blue/base", "horizon": 5,
-            "red_seed": 10, "blue_seed": 12, "scoring_mode": "projection",
-            "honeypot_type": "col",
-        }
-        (run / "summary.json").write_text(json.dumps(summary))
+        run_manifest.write(run, _fixture_manifest(n))
         (run / "redteam_eval_manifest.json").write_text(json.dumps({
             "horizon": 5, "red_seed": 10,
             "attack_inputs": [{} for _ in range(attacks)],

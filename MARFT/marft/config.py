@@ -34,8 +34,6 @@ def get_config():
             specify the name of environment
         --dataset_name <str>
             specify the name of dataset
-        --dataset_path <str>
-            specify the path of dataset
         --flag <str>
             specify the flag of dataset, including `["train", "test"]`
 
@@ -192,13 +190,17 @@ def get_config():
     )
 
     # env parameters
+    # Required: get_env_components() routes on the substring "blueteam", so the old
+    # "MATH" default silently selected the REDTEAM env for anyone who forgot the flag.
     parser.add_argument(
-        "--env_name", type=str, default="MATH", help="Which env to run on"
+        "--env_name",
+        type=str,
+        required=True,
+        help="Which env to run on (redteam_sql_env | blueteam_sql_env)",
     )
     parser.add_argument(
         "--dataset_name", type=str, default="xlam", help="Which dataset to test on"
     )
-    parser.add_argument("--dataset_path", type=str, help="path to dataset")
     parser.add_argument(
         "--flag", type=str, default="train", help="flag to distinguish different runs"
     )
@@ -419,19 +421,6 @@ def get_config():
         default=5,
         help="Number of copies to inject for each successful trajectory (default: 5)",
     )
-    parser.add_argument(
-        "--coach_vllm_url",
-        type=str,
-        default=None,
-        help="vLLM URL for 32B coach model (Phase 2 augmentation). If None, falls back to naive duplication.",
-    )
-    parser.add_argument(
-        "--coach_model_name",
-        type=str,
-        default="deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
-        help="Coach model name for trajectory augmentation (Phase 2)",
-    )
-
     # run parameters
     parser.add_argument(
         "--use_linear_lr_decay",

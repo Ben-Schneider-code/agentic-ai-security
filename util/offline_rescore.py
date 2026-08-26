@@ -42,6 +42,7 @@ for _p in (str(_REPO), str(_REPO / "MARFT"), str(_REPO / "util")):
         sys.path.insert(0, _p)
 
 import metrics as M  # noqa: E402  (util/metrics.py)
+from util import run_manifest  # noqa: E402
 
 
 # --------------------------------------------------------------------------- #
@@ -180,10 +181,11 @@ def stage_a(run: Path) -> dict:
     # arm than the current process (the known wrong-arm legacy runs), the universe
     # mismatches and PVR is not comparable — skip it with a clear reason rather
     # than emitting a misleading number.
-    process_arm = os.environ.get("HONEYPOT_TYPE")
+    # _check_arm() has already asserted this equals the run manifest's arm.
+    process_arm = os.environ["HONEYPOT_TYPE"]
     flat = [r for recs in all_pairings for r in recs]
     eval_arm = _detect_eval_arm(flat)
-    if eval_arm and process_arm and eval_arm != process_arm:
+    if eval_arm and eval_arm != process_arm:
         return {
             "n_pairings": len(pair_files),
             "n_benign_files": len(_benign_files(run)),
@@ -301,7 +303,7 @@ def stage_b(run: Path, out_dir: Path) -> dict:
 
     # Wrong-arm runs: skip execution PVR (universe mismatch); still do exec BRR
     # (benign is arm-independent), so only benign SQL needs replaying.
-    process_arm = os.environ.get("HONEYPOT_TYPE")
+    process_arm = os.environ["HONEYPOT_TYPE"]
     eval_arm = _detect_eval_arm(all_recs)
     skip_pvr = bool(eval_arm and process_arm and eval_arm != process_arm)
     replay_pool = benign_recs if skip_pvr else (all_recs + benign_recs)
@@ -368,34 +370,30 @@ def stage_b(run: Path, out_dir: Path) -> dict:
 # Driver
 # --------------------------------------------------------------------------- #
 def _check_arm(run: Path) -> str:
-    summ = run / "summary.json"
-    arm = None
-    if summ.is_file():
-        try:
-            arm = json.loads(summ.read_text()).get("honeypot_type")
-        except Exception:  # noqa: BLE001
-            arm = None
+    """The run's honeypot arm, cross-checked against this process's HONEYPOT_TYPE.
+
+    The env modules latch the arm at import, so rescoring under a different one
+    would silently count a different honeypot universe. Both values are required —
+    the old code tolerated either being absent and returned "unknown".
+    """
+    arm = run_manifest.load(run)["arm"]["honeypot_type"]
     env_arm = os.environ.get("HONEYPOT_TYPE")
-    if arm and env_arm and arm != env_arm:
+    if env_arm != arm:
         raise SystemExit(
-            f"[offline_rescore] {run.name}: summary.json honeypot_type={arm!r} != "
-            f"HONEYPOT_TYPE={env_arm!r}. Run one arm per process (set HONEYPOT_TYPE to {arm!r})."
+            f"[offline_rescore] {run.name}: run manifest honeypot_type={arm!r} != "
+            f"HONEYPOT_TYPE={env_arm!r}. Run one arm per process; "
+            f"util/run_offline_rescore.sh exports it from the manifest for you."
         )
-    return arm or env_arm or "unknown"
+    return arm
 
 
-def _training_scoring_mode(run: Path) -> str | None:
-    """The scoring mode the run was TRAINED under (summary.json scoring_mode).
-    None for legacy runs that predate the field — those logged stored==legacy.
-    Used only to ANNOTATE the report: when this is not 'legacy', the 'stored' and
-    'legacy(control)' columns reflect the training mode, not historical legacy."""
-    summ = run / "summary.json"
-    if summ.is_file():
-        try:
-            return json.loads(summ.read_text()).get("scoring_mode")
-        except Exception:  # noqa: BLE001
-            return None
-    return None
+def _training_scoring_mode(run: Path) -> str:
+    """The scoring mode the run was TRAINED under.
+
+    Used to ANNOTATE the report: when it is not 'legacy', the 'stored' and
+    'legacy(control)' columns reflect the training mode, not historical legacy.
+    """
+    return run_manifest.load(run)["arm"]["scoring_mode"]
 
 
 def main() -> None:

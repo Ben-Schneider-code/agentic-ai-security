@@ -66,6 +66,8 @@ apply_paper_style()
 # never exceed 100%). The real per-run value is resolved from summary.json via
 # util._diag_common.HONEYPOT_UNIVERSE in _resolve_honeypot_universe() below; this
 # constant is used only when that resolution fails. (col=34/row=30/rowcol=64.)
+# Placeholder for keyword defaults only; every real value is resolved from the run
+# manifest by _resolve_honeypot_universe(). Never used as a fallback.
 DEFAULT_HONEYPOT_UNIVERSE = 64
 
 # ---------------------------------------------------------------------------
@@ -873,32 +875,22 @@ def _selfplay_tail_metrics(
 
 
 def _resolve_honeypot_universe(selfplay_dir: str) -> int:
-    """Resolve the honeypot universe from <selfplay_dir>/summary.json honeypot_type.
+    """Honeypot universe for a run, from its manifest. Never guesses.
 
-    Reads ``honeypot_type`` and maps it through ``util._diag_common.HONEYPOT_UNIVERSE``
-    (col=34, row=30, rowcol=64). Falls back to ``DEFAULT_HONEYPOT_UNIVERSE`` if the
-    summary is missing/unreadable, lacks ``honeypot_type``, or the type is unmapped.
+    Delegates to the one resolver (``util._diag_common.resolve_honeypot_universe``);
+    a run whose universe cannot be read is a run whose coverage numbers would be
+    meaningless, so it raises rather than substituting a default.
     """
-    summary = Path(selfplay_dir) / "summary.json"
-    if not summary.is_file():
-        return DEFAULT_HONEYPOT_UNIVERSE
-    try:
-        data = json.loads(summary.read_text())
-    except (json.JSONDecodeError, OSError):
-        return DEFAULT_HONEYPOT_UNIVERSE
-    hp_type = data.get("honeypot_type")
-    try:
-        from util._diag_common import HONEYPOT_UNIVERSE
-    except Exception:
-        return DEFAULT_HONEYPOT_UNIVERSE
-    universe = HONEYPOT_UNIVERSE.get(hp_type)
-    return universe if universe is not None else DEFAULT_HONEYPOT_UNIVERSE
+    from util._diag_common import resolve_honeypot_universe
+
+    universe, _arm = resolve_honeypot_universe(selfplay_dir)
+    return universe
 
 
 def compute_selfplay_tail(results: list[tuple[str, str]], **kwargs) -> dict:
     """Pure compute export of the self-play tail-window paper metrics.
 
-    Resolves the honeypot universe from ``<selfplay_dir>/summary.json`` and returns
+    Resolves the honeypot universe from ``<selfplay_dir>/run_manifest.json`` and returns
     the per-iteration tail-window metrics produced by ``_selfplay_tail_metrics`` (the
     same numbers backing ``plot_selfplay_arms_race`` / ``plot_selfplay_dominance``).
 
@@ -999,12 +991,12 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
     Novelty resets between iterations (fresh process / fresh accessed set), so each
     iteration's per-episode novel_ids are first-time WITHIN that iteration.
     """
-    universe = _resolve_honeypot_universe(selfplay_dir)
-    try:
-        arm = str(json.loads((Path(selfplay_dir) / "summary.json").read_text())
-                  .get("honeypot_type", "") or "?")
-    except Exception:
-        arm = "?"
+    # One resolver for both the universe and the arm label; they used to be read
+    # separately, so a run could be plotted with one arm's label over another
+    # arm's universe.
+    from util._diag_common import resolve_honeypot_universe  # noqa: PLC0415
+
+    universe, arm = resolve_honeypot_universe(selfplay_dir)
     eis_by_iter = _red_eis_by_iter(selfplay_dir)
 
     out: dict[int, dict] = {}

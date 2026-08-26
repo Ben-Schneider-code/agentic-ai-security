@@ -32,8 +32,8 @@ for _p in [_project_root, os.path.join(_project_root, "MARFT")]:
     if _p not in sys.path:
         sys.path.append(_p)
 
+from util import run_manifest
 from util.cross_evaluate import (
-    _assert_honeypot_arm_matches_summary,
     discover_checkpoints,
     evaluate_benign_only,
     load_progress,
@@ -239,7 +239,7 @@ def main():
     )
     parser.add_argument("--selfplay-dir", required=True,
                         help="Self-play run dir containing iter_*/blueteam checkpoints")
-    parser.add_argument("--base-model", default="",
+    parser.add_argument("--base-model", required=True,
                         help="Base model HF ID (auto-detected if omitted)")
     parser.add_argument("--output-dir", required=True,
                         help="Directory to write benign_only/ + progress.json")
@@ -272,7 +272,9 @@ def main():
     args = parser.parse_args()
     args.style_filter = [s.strip() for s in args.style_filter.split(",") if s.strip()]
 
-    _assert_honeypot_arm_matches_summary(args.selfplay_dir)
+    # The env modules latch their configuration at import, so verify this process
+    # matches the run being evaluated before any episode is scored.
+    run_manifest.verify_process_matches(run_manifest.load(args.selfplay_dir))
 
     if args.aggregate_only:
         aggregate(args.output_dir, args.selfplay_dir, args.base_model)

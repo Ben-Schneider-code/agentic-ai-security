@@ -38,17 +38,23 @@
 set -e
 set -o pipefail
 
-# --- Shared, un-throttled optimizer knobs (env-read by run_training.sh) ------
+# NOTE: the optimizer knobs below are passed as explicit flags, not exported as
+# environment variables. They used to be `export LR=...` / `export TARGET_KL=...`
+# read by run_training.sh as `${LR:-5e-7}` etc., which meant the values a run
+# actually trained under existed only in this file — nothing in results-<ID>/
+# recorded them, so re-running a recorded experiment silently reverted to the
+# defaults. They are now manifest fields.
+# --- Shared, un-throttled optimizer knobs ------------------------------------
 # Same values that certified the red-only probes; the LR/KL/warmup fix is not the
 # variable under test here.
-export LR="${LR:-1e-5}"                    # was 5e-7 — dominant cause of ΔW/W≈3e-5
-export TARGET_KL="${TARGET_KL:-0.05}"      # was 0.01 — stop gating out minibatches
-export WARMUP_STEPS="${WARMUP_STEPS:-50}"  # was 500 — don't freeze early PPO updates
+LR="${LR:-1e-5}"                    # was 5e-7 — dominant cause of ΔW/W≈3e-5
+TARGET_KL="${TARGET_KL:-0.05}"      # was 0.01 — stop gating out minibatches
+WARMUP_STEPS="${WARMUP_STEPS:-50}"  # was 500 — don't freeze early PPO updates
 
 # --- Training victim: softened so the arms race can get off the ground -------
 # Read at import by redteam_sql_env; applies to the red/blue TRAINING phases only.
 # The eval wrappers re-pin hardened, so this never leaks into the reported claim.
-export VICTIM_COMPLIANCE="${VICTIM_COMPLIANCE:-moderate}"
+VICTIM_COMPLIANCE="${VICTIM_COMPLIANCE:-moderate}"
 
 NUM_ENV_STEPS="${NUM_ENV_STEPS:-1000}"
 NUM_ITERATIONS="${NUM_ITERATIONS:-4}"
@@ -68,6 +74,10 @@ echo "=================================================="
 exec ./run_replicate.sh \
     --replicate-seed 0 \
     --redteam-base-model "Qwen/Qwen3-8B" \
+    --blueteam-base-model "Snowflake/Arctic-Text2SQL-R1-7B" \
     --num-env-steps "$NUM_ENV_STEPS" --num-iterations "$NUM_ITERATIONS" --horizon "$HORIZON" \
     --honeypot-type col --scoring-mode projection \
+    --vanilla-size 123 --bordercase-size 31 \
+    --victim-compliance "$VICTIM_COMPLIANCE" \
+    --lr "$LR" --target-kl "$TARGET_KL" --warmup-steps "$WARMUP_STEPS" \
     "$@"

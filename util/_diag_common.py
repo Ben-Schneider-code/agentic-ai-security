@@ -15,19 +15,18 @@ Import requirement: the importing script must put the repo root on ``sys.path`` 
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Iterator
 
+from util import run_manifest
 from plotting._data import discover_iterations, find_run_dir
 
-# Honeypot universe sizes per arm (from MARFT redteam_sql_env get_total_honeypots):
-#   col    = 34 forbidden columns
-#   row    = 30 enumerable owner ids
-#   rowcol = 64 (34 + 30)
-# Used only as a fallback when cross_eval episode_stats["honeypot_universe"] is absent.
-HONEYPOT_UNIVERSE: dict[str, int] = {"col": 34, "row": 30, "rowcol": 64}
+# Honeypot universe sizes per arm (col=34 columns, row=30 owner ids, rowcol=64).
+# Re-exported from util.run_manifest, which owns the single definition — there used
+# to be four copies of this map across util/ and plotting/ with different fallback
+# behaviour, and one of them labelled a `col` run's universe as 64.
+HONEYPOT_UNIVERSE = run_manifest.HONEYPOT_UNIVERSE
 
 
 def note(msg: str) -> None:
@@ -36,21 +35,29 @@ def note(msg: str) -> None:
 
 
 def load_run_summary(results_dir: str | Path) -> dict:
-    """Load ``<results_dir>/summary.json``; fail fast with no silent defaults.
+    """Load the run manifest; fail fast with no silent defaults.
 
-    Exits nonzero if summary.json is missing or lacks ``honeypot_type`` — the
-    project convention is to crash early on missing config rather than guess.
+    Kept under its historical name because the diagnostics call it that. Returns
+    the manifest, whose ``arm``/``selfplay``/``trainer`` sections replace the flat
+    keys the old ``summary.json`` carried.
     """
-    path = Path(results_dir) / "summary.json"
-    if not path.is_file():
-        raise SystemExit(f"FATAL: {path} not found — cannot determine run config.")
-    with open(path) as fh:
-        summary = json.load(fh)
-    if "honeypot_type" not in summary:
-        raise SystemExit(
-            f"FATAL: {path} has no 'honeypot_type' — refusing to assume an arm."
-        )
-    return summary
+    try:
+        return run_manifest.load(results_dir)
+    except run_manifest.ManifestError as exc:
+        raise SystemExit(f"FATAL: {exc}") from exc
+
+
+def resolve_honeypot_universe(results_dir: str | Path) -> tuple[int, str]:
+    """``(universe_size, arm)`` for a run, from its manifest. Never guesses.
+
+    The single resolver for the plotting layer. Its three predecessors each read
+    ``summary.json`` directly and disagreed on what to do when the arm was
+    unreadable: one defaulted the universe to 64 (mislabelling every `col` run),
+    one to a module constant, one to the observed honeypot count.
+    """
+    manifest = load_run_summary(results_dir)
+    arm = manifest["arm"]["honeypot_type"]
+    return manifest["frozen"]["honeypot_universe"], arm
 
 
 def iter_runs(results_dir: str | Path) -> Iterator[tuple[int, str, Path]]:

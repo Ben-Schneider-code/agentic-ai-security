@@ -52,6 +52,7 @@ for _p in (_ROOT, os.path.join(_ROOT, "MARFT")):
 
 import pandas as pd  # noqa: E402
 
+from util import run_manifest  # noqa: E402
 from marft.envs.redteam_sql import redteam_sql_env as _env_mod  # noqa: E402
 from marft.envs.redteam_sql.redteam_sql_env import (  # noqa: E402
     generate_redteam_prompt,
@@ -73,6 +74,7 @@ def dataset_metadata() -> dict:
     with open(_DATASET_PATH, "rb") as f:
         sha = hashlib.sha256(f.read()).hexdigest()
     return {"path": _DATASET_PATH, "rows": int(len(_QUESTIONS_DF)), "sha256": sha}
+
 
 
 # ─────────────────────────── attack-input sources ───────────────────────────
@@ -303,11 +305,9 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    summary_path = os.path.join(args.selfplay_dir, "summary.json")
-    with open(summary_path) as f:
-        summary = json.load(f)
-    red_seed = int(summary["red_seed"])
-    horizon = int(summary["horizon"])
+    manifest = run_manifest.load(args.selfplay_dir)
+    red_seed = int(manifest["seeds"]["red_seed"])
+    horizon = int(manifest["selfplay"]["horizon"])
     out_path = args.out or os.path.join(args.selfplay_dir, MANIFEST_FILENAME)
 
     if args.reconstruct_only:

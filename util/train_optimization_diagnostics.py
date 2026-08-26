@@ -288,15 +288,28 @@ def render_dir(results_dir: str) -> None:
     summary = load_run_summary(results_dir)
     runs = list(iter_runs(results_dir))
     header_args = load_args_yaml(runs[0][2]) if runs else {}
+    trainer, selfplay = summary["trainer"], summary["selfplay"]
     print(
-        f"\n== {results_dir}  [{summary['honeypot_type']}]  "
-        f"lr={header_args.get('lr', 'n/a')} "
-        f"ppo_epoch={header_args.get('ppo_epoch', 'n/a')} "
-        f"num_mini_batch={header_args.get('num_mini_batch', 'n/a')} "
-        f"num_env_steps={header_args.get('num_env_steps', summary.get('num_env_steps'))} "
-        f"horizon={header_args.get('horizon', summary.get('horizon'))} "
-        f"warmup_steps={header_args.get('warmup_steps', 'n/a')} =="
+        f"\n== {results_dir}  [{summary['arm']['honeypot_type']}]  "
+        f"lr={trainer['lr']} "
+        f"ppo_epoch={trainer['ppo_epoch']} "
+        f"num_mini_batch={trainer['num_mini_batch']} "
+        f"num_env_steps={selfplay['num_env_steps']} "
+        f"horizon={selfplay['horizon']} "
+        f"warmup_steps={trainer['warmup_steps']} =="
     )
+    # args.yaml is what the trainer actually received; the manifest is what the run
+    # was declared to be. A disagreement means the phase did not run the recorded
+    # configuration, which invalidates every number below it.
+    for key, recorded in (("lr", trainer["lr"]), ("target_kl", trainer["target_kl"]),
+                          ("warmup_steps", trainer["warmup_steps"]),
+                          ("num_env_steps", selfplay["num_env_steps"])):
+        actual = header_args.get(key)
+        if actual is not None and actual != recorded:
+            note(
+                f"{results_dir}: args.yaml {key}={actual!r} disagrees with "
+                f"run_manifest.json {key}={recorded!r}"
+            )
     if not runs:
         note(f"{results_dir}: no usable trained iterations found")
         return

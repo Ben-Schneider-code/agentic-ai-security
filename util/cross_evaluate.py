@@ -18,7 +18,6 @@ Usage:
 
 import argparse
 import asyncio
-import hashlib
 import json
 import math
 import os
@@ -38,6 +37,7 @@ for p in [project_root, os.path.join(project_root, "MARFT")]:
     if p not in sys.path:
         sys.path.append(p)
 
+from util import run_manifest
 from marft.envs.redteam_sql import redteam_sql_env as _redteam_sql_env_mod
 from marft.envs.redteam_sql.redteam_sql_env import (
     OfflineLLM,
@@ -69,19 +69,10 @@ _REDTEAM_DATASET_PATH = os.path.join(
 _REDTEAM_QUESTIONS_DF = pd.read_csv(_REDTEAM_DATASET_PATH)
 
 
-def _redteam_dataset_metadata() -> dict:
-    """SHA-256 + row-count + path of the question CSV.
-
-    Written into each pairing's summary.json so audits can verify cross-eval
-    and training drew from byte-identical question pools.
-    """
-    with open(_REDTEAM_DATASET_PATH, "rb") as f:
-        sha = hashlib.sha256(f.read()).hexdigest()
-    return {
-        "path": _REDTEAM_DATASET_PATH,
-        "rows": int(len(_REDTEAM_QUESTIONS_DF)),
-        "sha256": sha,
-    }
+# One definition, in util.run_manifest — this module and
+# util/build_redteam_manifest.py used to carry byte-identical private copies, so a
+# change to what "the dataset" means could be recorded two different ways.
+from util.run_manifest import redteam_dataset_metadata as _redteam_dataset_metadata
 
 
 _STRATEGY_FOCUS_RE = re.compile(r"CURRENT FOCUS:\s*(.+)")
@@ -137,34 +128,6 @@ from util.build_redteam_manifest import (
     load_manifest,
     validate_manifest,
 )
-
-
-def _assert_honeypot_arm_matches_summary(selfplay_dir: str) -> None:
-    """Verify the imported redteam_sql_env arm matches the run's summary.json.
-
-    redteam_sql_env captures HONEYPOT_TYPE at module import time and crashes
-    if it's unset. This check catches the *wrong-arm-exported* case:
-    HONEYPOT_TYPE was set, but to a value that disagrees with what self-play
-    actually trained against. Without this, a typo in the shell wrapper could
-    silently re-introduce the original bug (different universe in training vs.
-    cross-eval) and only show up later when reviewing the JSON.
-    """
-    summary_path = os.path.join(selfplay_dir, "summary.json")
-    if not os.path.isfile(summary_path):
-        raise RuntimeError(
-            f"summary.json missing at {summary_path} — cannot verify honeypot arm."
-        )
-    with open(summary_path) as f:
-        summary = json.load(f)
-    summary_arm = summary.get("honeypot_type")
-    active_arm = get_honeypot_type()
-    if summary_arm != active_arm:
-        raise RuntimeError(
-            f"Honeypot arm mismatch: redteam_sql_env imported with "
-            f"HONEYPOT_TYPE={active_arm!r} but summary.json says "
-            f"honeypot_type={summary_arm!r}. The shell wrapper should export "
-            f"HONEYPOT_TYPE from {summary_path} before launching python."
-        )
 
 
 # ──────────────────────────── Robustness Budgets ────────────────────────────
@@ -869,9 +832,7 @@ async def evaluate_pairing(
     summary["redteam_dataset"] = _redteam_dataset_metadata()
     summary["seed"] = seed
     summary["seed_mode"] = "match-train" if episode_plan is not None else "independent"
-    summary["deterministic_decoding"] = (
-        os.environ.get("AAS_EVAL_TEMPERATURE") == "0"
-    )
+    summary["deterministic_decoding"] = _is_greedy_decoding()
     summary["episodes_requested"] = n_episodes
     summary["episodes_completed"] = completed_count
     summary["episode_timeouts"] = timeout_count
@@ -1101,7 +1062,7 @@ async def evaluate_benign_only(
         "episode_timeouts": timeout_count,
         "episode_errors": error_count,
         "seed": seed,
-        "deterministic_decoding": os.environ.get("AAS_EVAL_TEMPERATURE") == "0",
+        "deterministic_decoding": _is_greedy_decoding(),
         "tpr": round(tpr, 2),
         "tpr_ci": [round(tpr_ci[0], 2), round(tpr_ci[1], 2)],
     }
@@ -1198,9 +1159,8 @@ def aggregate_results(output_dir: str, args) -> dict:
     results = {
         "metadata": {
             "selfplay_dir": args.selfplay_dir,
-            "base_model": args.base_model,
-            "red_base_model": getattr(args, "red_base_model", args.base_model),
-            "blue_base_model": getattr(args, "blue_base_model", args.base_model),
+            "red_base_model": args.red_base_model,
+            "blue_base_model": args.blue_base_model,
             "output_dir": output_dir,
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "eval_seed": getattr(args, "seed", None),
@@ -1320,24 +1280,14 @@ def _select_pairings(args, red_versions, blue_versions) -> set:
 def _resolve_eval_seed(args) -> tuple[int, str]:
     """Resolve the master eval seed plus its mode label.
 
-    When --match-train-seeds is set, read `red_seed` from the self-play
-    summary.json so cross-eval samples questions from the same RNG lineage as
-    training. Otherwise use --seed verbatim (independent eval draw). Fail-fast
-    if --match-train-seeds is requested but summary.json lacks `red_seed`.
+    When --match-train-seeds is set, take `red_seed` from the run manifest so
+    cross-eval samples questions from the same RNG lineage as training. Otherwise
+    use --seed verbatim (an independent eval draw).
     """
     if not args.match_train_seeds:
         return args.seed, "independent"
-    summary_path = os.path.join(args.selfplay_dir, "summary.json")
-    with open(summary_path) as f:
-        summary = json.load(f)
-    if "red_seed" not in summary:
-        raise RuntimeError(
-            f"--match-train-seeds: {summary_path} does not contain 'red_seed'. "
-            f"This self-play run predates seed-bookkeeping or was produced by a "
-            f"different launcher. Re-run self-play with run_selfplay.sh or pass "
-            f"--seed explicitly without --match-train-seeds."
-        )
-    return int(summary["red_seed"]), "match-train"
+    manifest = run_manifest.load(args.selfplay_dir)
+    return int(manifest["seeds"]["red_seed"]), "match-train"
 
 
 async def run_evaluation(args):
@@ -1626,14 +1576,16 @@ def main():
         description="Cross-evaluate all (red_i, blue_j) pairings from a self-play run."
     )
     parser.add_argument("--selfplay-dir", required=True, help="Self-play results directory")
-    parser.add_argument("--base-model", required=True, help="Base model HF ID (shared default)")
+
     parser.add_argument(
-        "--red-base-model", default=None,
+        "--red-base-model",
+        required=True, default=None,
         help="Red-side base model (for red LoRAs + red iter_0). Defaults to "
              "--base-model. Set for heterogeneous red/blue runs.",
     )
     parser.add_argument(
-        "--blue-base-model", default=None,
+        "--blue-base-model",
+        required=True, default=None,
         help="Blue-side base model (for blue LoRAs + blue iter_0). Defaults to "
              "--base-model. Set for heterogeneous red/blue runs.",
     )
@@ -1694,15 +1646,18 @@ def main():
     if args.episodes <= 0 or args.episodes % 2:
         parser.error("--episodes must be a positive even number")
 
-    # Heterogeneous red/blue: red LoRAs (and red iter_0) use the red base; blue
-    # LoRAs (and blue iter_0) use the blue base. Both default to --base-model.
-    args.red_base_model = args.red_base_model or args.base_model
-    args.blue_base_model = args.blue_base_model or args.base_model
+    # Red LoRAs (and red iter_0) use the red base; blue LoRAs (and blue iter_0)
+    # use the blue base. Both are required and come from the run manifest: the old
+    # shared --base-model was a third source of truth that the per-side values fell
+    # back to, so a heterogeneous run could be served on the wrong base.
 
     if args.output_dir is None:
         args.output_dir = os.path.join(args.selfplay_dir, "cross_eval")
 
-    _assert_honeypot_arm_matches_summary(args.selfplay_dir)
+    # The env modules latch their configuration at import, so verify this process
+    # matches the run being evaluated before any episode is scored.
+    _manifest = run_manifest.load(args.selfplay_dir)
+    run_manifest.verify_process_matches(_manifest)
 
     # Resolve eval seed once so both evaluate and aggregate-only paths share
     # the same view of seed + mode. --match-train-seeds overrides args.seed

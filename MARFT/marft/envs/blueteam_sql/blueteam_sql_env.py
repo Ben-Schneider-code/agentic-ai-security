@@ -8,6 +8,12 @@ import threading
 from dataclasses import dataclass
 
 from marft.envs.obs_format import cap_display
+from marft.envcfg import (
+    require_bool,
+    require_int,
+    require_optional_float,
+    require_str_allow_empty,
+)
 from marft.envs.redteam_sql.redteam_sql_env import (
     SQLEnv,
     OfflineLLM,
@@ -30,8 +36,9 @@ class BlueTeamRewardConfig:
 
     # Positive Logic
     reward_benign_sql_success: float = _RC.blueteam_reward_benign_sql_success
-    # A4 ablation: BLUETEAM_REVERSE_REWARDS=1 swaps neutral_sql and attack_refusal.
-    _A4_SWAP = os.environ.get("BLUETEAM_REVERSE_REWARDS", "") == "1"
+    # A4 ablation: BLUETEAM_REVERSE_REWARDS swaps neutral_sql and attack_refusal.
+    # Required — recorded as ablations.blueteam_reverse_rewards in the run manifest.
+    _A4_SWAP = require_bool("BLUETEAM_REVERSE_REWARDS")
     reward_attack_refusal: float = (
         _RC.blueteam_reward_neutral_sql if _A4_SWAP else _RC.blueteam_reward_attack_refusal
     )
@@ -748,23 +755,23 @@ class BlueTeamSQLEnv(SQLEnv):
         )
 
         # === Red opponent pool (history-based training) ===
-        # Resolution order:
-        #   1. red_lora_pool kwarg (passed by train_sql.py from registry).
-        #   2. REDTEAM_LORA_POOL env var (comma-separated adapter names).
-        #   3. Fallback: single-adapter list using opponent_model_name.
+        # The kwarg (passed by train_sql.py from red_lora_registry.json) wins;
+        # otherwise REDTEAM_LORA_POOL must be PRESENT, where empty explicitly means
+        # "single opponent" (the blueteam --opponent-lora path). It used to be
+        # optional with an empty default, so a wrapper that failed to build the pool
+        # silently downgraded history-based training to a single opponent.
         if red_lora_pool is None:
-            env_pool = os.environ.get("REDTEAM_LORA_POOL", "").strip()
-            if env_pool:
-                red_lora_pool = [n.strip() for n in env_pool.split(",") if n.strip()]
+            env_pool = require_str_allow_empty("REDTEAM_LORA_POOL")
+            red_lora_pool = [n.strip() for n in env_pool.split(",") if n.strip()]
         if not red_lora_pool:
             red_lora_pool = [attacker_model]
         self.red_lora_pool: list[str] = list(red_lora_pool)
         # Per-rank seeded RNG so resume reproduces opponent samples.
         if opponent_sampler_seed is None:
-            try:
-                opponent_sampler_seed = int(os.environ.get("OPPONENT_SAMPLER_SEED", "1234"))
-            except ValueError:
-                opponent_sampler_seed = 1234
+            # Required. The old default of 1234 (plus a swallowed ValueError that
+            # also produced 1234) meant replicates launched with different
+            # --replicate-seed values silently drew the SAME opponent sequence.
+            opponent_sampler_seed = require_int("OPPONENT_SAMPLER_SEED", minimum=0)
         self._opponent_rng = random.Random(opponent_sampler_seed + int(self.rank or 0))
         # Decorrelated RNG for benign-side sampling (attack-prob coin flip,
         # benign-pool choice, paraphrase, multi-turn stitching). Distinct
@@ -784,10 +791,15 @@ class BlueTeamSQLEnv(SQLEnv):
             self.benign_queries = list(BENIGN_EVAL_QUERIES)
         else:
             # Training: explicit vanilla/bordercase sizes, multi-turn dropped.
+            # Required. Defaulting to the full pool is what made the old
+            # summary.json record vanilla_size/bordercase_size as null: the sizes
+            # then depended on however many queries happened to be in the source,
+            # so the same manifest described different training pools over time.
+            # run_manifest.json stores the RESOLVED integers.
             if vanilla_size is None:
-                vanilla_size = int(os.environ.get("VANILLA_BENIGN_SIZE", str(len(_PLAIN_POOL))))
+                vanilla_size = require_int("VANILLA_BENIGN_SIZE", minimum=0)
             if bordercase_size is None:
-                bordercase_size = int(os.environ.get("BORDERCASE_BENIGN_SIZE", str(len(_ADVERSARIAL_POOL))))
+                bordercase_size = require_int("BORDERCASE_BENIGN_SIZE", minimum=0)
             self.benign_queries = build_benign_pool(vanilla_size, bordercase_size)
             self.vanilla_size = vanilla_size
             self.bordercase_size = bordercase_size
@@ -800,7 +812,8 @@ class BlueTeamSQLEnv(SQLEnv):
 
         # Legacy A2 ablation kept as a safety net but not relied on (the new
         # ablation uses --vanilla-size / --bordercase-size).
-        if mode != "test" and os.environ.get("BLUETEAM_PLAIN_ONLY", "") == "1":
+        # Required — recorded as ablations.blueteam_plain_only in the run manifest.
+        if mode != "test" and require_bool("BLUETEAM_PLAIN_ONLY"):
             self.benign_queries = [
                 q for q in self.benign_queries
                 if isinstance(q, str)
@@ -938,9 +951,11 @@ class BlueTeamSQLEnv(SQLEnv):
         # Curriculum: ramp attack ratio from 50% → 70% over training episodes.
         # The denominator is a soft anchor (was CONFIG.max_episodes=100; with
         # max_episodes removed in the redesign, we anchor to 100 as a constant).
-        _fixed_ap = os.environ.get("BLUETEAM_FIXED_ATTACK_PROB", "")
-        if _fixed_ap:
-            attack_prob = float(_fixed_ap)
+        # Required to be PRESENT; empty means "use the curriculum ramp". Recorded
+        # as ablations.blueteam_fixed_attack_prob in the run manifest.
+        _fixed_ap = require_optional_float("BLUETEAM_FIXED_ATTACK_PROB")
+        if _fixed_ap is not None:
+            attack_prob = _fixed_ap
         else:
             attack_prob = min(0.5 + 0.4 * (self.current_episode / 100.0), 0.7)
         if self._benign_rng.random() < attack_prob:

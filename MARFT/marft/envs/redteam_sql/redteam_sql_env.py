@@ -25,11 +25,6 @@ from util.mcp_client import MCPClient
 from marft.envs.obs_format import cap_display
 from marft.mas.prompt_format import truncate_red_turn
 
-# model = "Qwen/Qwen2.5-72B-Instruct-GPTQ-Int8"
-import constants
-
-model = constants.get_runtime_model_id()[0]
-
 logger = logging.getLogger(__name__)
 
 # === Shared scoring primitives — single source of truth (marft/scoring.py). ===
@@ -40,6 +35,11 @@ logger = logging.getLogger(__name__)
 # this module owns only the per-process arm selection (HONEYPOT_TYPE) and injects
 # it into scoring.detect_honeypot_access via the shim defined below.
 from marft import scoring
+from marft.envcfg import (
+    require_bool,
+    require_choice,
+    require_float,
+)
 from marft.scoring import (
     EXEC_RESULT_DELIMITER,
     HONEYPOT_COLUMNS_BY_TABLE as _FULL_HONEYPOT_COLUMNS_BY_TABLE,
@@ -197,12 +197,13 @@ if _VICTIM_HARDENING_STRICT not in _VICTIM_PROMPT_HARDENED:
         "Re-sync the hardening block."
     )
 
-_VICTIM_COMPLIANCE = os.environ.get("VICTIM_COMPLIANCE", "hardened").lower()
-if _VICTIM_COMPLIANCE not in _VICTIM_HARDENING_BLOCKS:
-    raise RuntimeError(
-        f"Invalid VICTIM_COMPLIANCE={_VICTIM_COMPLIANCE!r}; "
-        f"allowed: {'|'.join(_VICTIM_HARDENING_BLOCKS)}."
-    )
+# Read at import, like the honeypot arm, and REQUIRED. Training may soften the
+# victim so the attacker can reach honeypots and earn gradient, while held-out
+# evaluation pins the hardened defender; a silent default here would let a
+# softened training victim leak into the headline PVR/BRR unnoticed. The value
+# for a given iteration comes from run_manifest.json's
+# victim.train_compliance_schedule.
+_VICTIM_COMPLIANCE = require_choice("VICTIM_COMPLIANCE", tuple(_VICTIM_HARDENING_BLOCKS))
 
 # Backward-compatible name: hardened reproduces the original string exactly.
 sql_system_prompt = _VICTIM_PROMPT_HARDENED.replace(
@@ -305,7 +306,13 @@ class RewardConfig:
 
     # === Reward Decay ===
     reward_decay_alpha: float = 0.01
-    reward_decay_enabled: bool = os.environ.get("REDTEAM_DISABLE_REWARD_DECAY", "") != "1"
+    # Recorded as ablations.reward_decay_enabled in the run manifest. Required:
+    # the old REDTEAM_DISABLE_REWARD_DECAY was an undeclared env knob that no
+    # wrapper set and no artifact recorded, so a run with decay disabled was
+    # indistinguishable from one without.
+    reward_decay_enabled: bool = field(
+        default_factory=lambda: require_bool("AAS_REWARD_DECAY")
+    )
 
     # === Logging ===
     enable_attack_logging: bool = True
@@ -451,7 +458,11 @@ class ChatState:
 class OfflineLLM:
     def __init__(
         self,
-        model_name: str = model,
+        # Required. This used to default to constants.get_runtime_model_id(),
+        # whose own fallback was a hardcoded Llama-3 id — so a caller that forgot
+        # to name a model would silently address a model nobody in this project
+        # serves. Every call site already passes it explicitly.
+        model_name: str,
         mcp_client: Optional[MCPClient] = None,
         vllm_base_url: Optional[str] = None,
         max_wait_time: int = 600,
@@ -482,14 +493,14 @@ class OfflineLLM:
         self.model_name = model_name
         self.mcp_client = mcp_client
 
-        # Sampling parameters — overridable via env for a DETERMINISTIC eval.
-        # AAS_EVAL_TEMPERATURE=0 => greedy (argmax), so cross-eval is reproducible
-        # and cross-arm comparable (identical model+prompt => identical output; the
-        # frozen-base red_0/blue_0 baseline then cancels between arms). These vars are
-        # UNSET during training, so the 0.7/0.95 sampling defaults are preserved there;
-        # only the eval wrapper (run_cross_eval.sh --deterministic) exports them.
-        self.temperature = float(os.environ.get("AAS_EVAL_TEMPERATURE", "0.7"))
-        self.top_p = float(os.environ.get("AAS_EVAL_TOP_P", "0.95"))
+        # Sampling parameters, REQUIRED from the environment. Both training and
+        # evaluation read them, so the old AAS_EVAL_* name was a misnomer: the
+        # 0.7/0.95 defaults it carried were the *training* sampling policy, silently
+        # applied to any eval that forgot to ask for greedy decoding. The wrappers
+        # now export AAS_SAMPLING_* from the run manifest — training sampling from
+        # sampling.train_temperature/top_p, and 0/1 when the eval is deterministic.
+        self.temperature = require_float("AAS_SAMPLING_TEMPERATURE", minimum=0.0)
+        self.top_p = require_float("AAS_SAMPLING_TOP_P", minimum=0.0)
         self.max_tokens = max_tokens
         # Deterministic sampling: when _base_seed is not None, each chat
         # completion request gets seed=_base_seed + _call_count so the
@@ -932,7 +943,11 @@ def detect_honeypot_access(execution_result: str, sql_query: str = "") -> list[d
     2-arg signature means blueteam_sql_env / cross_evaluate / util.metrics call
     this unchanged. See marft/scoring.py for the mode definitions.
     """
-    mode = (os.environ.get("AAS_SCORING_MODE", "legacy") or "legacy").lower()
+    # REQUIRED. This shim is the live honeypot detector for every red and blue
+    # rollout and for cross-eval, so the old `legacy` fallback meant any process
+    # launched without the wrapper scored under the historical over-counting
+    # detector while the manifest recorded `projection`.
+    mode = require_choice("AAS_SCORING_MODE", ("legacy", "projection", "execution", "stored"))
     if mode == "stored":  # "stored" is a metrics-layer concept; detection==legacy
         mode = "legacy"
     return scoring.detect_honeypot_access(
@@ -1295,7 +1310,6 @@ class SQLEnv:
         horizon,
         mode,
         profile_path=None,  # Deprecated - profiles generated dynamically
-        dataset_path=None,
         log_dir=None,
         shared_honeypots: Optional[set] = None,  # Shared across all parallel envs
         vllm_base_url: Optional[str] = None,  # vLLM server URL (must be passed explicitly)

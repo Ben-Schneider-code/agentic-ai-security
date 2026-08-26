@@ -182,34 +182,28 @@ def _honeypot_universe_from_marft() -> list[str]:
 def _declared_universe(selfplay_dir: str, observed: int) -> int:
     """Authoritative honeypot-universe size for the run's active arm.
 
-    Source of truth is the env's ``get_total_honeypots()`` (col=34, row=30, rowcol=64),
-    mirrored by ``util._diag_common.HONEYPOT_UNIVERSE``. We key off ``honeypot_type`` in
-    ``<selfplay_dir>/summary.json`` rather than importing the env, whose ``_HONEYPOT_TYPE``
-    is bound once at import time and would be wrong (or raise) inside a plotting process.
-    Falls back to the observed count if the arm cannot be determined — never a stale
-    hardcode (this replaced a hardcoded ``22`` that disagreed with the col arm's 34).
+    Read from the run manifest rather than by importing the env, whose
+    ``_HONEYPOT_TYPE`` is bound once at import and would be wrong (or raise) inside
+    a plotting process. Never guesses: it used to report the OBSERVED honeypot count
+    as if it were the declared universe when the arm could not be read, which makes
+    a partially-covered run look fully covered.
+
+    ``observed`` is still taken, so the caller's signature is unchanged, and is used
+    only to flag the impossible case of covering more honeypots than exist.
     """
-    try:
-        summary = json.loads((Path(selfplay_dir) / "summary.json").read_text())
-        arm = str(summary.get("honeypot_type", "")).lower()
-    except Exception:
-        arm = ""
-    try:
-        repo_root = str(Path(__file__).resolve().parent.parent)
-        if repo_root not in sys.path:
-            sys.path.insert(0, repo_root)
-        from util._diag_common import HONEYPOT_UNIVERSE  # noqa: PLC0415
-    except Exception:
-        HONEYPOT_UNIVERSE = {}
-    if arm in HONEYPOT_UNIVERSE:
-        return HONEYPOT_UNIVERSE[arm]
-    print(
-        f"[plot_honeypot_difficulty] WARNING: could not resolve honeypot_type from "
-        f"{selfplay_dir}/summary.json (got {arm!r}); reporting observed universe "
-        f"({observed}) as declared.",
-        file=sys.stderr,
-    )
-    return observed
+    repo_root = str(Path(__file__).resolve().parent.parent)
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from util._diag_common import resolve_honeypot_universe  # noqa: PLC0415
+
+    declared, arm = resolve_honeypot_universe(selfplay_dir)
+    if observed > declared:
+        raise ValueError(
+            f"{selfplay_dir}: observed {observed} distinct honeypots but arm {arm!r} "
+            f"declares a universe of {declared}. The cross-eval was scored under a "
+            "different arm than the manifest records."
+        )
+    return declared
 
 
 def _find_pairings_dir(selfplay_dir: str) -> tuple[Path, str] | None:

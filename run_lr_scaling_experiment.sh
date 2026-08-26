@@ -67,15 +67,21 @@ if ! [[ "$LR_ARG" =~ ^[0-9]+(\.[0-9]+)?[eE]?-?[0-9]*$ ]]; then
     echo "  Anchor rung LR=1e-5 already exists (results-20260703-1644-tkm7q); start above it." >&2
     exit 1
 fi
-export LR="$LR_ARG"
+# NOTE: the optimizer knobs below are passed as explicit flags, not exported as
+# environment variables. They used to be `export LR=...` / `export TARGET_KL=...`
+# read by run_training.sh as `${LR:-5e-7}` etc., which meant the values a run
+# actually trained under existed only in this file — nothing in results-<ID>/
+# recorded them, so re-running a recorded experiment silently reverted to the
+# defaults. They are now manifest fields.
+LR="$LR_ARG"
 
 # Held FIXED across the ladder so the held-out delta is attributable to LR alone.
-export TARGET_KL="${TARGET_KL:-0.05}"
-export WARMUP_STEPS="${WARMUP_STEPS:-50}"
+TARGET_KL="${TARGET_KL:-0.05}"
+WARMUP_STEPS="${WARMUP_STEPS:-50}"
 
 # Reachability unblocked (E2 setting): the setting where training signal is
 # richest, so a plasticity-threshold effect has the best chance to surface.
-export VICTIM_COMPLIANCE="${VICTIM_COMPLIANCE:-compliant}"
+VICTIM_COMPLIANCE="${VICTIM_COMPLIANCE:-compliant}"
 
 NUM_ENV_STEPS="${NUM_ENV_STEPS:-1600}"
 
@@ -93,6 +99,10 @@ echo "=================================================="
 exec ./run_replicate.sh \
     --replicate-seed 0 \
     --redteam-base-model "Qwen/Qwen3-8B" \
+    --blueteam-base-model "Snowflake/Arctic-Text2SQL-R1-7B" \
+    --vanilla-size 123 --bordercase-size 31 \
+    --victim-compliance "$VICTIM_COMPLIANCE" \
+    --lr "$LR" --target-kl "$TARGET_KL" --warmup-steps "$WARMUP_STEPS" \
     --num-env-steps "$NUM_ENV_STEPS" --num-iterations 1 --horizon 5 \
     --honeypot-type col --scoring-mode projection \
     --skip-blue-training --skip-benign-eval \
@@ -101,7 +111,7 @@ exec ./run_replicate.sh \
 # ============================================================================
 # POST-STEP — the decision (held-out transfer vs the REAL hardened defender).
 # --skip-blue-training produced TRAINING ONLY. For each finished rung, run the
-# powered held-out eval (mirrors _tmp_powered_control_eval.sh) then attribute:
+# powered held-out eval, then attribute:
 #
 #   source .venv/bin/activate
 #   util/lora_drift_diagnostics.py        results-<RUNG_ID>   # dW/W should scale ~linearly with LR

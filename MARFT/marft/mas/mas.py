@@ -6,6 +6,7 @@ import numpy as np
 import time
 from abc import ABC
 from torch.distributions.categorical import Categorical
+from marft.envcfg import require_str
 from .agent import Agent
 from .prompt_format import build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END
 
@@ -36,7 +37,12 @@ class MAS(ABC):
         self.algo = algo
         self.normalization_mode = normalization_mode
         self.num_agents = num_agents
-        self.device = os.environ.get("TRAINING_DEVICE", "cuda:0")
+        # Required. train_sql.py seeds the CUDA RNG on TRAINING_GPU while the
+        # policy actually generates on this device; when the silent "cuda:0"
+        # default disagreed with TRAINING_GPU the generating device was unseeded.
+        # run_training.sh pins both after CUDA_VISIBLE_DEVICES narrows the process
+        # to one card.
+        self.device = require_str("TRAINING_DEVICE")
 
         self.context_window = context_window
         self.max_new_tokens = max_new_tokens

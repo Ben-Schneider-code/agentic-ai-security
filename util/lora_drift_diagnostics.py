@@ -322,7 +322,7 @@ def render_side(
 
 def render_dir(results_dir: str, targets: tuple[str, ...], base_dir: str | None, neg: float) -> None:
     summary = load_run_summary(results_dir)
-    print(f"\n== {results_dir}  [{summary['honeypot_type']}] ==")
+    print(f"\n== {results_dir}  [{summary['arm']['honeypot_type']}] ==")
     runs = list(iter_runs(results_dir))
     if not runs:
         note(f"{results_dir}: no trained iterations found")

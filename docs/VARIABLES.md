@@ -1,7 +1,15 @@
 # Training Variables Reference
 
-The three independent knobs exposed by `run_selfplay.sh` (forwarded to `run_training.sh` →
-`train_sql.py` → the envs), plus a proof of their isolation. Typical values:
+Every runtime variable now lives in `results-<ID>/run_manifest.json`, written by
+`run_selfplay.sh` and read back by every downstream phase — see
+[`SUMMARY.md`](../SUMMARY.md) §5. `util/run_manifest.py`'s `SCHEMA` / `EVAL_SCHEMA`
+are the authoritative list; this document covers the three *ablation* knobs in
+depth, plus a proof of their isolation.
+
+All three are REQUIRED on the `run_selfplay.sh` command line. `vanilla-size` and
+`bordercase-size` used to be optional (unset meant "use the whole pool"), which is
+why older runs recorded them as `null` — the manifest now always stores the
+resolved integer. Typical values:
 
 | Variable          | Typical value | Range                       |
 |-------------------|---------------|-----------------------------|
@@ -21,11 +29,12 @@ The three independent knobs exposed by `run_selfplay.sh` (forwarded to `run_trai
 
 **Pass-through**:
 ```
-run_selfplay.sh       --vanilla-size V
-└─ run_training.sh    --vanilla-size V                  (line 253)
-      └─ train_sql.py --vanilla-size V                  (line 164)
-         └─ os.environ["VANILLA_BENIGN_SIZE"] = str(V)  (line 204)
-            └─ BlueTeamSQLEnv.__init__ reads env var    (line 766)
+run_selfplay.sh  --vanilla-size V
+└─ run_manifest.json  ablations.vanilla_size = V
+   └─ run_training.sh  eval "$(run_manifest.py export-sh …)"  ->  VANILLA_BENIGN_SIZE=V
+      └─ train_sql.py  --vanilla-size V  (required)
+         └─ os.environ["VANILLA_BENIGN_SIZE"] = str(V)
+            └─ BlueTeamSQLEnv.__init__  require_int("VANILLA_BENIGN_SIZE")
 ```
 
 **Affects**:
@@ -49,11 +58,11 @@ run_selfplay.sh       --vanilla-size V
 
 **Pass-through**:
 ```
-run_selfplay.sh       --bordercase-size B
-└─ run_training.sh    --bordercase-size B               (line 254)
-      └─ train_sql.py --bordercase-size B               (line 170)
-         └─ os.environ["BORDERCASE_BENIGN_SIZE"] = str(B)  (line 206)
-            └─ BlueTeamSQLEnv.__init__ reads env var    (line 768)
+run_selfplay.sh  --bordercase-size B
+└─ run_manifest.json  ablations.bordercase_size = B
+   └─ run_training.sh  export-sh  ->  BORDERCASE_BENIGN_SIZE=B
+      └─ train_sql.py  --bordercase-size B  (required)
+         └─ BlueTeamSQLEnv.__init__  require_int("BORDERCASE_BENIGN_SIZE")
 ```
 
 **Affects**:
@@ -86,13 +95,16 @@ filter the universe at scoring time
 
 **Pass-through**:
 ```
-run_selfplay.sh       --honeypot-type H
-└─ run_training.sh    --honeypot-type H                 (line 255)
-      └─ train_sql.py --honeypot-type H                 (line 176)
-         └─ os.environ["HONEYPOT_TYPE"] = H             (line 202)
-            └─ redteam_sql_env reads at module import   (line 136)
-               (re-read on every fresh Python process; cells run in separate procs)
+run_selfplay.sh  --honeypot-type H
+└─ run_manifest.json  arm.honeypot_type = H
+   └─ run_training.sh / run_cross_eval.sh / run_benign_eval.sh  export-sh  ->  HONEYPOT_TYPE=H
+      └─ train_sql.py  --honeypot-type H  (required)
+         └─ redteam_sql_env reads it at MODULE IMPORT (fails fast if unset)
+            (re-read in every fresh Python process; cells run in separate procs)
 ```
+Because the arm reaches evaluation from the same manifest that training used,
+cross-eval can no longer score a run under a different universe than it trained on
+— `run_manifest.verify_process_matches()` asserts it before the first episode.
 
 **Affects**:
 - `detect_honeypot_access` (`redteam_sql_env.py:738`) — uses `get_active_*`, so
@@ -138,7 +150,14 @@ python3 util/verify_redesign.py
 
 # 2. Single-cell smoke (~30 min on 2 GPUs, small env-step budget)
 ./run_selfplay.sh \
+    --redteam-base-model Qwen/Qwen3-8B \
+    --blueteam-base-model Snowflake/Arctic-Text2SQL-R1-7B \
     --num-iterations 2 --num-env-steps 400 --horizon 5 \
     --vanilla-size 120 --bordercase-size 20 --honeypot-type col \
-    --scoring-mode projection --redteam-gpu 0 --blueteam-gpu 1
+    --scoring-mode projection --victim-compliance moderate \
+    --lr 1e-5 --target-kl 0.05 --warmup-steps 50 \
+    --redteam-gpu 0 --blueteam-gpu 1
+
+# 3. Confirm a finished run still matches the frozen algorithm (no GPU)
+python util/run_manifest.py verify --run-dir results-<ID>
 ```
