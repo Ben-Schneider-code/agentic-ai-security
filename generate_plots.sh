@@ -83,6 +83,17 @@ python plotting/plot_paper_figures.py \
     --results "${PAPER_FIG_ARGS[@]}" \
     --cross-eval-subdir cross_eval --out-dir $OUT_DIR --ci=false "${SKIP_ARG[@]}"
 
+# 1b. Exploratory frontier tables: every attacker checkpoint vs the final
+# defender, and the final attacker vs every defender checkpoint. Needs the
+# temporal cross-eval, which not every run has.
+for dir in "${RESULTS_DIRS[@]}"; do
+    if [[ -d "${dir}/temporal_cross_eval" ]]; then
+        python plotting/plot_frontier_tables.py --results "$dir" --out-dir $OUT_DIR
+    else
+        echo "No temporal_cross_eval/ in ${dir} - skipping frontier tables."
+    fi
+done
+
 # # 2. Run plot_results.py for each directory
 # for dir in "${RESULTS_DIRS[@]}"; do
 #     ./util/plot_results.py "$dir"
