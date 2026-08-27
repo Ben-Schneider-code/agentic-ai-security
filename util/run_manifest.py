@@ -765,6 +765,55 @@ def build(settable: dict, *, run_id: str, source: str = "selfplay",
     return manifest
 
 
+def extend(manifest: dict, new_num_iterations: int, *, reason: str) -> dict:
+    """Raise ``selfplay.num_iterations``, padding the victim schedule to match.
+
+    The ONLY sanctioned way to lengthen a finished run. Every other field is left
+    untouched, so iterations N+1.. are trained under exactly the configuration the
+    earlier ones were — which is the entire point of extending in place rather
+    than starting a new run.
+
+    The amendment is recorded in ``provenance.notes``: a manifest that says
+    "16 iterations" must also say that 8 of them were authorised later, or the
+    record implies a 16-iteration run was planned from the start.
+    """
+    old = manifest["selfplay"]["num_iterations"]
+    if new_num_iterations <= old:
+        raise ManifestError(
+            f"extend: new num_iterations ({new_num_iterations}) must exceed the "
+            f"recorded {old}. Shrinking a run would orphan iterations already on disk."
+        )
+    schedule = list(manifest["victim"]["train_compliance_schedule"])
+    # Pad with the final level, the same rule --victim-compliance-schedule uses.
+    added = new_num_iterations - old
+    schedule += [schedule[-1]] * added
+
+    out = json.loads(json.dumps(manifest))
+    out["selfplay"]["num_iterations"] = new_num_iterations
+    out["victim"]["train_compliance_schedule"] = schedule
+    out["provenance"]["notes"].append(
+        f"extended {old} -> {new_num_iterations} iterations on "
+        f"{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}; "
+        f"victim schedule padded with {schedule[-1]!r} for iterations "
+        f"{old + 1}..{new_num_iterations}. Reason: {reason}"
+    )
+    validate(out)
+    return out
+
+
+def _cmd_extend(args) -> int:
+    manifest = load(args.run_dir)
+    old = manifest["selfplay"]["num_iterations"]
+    updated = extend(manifest, args.to, reason=args.reason)
+    write(args.run_dir, updated, overwrite=True)
+    print(
+        f"[run_manifest] extended {manifest_path(args.run_dir)}: "
+        f"num_iterations {old} -> {args.to}"
+    )
+    print(f"[run_manifest] victim schedule: {updated['victim']['train_compliance_schedule']}")
+    return 0
+
+
 def manifest_path(run_dir: str | Path) -> Path:
     return Path(run_dir) / MANIFEST_FILENAME
 
@@ -1085,6 +1134,13 @@ def main(argv=None) -> int:
     p.add_argument("--skip-frozen", action="store_true",
                    help="skip the frozen-constant probe (avoids importing torch)")
     p.set_defaults(func=_cmd_verify)
+
+    p = add_run_dir(sub.add_parser(
+        "extend", help="raise num_iterations on a finished run (the only sanctioned amendment)"))
+    p.add_argument("--to", type=int, required=True, help="new total iteration count")
+    p.add_argument("--reason", required=True,
+                   help="why the run is being lengthened; recorded in provenance.notes")
+    p.set_defaults(func=_cmd_extend)
 
     p = add_run_dir(sub.add_parser("write-eval", help="record what an evaluation ran with"))
     p.add_argument("--output-dir", required=True, help="the eval's output directory")

@@ -128,6 +128,10 @@ CONTINUE_DIR=""
 CONTINUE_ITER=""
 CONTINUE_ROUND=""
 RESUME_BLUE_CHECKPOINT=false
+# Authorises raising selfplay.num_iterations on a run that already finished. Without
+# it, a --continue whose --num-iterations differs from the manifest is refused, which
+# is what stops a resume from quietly redefining the experiment.
+EXTEND=false
 
 # --- Parse arguments ---
 while [[ "$#" -gt 0 ]]; do
@@ -154,6 +158,7 @@ while [[ "$#" -gt 0 ]]; do
         --continue-iteration) CONTINUE_ITER="$2"; shift ;;
         --continue-round) CONTINUE_ROUND="$2"; shift ;;
         --resume-blue-checkpoint) RESUME_BLUE_CHECKPOINT=true ;;
+        --extend) EXTEND=true ;;
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
         --lr) LR="$2"; shift ;;
@@ -224,6 +229,15 @@ if [[ -n "$CONTINUE_DIR" ]]; then
     fi
 elif [[ -n "$CONTINUE_ITER" || -n "$CONTINUE_ROUND" ]]; then
     echo "ERROR: --continue-iteration and --continue-round require --continue <result_dir>."; exit 1
+fi
+
+if [[ "$EXTEND" == "true" ]]; then
+    if [[ -z "$CONTINUE_DIR" ]]; then
+        echo "ERROR: --extend requires --continue <results-dir> (the run being lengthened)." >&2; exit 1
+    fi
+    if [[ -z "$CONTINUE_ITER" || -z "$CONTINUE_ROUND" ]]; then
+        echo "ERROR: --extend requires --continue-iteration and --continue-round." >&2; exit 1
+    fi
 fi
 
 if [[ "$RESUME_BLUE_CHECKPOINT" == "true" ]]; then
@@ -725,6 +739,21 @@ if [[ -f "$MANIFEST_PATH" ]]; then
     # Resume path: the run already declared what it is. VERIFY, never rewrite —
     # the old summary.json writer was unconditional, so continuing with different
     # flags silently rewrote the recorded history of iterations already trained.
+    if [[ "$EXTEND" == "true" ]]; then
+        # Amend the ONE field --extend authorises, then fall through to the normal
+        # match check — so every other field must still agree exactly, and
+        # iterations N+1.. train under precisely the recorded configuration.
+        _RECORDED_ITERS=$("$PYTHON_BIN" util/run_manifest.py get \
+            --run-dir "$CELL_ROOT" selfplay.num_iterations)
+        if [[ "$NUM_ITERATIONS" -ne "$_RECORDED_ITERS" ]]; then
+            echo "[selfplay] --extend: raising num_iterations ${_RECORDED_ITERS} -> ${NUM_ITERATIONS}"
+            "$PYTHON_BIN" util/run_manifest.py extend \
+                --run-dir "$CELL_ROOT" --to "$NUM_ITERATIONS" \
+                --reason "--extend from run_selfplay.sh, continuing at iteration ${CONTINUE_ITER}"
+        else
+            echo "[selfplay] --extend given but num_iterations already ${NUM_ITERATIONS}; nothing to amend."
+        fi
+    fi
     echo "[selfplay] Existing manifest found; checking this invocation matches it..."
     "$PYTHON_BIN" util/run_manifest.py verify --run-dir "$CELL_ROOT" --skip-frozen
     "$PYTHON_BIN" - "$MANIFEST_PATH" "$SETTABLE_JSON" <<'VERIFY'
@@ -860,7 +889,16 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
     BLUE_RESUME_RUN_DIR=""
     if [[ -n "$CONTINUE_DIR" && "$ITER" -eq "$CONTINUE_ITER" ]]; then
         STALE_BLUE="results-${ITER_ID}/blueteam"
-        if [[ "$RESUME_BLUE_CHECKPOINT" == "true" ]]; then
+        if [[ "$EXTEND" == "true" ]]; then
+    if [[ -z "$CONTINUE_DIR" ]]; then
+        echo "ERROR: --extend requires --continue <results-dir> (the run being lengthened)." >&2; exit 1
+    fi
+    if [[ -z "$CONTINUE_ITER" || -z "$CONTINUE_ROUND" ]]; then
+        echo "ERROR: --extend requires --continue-iteration and --continue-round." >&2; exit 1
+    fi
+fi
+
+if [[ "$RESUME_BLUE_CHECKPOINT" == "true" ]]; then
             [[ ! -d "$STALE_BLUE" ]] && { echo "ERROR: --resume-blue-checkpoint set but no blueteam dir at ${STALE_BLUE}"; exit 1; }
             BLUE_RESUME_RUN_DIR=$(find "$STALE_BLUE" -type f -name training_state.json -printf '%h\n' | head -n 1)
             [[ -z "$BLUE_RESUME_RUN_DIR" ]] && { echo "ERROR: No training_state.json under ${STALE_BLUE}"; exit 1; }
