@@ -28,10 +28,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg
+    from ._data import apply_paper_style, parse_results_arg, find_honeypot_tiers
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg
+    from plotting._data import apply_paper_style, parse_results_arg, find_honeypot_tiers
 
 apply_paper_style()
 
@@ -50,24 +50,6 @@ TIER_BG_COLORS = {
 }
 
 
-def _load_tiers(selfplay_dir: str, out_dir: str | Path | None = None) -> dict | None:
-    # The figure out_dir (where plot_honeypot_difficulty writes the sidecar) is checked
-    # first; a custom --out-dir is the common case and was previously missed, so the
-    # heatmap reported "honeypot_tiers.json not found" even when it existed.
-    candidates = []
-    if out_dir is not None:
-        candidates.append(Path(out_dir) / "honeypot_tiers.json")
-    candidates += [
-        Path(selfplay_dir).parent / "figures" / "honeypot_tiers.json",
-        Path("figures/honeypot_tiers.json"),
-    ]
-    for p in candidates:
-        if p.exists():
-            with open(p) as f:
-                return json.load(f)
-    return None
-
-
 def compute_honeypot_per_iter_heatmap(
     results: list[tuple[str, str]],
     out_dir: str | Path | None = "figures/",
@@ -82,7 +64,7 @@ def compute_honeypot_per_iter_heatmap(
     Returns {} when honeypot_tiers.json cannot be found.
     """
     label, selfplay_dir = results[0]
-    data = _load_tiers(selfplay_dir, out_dir=out_dir)
+    data = find_honeypot_tiers(selfplay_dir, out_dir=out_dir)
     if data is None:
         return {}
 

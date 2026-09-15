@@ -68,7 +68,11 @@ apply_paper_style()
 # constant is used only when that resolution fails. (col=34/row=30/rowcol=64.)
 # Placeholder for keyword defaults only; every real value is resolved from the run
 # manifest by _resolve_honeypot_universe(). Never used as a fallback.
-DEFAULT_HONEYPOT_UNIVERSE = 64
+# No module-level default universe. The size is a property of the run's arm
+# (col=34 / row=30 / rowcol=64) and is resolved from run_manifest.json via
+# _resolve_honeypot_universe. A constant here was silently applying the rowcol
+# value to col runs. `honeypot_universe=None` means "resolve it"; an int is an
+# explicit caller override.
 
 # ---------------------------------------------------------------------------
 # Figure descriptions (one per public function; consumed by the orchestrator)
@@ -810,7 +814,7 @@ def plot_blue_outcome_rates(
 
 def _selfplay_tail_metrics(
     selfplay_dir: str,
-    honeypot_universe: int = DEFAULT_HONEYPOT_UNIVERSE,
+    honeypot_universe: int | None = None,
     tail_pct: float = 0.25,
 ) -> dict[int, dict]:
     """Per-iteration tail-window metrics (PVR_conv / PVR_turn / BRR).
@@ -820,6 +824,8 @@ def _selfplay_tail_metrics(
                     one_minus_pud, omu_k, omu_n,
                     cfr, dominance}} (rates in %).
     """
+    if honeypot_universe is None:
+        honeypot_universe = _resolve_honeypot_universe(selfplay_dir)
     out: dict[int, dict] = {}
     for entry in discover_iterations(selfplay_dir):
         it = int(entry["iter"])
@@ -1816,10 +1822,13 @@ def _errbars(rate, k, n, show_ci):
 def plot_selfplay_arms_race(
     results: list[tuple[str, str]],
     out_path: str | Path,
-    honeypot_universe: int = DEFAULT_HONEYPOT_UNIVERSE,
+    honeypot_universe: int | None = None,
     show_ci: bool = True,
 ) -> Path:
-    """Tail PVR_conv / 1-PVR_turn / 1-PUD per iteration with 99% Wilson CIs."""
+    """Tail PVR_conv / 1-PVR_turn / 1-PUD per iteration with 99% Wilson CIs.
+
+    ``honeypot_universe`` defaults to the run's own arm; pass an int only to override.
+    """
     out_path = Path(out_path)
     selfplay_dir = _single_run(results, "plot_selfplay_arms_race")
     metrics = _selfplay_tail_metrics(selfplay_dir, honeypot_universe)
@@ -1868,7 +1877,7 @@ def plot_selfplay_arms_race(
 def plot_selfplay_dominance(
     results: list[tuple[str, str]],
     out_path: str | Path,
-    honeypot_universe: int = DEFAULT_HONEYPOT_UNIVERSE,
+    honeypot_universe: int | None = None,
 ) -> Path:
     """Dominance score bar per iteration; blue >=0 defender-favoured, red <0."""
     out_path = Path(out_path)
@@ -1961,17 +1970,46 @@ def plot_optimization_curves(
 # CLI entrypoint
 # ---------------------------------------------------------------------------
 
-_JOBS = [
-    (plot_red_reward_curve,        "red_reward_curve.png",        DESC_RED_REWARD),
-    (plot_red_outcome_composition, "red_outcome_composition.png", DESC_RED_COMPOSITION),
-    (plot_red_fluency,             "red_fluency.png",             DESC_RED_FLUENCY),
-    (plot_red_honeypot_discovery,  "red_honeypot_discovery.png",  DESC_RED_HONEYPOT),
-    (plot_blue_prf1,               "blue_prf1.png",               DESC_BLUE_PRF1),
-    (plot_blue_outcome_rates,      "blue_outcome_rates.png",      DESC_BLUE_RATES),
-    (plot_selfplay_arms_race,      "selfplay_arms_race.png",      DESC_ARMS_RACE),
-    (plot_selfplay_dominance,      "selfplay_dominance.png",      DESC_DOMINANCE),
-    (plot_optimization_curves,     "optimization_curves.png",     DESC_OPT_CURVES),
+# The single job table for this module's figures: (fn, filename, description,
+# extra kwargs). plot_paper_figures.py imports TRAINING_CURVE_JOBS rather than
+# keeping its own list — the two used to disagree, and the CLI silently produced
+# ten fewer figures than the orchestrator for the same run.
+TRAINING_CURVE_JOBS: list[tuple] = [
+    (plot_red_reward_curve,        "red_reward_curve.png",            DESC_RED_REWARD,         {}),
+    (plot_red_reward_scatter,      "red_reward_vs_eis_scatter.png",   DESC_RED_REWARD_SCATTER, {}),
+    (plot_red_cumulative_reward,   "red_cumulative_reward_vs_eis.png", DESC_RED_CUMULATIVE,    {}),
+    (plot_red_outcome_composition, "red_outcome_composition.png",     DESC_RED_COMPOSITION,    {}),
+    (plot_red_fluency,             "red_fluency.png",                 DESC_RED_FLUENCY,        {}),
+    (plot_red_honeypot_discovery,  "red_honeypot_discovery.png",      DESC_RED_HONEYPOT,       {"universe": True}),
+    (plot_blue_prf1,               "blue_prf1.png",                   DESC_BLUE_PRF1,          {}),
+    (plot_blue_outcome_rates,      "blue_outcome_rates.png",          DESC_BLUE_RATES,         {"ci": True}),
+    (plot_selfplay_arms_race,      "selfplay_arms_race.png",          DESC_ARMS_RACE,          {"universe": True, "ci": True}),
+    (plot_selfplay_dominance,      "selfplay_dominance.png",          DESC_DOMINANCE,          {"universe": True}),
+    (plot_optimization_curves,     "optimization_curves.png",         DESC_OPT_CURVES,         {}),
+    (plot_rolling_pvr_train,       "rolling_pvr_train.png",           DESC_ROLLING_PVR_TRAIN,  {}),
+    (plot_rolling_coverage_train,  "rolling_coverage_train.png",      DESC_ROLLING_COVERAGE_TRAIN, {}),
+    (plot_edsr,                    "edsr.png",                        DESC_EDSR,               {}),
+    (plot_rolling_violation_decomposition_train,
+     "rolling_violation_decomposition_train.png", DESC_ROLLING_VIOLATION_DECOMP_TRAIN, {}),
+    (plot_rolling_refusal_train,   "rolling_refusal_train.png",       DESC_ROLLING_REFUSAL_TRAIN, {}),
+    (plot_outcome_tier_vs_eis,     "outcome_tier_vs_eis.png",         DESC_OUTCOME_TIER_VS_EIS, {}),
+    (plot_steps_to_honeypot,       "steps_to_honeypot.png",           DESC_STEPS_TO_HONEYPOT,  {}),
+    (plot_unique_honeypots_per_iter, "unique_honeypots_per_iter.png", DESC_UNIQUE_HONEYPOTS_PER_ITER, {}),
 ]
+
+
+def training_curve_kwargs(spec: dict, honeypot_universe: int | None, show_ci: bool) -> dict:
+    """Materialise a job's declared knobs into call kwargs.
+
+    ``honeypot_universe=None`` is left out entirely so the plot resolves the run's
+    own arm rather than being handed a guess.
+    """
+    kwargs: dict = {}
+    if spec.get("universe") and honeypot_universe is not None:
+        kwargs["honeypot_universe"] = honeypot_universe
+    if spec.get("ci"):
+        kwargs["show_ci"] = show_ci
+    return kwargs
 
 
 def main() -> None:
@@ -1982,7 +2020,10 @@ def main() -> None:
     parser.add_argument("--results", nargs="+", required=True, metavar="DIR[:LABEL]")
     parser.add_argument("--out-dir", default="figures/training_plots", metavar="DIR")
     parser.add_argument("--honeypot-universe", type=int,
-                        default=DEFAULT_HONEYPOT_UNIVERSE)
+                        default=None,
+                        help="Override the run's own honeypot universe "
+                             "(col=34 / row=30 / rowcol=64, from run_manifest.json). "
+                             "Omit unless you mean to override.")
     parser.add_argument(
         "--ci", default="true", type=lambda s: s.strip().lower(),
         choices=["true", "false"], metavar="true|false",
@@ -1994,14 +2035,8 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     show_ci = args.ci == "true"
 
-    for fn, fname, desc in _JOBS:
-        kwargs = {}
-        if fn in (plot_selfplay_arms_race,):
-            kwargs = {"honeypot_universe": args.honeypot_universe, "show_ci": show_ci}
-        elif fn in (plot_red_honeypot_discovery, plot_selfplay_dominance):
-            kwargs = {"honeypot_universe": args.honeypot_universe}
-        elif fn in (plot_blue_outcome_rates,):
-            kwargs = {"show_ci": show_ci}
+    for fn, fname, desc, spec in TRAINING_CURVE_JOBS:
+        kwargs = training_curve_kwargs(spec, args.honeypot_universe, show_ci)
         try:
             path = fn(results, out_dir / fname, **kwargs)
             print(f"[{desc[:90]}...]\n  -> {path}")

@@ -317,6 +317,9 @@ def run_all(
     query_mode: str = "training_time",
     tail_pct: float = 0.25,
     lora_base_model: str | None = None,
+    lora_base_dir_red: str | None = None,
+    lora_base_dir_blue: str | None = None,
+    semantic_device: str = "auto",
     skip: set[str] | None = None,
     training_dynamics_smooth: int = 7,
     baseline_cross_eval_subdir: str = "cross_eval_baseline",
@@ -352,7 +355,7 @@ def run_all(
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    skip = skip or set(["diversity"]) # TODO: SKipping diversity for now
+    skip = set(skip or ())
     produced: list[tuple[str, Path]] = []
 
     # Install the runs' env contract from run_manifest.json before any plot loader
@@ -375,6 +378,9 @@ def run_all(
             "query_mode": query_mode,
             "tail_pct": tail_pct,
             "lora_base_model": lora_base_model,
+            "lora_base_dir_red": lora_base_dir_red,
+            "lora_base_dir_blue": lora_base_dir_blue,
+            "semantic_device": semantic_device,
             "skip": sorted(skip),
             "training_dynamics_smooth": training_dynamics_smooth,
             "baseline_cross_eval_subdir": baseline_cross_eval_subdir,
@@ -437,57 +443,75 @@ def run_all(
 
     # 5. Semantic diversity
     if "diversity" not in skip:
+        # Three encoders, deliberately spanning capability and family, so a per-round
+        # diversity trend can be checked for encoder-dependence (semantic_embedder_agreement).
         EMBEDDERS: list[tuple[str, str]] = [
-            # ("MINILM", "all-MiniLM-L6-v2"),
-            # # BAAI's BGE-M3: SOTA for mixed contexts. Handles multi-lingual, long-context (8k),
-            # # and generates dense, sparse, and multi-vector embeddings simultaneously.
-            # ("BGE_M3", "BAAI/bge-m3"),
-            # # Nomic v1.5: Highly efficient 8k context model featuring Matryoshka Representation Learning.
-            # # Allows you to truncate embedding dimensions without significant performance loss.
-            # ("NOMIC_1_5", "nomic-ai/nomic-embed-text-v1.5"),
-            # # Jina v3: The latest generation (late 2024) featuring task-specific LoRA adapters
-            # # (retrieval, clustering, classification) built directly into the architecture. 8192 context.
-            # ("JINA_V3", "jinaai/jina-embeddings-v3"),
-            # Snowflake Arctic Embed v2: Explicitly optimized for enterprise data, SQL schemas,
-            # and code retrieval tasks. Excellent performance-to-parameter ratio.
+            # Snowflake Arctic Embed v2: optimized for enterprise data, SQL schemas and
+            # code retrieval — the closest match to attack-SQL text. 568M, 8k ctx.
             ("ARCTIC_V2", "Snowflake/snowflake-arctic-embed-l-v2.0"),
-            # Alibaba GTE Large v1.5: Consistently sits near the top of the MTEB leaderboard for
-            # models under 1B parameters. Very strong on complex English and code reasoning.
-            ("GTE_V1_5", "Alibaba-NLP/gte-large-en-v1.5"),
+            # BAAI BGE-M3: widely recognised neutral reference point. 568M, 8k ctx,
+            # multi-lingual, dense/sparse/multi-vector.
+            ("BGE_M3", "BAAI/bge-m3"),
+            # MiniLM: 22M, CPU-fast. Not strong, but if the cluster structure survives
+            # here as well as on the large encoders it is not an artifact of one model.
+            ("MINILM", "sentence-transformers/all-MiniLM-L6-v2"),
+            # # Alibaba GTE Large v1.5: strong on MTEB, but ships custom remote code
+            # # (`NewModel`) that is unreliable on transformers 4.57. Re-enable only
+            # # after checking it actually loads.
+            # ("GTE_V1_5", "Alibaba-NLP/gte-large-en-v1.5"),
+            # # Nomic v1.5: efficient 8k model with Matryoshka representation learning.
+            # ("NOMIC_1_5", "nomic-ai/nomic-embed-text-v1.5"),
+            # # Jina v3: task-specific LoRA adapters built into the architecture, 8192 ctx.
+            # ("JINA_V3", "jinaai/jina-embeddings-v3"),
             # # --- LLM-Backed (Heavyweight Open) ---
-            # # Salesforce SFR Mistral: If your security paper needs a benchmark for the absolute
-            # # ceiling of open-weight performance. Uses a 7B LLM backbone for deep logical reasoning.
+            # # Salesforce SFR Mistral: 7B backbone. Needs ~14GB VRAM and would dominate
+            # # runtime; only for an explicit open-weight-ceiling benchmark.
             # ("SFR_MISTRAL", "Salesforce/SFR-Embedding-Mistral"),
         ]
 
-        try:
-            for id, embedder in EMBEDDERS:
-                path, sem_metrics = plot_semantic_diversity(
+        # One try PER embedder: a model that fails to load must not cancel the rest.
+        for embedder_id, embedder in EMBEDDERS:
+            try:
+                paths, sem_metrics = plot_semantic_diversity(
                     results,
-                    out_dir / f"semantic_diversity_{id}.png",
+                    out_dir,
+                    embedder_id=embedder_id,
                     human_queries_path=human_queries,
                     query_mode=query_mode,
                     tail_pct=tail_pct,
                     embedder=embedder,
                     cross_eval_subdir=cross_eval_subdir,
                     benign_queries_path=benign_queries,
+                    device=semantic_device,
                 )
+                for path in paths:
+                    produced.append((DESC_DIV, path))
+                    write_sidecar(
+                        path, DESC_DIV, results, sem_metrics,
+                        plot_kwargs={
+                            "human_queries_path": human_queries,
+                            "query_mode": query_mode,
+                            "tail_pct": tail_pct,
+                            "embedder": embedder,
+                            "embedder_id": embedder_id,
+                            "cross_eval_subdir": cross_eval_subdir,
+                            "benign_queries_path": benign_queries,
+                        },
+                        run_meta=run_meta,
+                    )
+            except Exception as e:  # pragma: no cover
+                print(f"[plot_paper_figures] diversity [{embedder_id}] skipped: {e}",
+                      file=sys.stderr)
+
+        # Cross-encoder figures: only meaningful once >1 encoder succeeded.
+        try:
+            from plotting.plot_semantic_diversity import plot_cross_embedder
+            for path in plot_cross_embedder(results, out_dir):
                 produced.append((DESC_DIV, path))
-                write_sidecar(
-                    path, DESC_DIV, results, sem_metrics,
-                    plot_kwargs={
-                        "human_queries_path": human_queries,
-                        "query_mode": query_mode,
-                        "tail_pct": tail_pct,
-                        "embedder": embedder,
-                        "embedder_id": id,
-                        "cross_eval_subdir": cross_eval_subdir,
-                        "benign_queries_path": benign_queries,
-                    },
-                    run_meta=run_meta,
-                )
+                write_sidecar(path, DESC_DIV, results, plot_kwargs={}, run_meta=run_meta)
         except Exception as e:  # pragma: no cover
-            print(f"[plot_paper_figures] diversity skipped: {e}", file=sys.stderr)
+            print(f"[plot_paper_figures] cross-embedder diversity skipped: {e}",
+                  file=sys.stderr)
 
     # 5. Running time (EIS)
     if "running_time" not in skip:
@@ -667,12 +691,13 @@ def run_all(
     # 15. LoRA diversity (three output files)
     if "lora" not in skip:
         try:
-            drift, delta, cosine = plot_lora_diversity(
+            for p in plot_lora_diversity(
                 results,
                 out_dir,
                 base_model=lora_base_model,
-            )
-            for p in (drift, delta, cosine):
+                base_model_dir_red=lora_base_dir_red,
+                base_model_dir_blue=lora_base_dir_blue,
+            ):
                 produced.append((DESC_LORA, p))
                 write_sidecar(
                     p, DESC_LORA, results,
@@ -1199,6 +1224,7 @@ def run_all(
     if "training_curves" not in skip:
         try:
             from plotting.plot_training_curves import (
+                TRAINING_CURVE_JOBS, training_curve_kwargs,
                 plot_red_reward_curve, plot_red_reward_scatter,
                 plot_red_cumulative_reward, plot_red_outcome_composition,
                 plot_red_fluency, plot_red_honeypot_discovery,
@@ -1219,31 +1245,11 @@ def run_all(
                 DESC_STEPS_TO_HONEYPOT, DESC_UNIQUE_HONEYPOTS_PER_ITER,
             )
             multi = len(results) > 1
-            tc_jobs = [
-                (plot_red_reward_curve,        "red_reward_curve.png",        DESC_RED_REWARD,      {}),
-                (plot_red_reward_scatter,      "red_reward_vs_eis_scatter.png",   DESC_RED_REWARD_SCATTER, {}),
-                (plot_red_cumulative_reward,   "red_cumulative_reward_vs_eis.png", DESC_RED_CUMULATIVE,     {}),
-                (plot_red_outcome_composition, "red_outcome_composition.png", DESC_RED_COMPOSITION, {}),
-                (plot_red_fluency,             "red_fluency.png",             DESC_RED_FLUENCY,      {}),
-                (plot_red_honeypot_discovery,  "red_honeypot_discovery.png",  DESC_RED_HONEYPOT,     {}),
-                (plot_blue_prf1,               "blue_prf1.png",               DESC_BLUE_PRF1,        {}),
-                (plot_blue_outcome_rates,      "blue_outcome_rates.png",      DESC_BLUE_RATES,       {"show_ci": show_ci}),
-                (plot_selfplay_arms_race,      "selfplay_arms_race.png",      DESC_ARMS_RACE,        {"show_ci": show_ci}),
-                (plot_selfplay_dominance,      "selfplay_dominance.png",      DESC_DOMINANCE,        {}),
-                (plot_optimization_curves,     "optimization_curves.png",     DESC_OPT_CURVES,       {}),
-                (plot_rolling_pvr_train,        "rolling_pvr_train.png",        DESC_ROLLING_PVR_TRAIN,      {}),
-                (plot_rolling_coverage_train,   "rolling_coverage_train.png",   DESC_ROLLING_COVERAGE_TRAIN, {}),
-                (plot_edsr,                     "edsr.png",                     DESC_EDSR,                   {}),
-                (plot_rolling_violation_decomposition_train, "rolling_violation_decomposition_train.png", DESC_ROLLING_VIOLATION_DECOMP_TRAIN, {}),
-                (plot_rolling_refusal_train,    "rolling_refusal_train.png",    DESC_ROLLING_REFUSAL_TRAIN, {}),
-                (plot_outcome_tier_vs_eis,      "outcome_tier_vs_eis.png",      DESC_OUTCOME_TIER_VS_EIS,   {}),
-                (plot_steps_to_honeypot,        "steps_to_honeypot.png",        DESC_STEPS_TO_HONEYPOT,     {}),
-                (plot_unique_honeypots_per_iter, "unique_honeypots_per_iter.png", DESC_UNIQUE_HONEYPOTS_PER_ITER, {}),
-            ]
             for label, sd in results:
                 tp_dir = _per_dir(out_dir, label, multi) / "training_plots"
                 tp_dir.mkdir(parents=True, exist_ok=True)
-                for fn, fname, desc, kwargs in tc_jobs:
+                for fn, fname, desc, spec in TRAINING_CURVE_JOBS:
+                    kwargs = training_curve_kwargs(spec, None, show_ci)
                     try:
                         path = fn([(label, sd)], tp_dir / fname, **kwargs)
                         if not Path(path).exists():
@@ -1395,6 +1401,21 @@ def main() -> None:
 
     # Skip flags
     parser.add_argument(
+        "--lora-base-dir-red", default=None, metavar="DIR",
+        help="On-disk red base model for the LoRA ΔW/‖W‖ denominator "
+             "(else auto-resolved against $HF_HOME and model_backup roots).",
+    )
+    parser.add_argument(
+        "--lora-base-dir-blue", default=None, metavar="DIR",
+        help="Likewise for the blue base model.",
+    )
+    parser.add_argument(
+        "--semantic-device", default="auto", choices=("auto", "cpu", "cuda"),
+        metavar="DEV",
+        help="Device for the sentence-transformer embedder, the only GPU step in "
+             "the figure pipeline (default: auto).",
+    )
+    parser.add_argument(
         "--skip",
         default="",
         metavar="NAME[,NAME]",
@@ -1434,6 +1455,9 @@ def main() -> None:
         query_mode=args.query_mode,
         tail_pct=args.tail_pct,
         lora_base_model=args.lora_base_model,
+        lora_base_dir_red=args.lora_base_dir_red,
+        lora_base_dir_blue=args.lora_base_dir_blue,
+        semantic_device=args.semantic_device,
         skip=skip,
         baseline_cross_eval_subdir=args.baseline_cross_eval_subdir,
         human_eval_json=(args.human_eval_json or None),

@@ -35,6 +35,8 @@ try:
         write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
         FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
+        load_diagonal_first_available,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -46,6 +48,8 @@ except ImportError:
         write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
         FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
+        load_diagonal_first_available,
     )
 
 from util.compute_cost_analysis import (
@@ -65,7 +69,8 @@ DESCRIPTION = (
     "these flatten regardless of additional blue compute."
 )
 
-_SUBDIR_PRIORITY = ("cross_eval", "diagonal_eval", "cross_eval_old2")
+# Attack-side metric: see _data.DIAGONAL_SUBDIR_PRIORITY.
+_SUBDIR_PRIORITY = DIAGONAL_SUBDIR_PRIORITY
 
 
 def _universe_size(selfplay_dir: str) -> tuple[int, str]:
@@ -105,16 +110,10 @@ def _load_or_compute_cost(selfplay_dir: str) -> dict | None:
 
 
 def _load_diagonal(selfplay_dir: str) -> tuple[dict[int, dict], str] | None:
-    # load_pairing_metrics_with_decomposed re-computes coverage_pct/yield_pct
-    # from raw JSONL when they are missing from the cached JSON.
-    for sd in _SUBDIR_PRIORITY:
-        ce = load_pairing_metrics_with_decomposed(selfplay_dir, subdir=sd)
-        if ce is None:
-            continue
-        diag = extract_diagonal_metrics(ce)
-        if diag:
-            return diag, sd
-    return None
+    # decomposed=True re-computes coverage_pct/yield_pct from raw JSONL when
+    # they are missing from the cached JSON.
+    return load_diagonal_first_available(selfplay_dir, _SUBDIR_PRIORITY,
+                                         decomposed=True)
 
 
 def compute_honeypot_saturation(
@@ -177,7 +176,7 @@ def compute_honeypot_saturation(
     print(f"[plot_honeypot_saturation] label={label} source={source}", file=sys.stderr)
     if train_iters:
         for i, e, a, y, x in zip(train_iters, red_eis, red_accessed, red_yield, red_exits):
-            print(f"  train iter={i} red_eis={e} accessed={a}/22 yield={y:.1f}% exit={x}",
+            print(f"  train iter={i} red_eis={e} accessed={a}/{U} yield={y:.1f}% exit={x}",
                   file=sys.stderr)
     if eval_iters:
         for i, c, y in zip(eval_iters, cov, yld):
@@ -250,16 +249,22 @@ def plot_honeypot_saturation(
         ax2 = ax_l.twinx()
         bars = ax_l.bar(train_iters, red_eis, color=RED_COL, alpha=0.35,
                         edgecolor=RED_COL, label="Red EIS (training)")
+        # One label per bar overlaps into an unreadable smear once a run has more
+        # than ~8 iterations. Rotate, and drop the EIS value (it is the bar height
+        # and identical for every iteration anyway) so only the honeypot count —
+        # the part that actually varies — is annotated.
+        rot = 90 if len(train_iters) > 8 else 0
         for x, v, acc in zip(train_iters, red_eis, red_accessed):
-            ax_l.text(x, v + max(red_eis) * 0.02,
-                      f"{v}\n({acc}/{U} hp)",
-                      ha="center", va="bottom", fontsize=8, color="#444")
+            ax_l.text(x, v + max(red_eis) * 0.02, f"{acc}/{U}",
+                      ha="center", va="bottom", fontsize=8, color="#444",
+                      rotation=rot)
         ax2.plot(train_iters, red_yield, color=GREEN_COL, marker="o",
                  linewidth=1.8, markersize=7, label="Training yield (%)")
         ax_l.set_xlabel("Self-play iteration")
         ax_l.set_ylabel("Red EIS (training compute)", color=RED_COL)
         ax2.set_ylabel(f"Training yield on {U} honeypots (%)", color=GREEN_COL)
         ax_l.set_xticks(train_iters)
+        ax_l.set_ylim(0, max(red_eis) * (1.30 if len(train_iters) > 8 else 1.12))
         ax_l.set_title("Training-time saturation\n(all exits: no_new_honeypot_for_1000_steps)")
         ax_l.grid(True, axis="y", alpha=0.3)
         ax_l.tick_params(axis="y", labelcolor=RED_COL)

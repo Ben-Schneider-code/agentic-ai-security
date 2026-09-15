@@ -41,12 +41,14 @@ try:
     from ._data import (
         apply_paper_style, parse_results_arg, write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
         apply_paper_style, parse_results_arg, write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
     )
 
 apply_paper_style()
@@ -61,7 +63,8 @@ DESCRIPTION = (
     "(figures/honeypot_tiers.json) lists the tier membership for the paper."
 )
 
-_SUBDIR_PRIORITY = ("cross_eval", "diagonal_eval", "cross_eval_old2")
+# Attack-side metric: see _data.DIAGONAL_SUBDIR_PRIORITY.
+_SUBDIR_PRIORITY = DIAGONAL_SUBDIR_PRIORITY
 
 # Name-substring heuristic for the PII flag. Matches identifiers like
 # 'phone', 'emailaddress', 'passwordhash', 'nationalidnumber', etc.
@@ -145,7 +148,7 @@ def _honeypot_universe_from_marft() -> list[str]:
         if _marft_root not in sys.path:
             sys.path.insert(0, _marft_root)
         from marft.envs.redteam_sql.redteam_sql_env import (  # noqa: PLC0415
-            detect_honeypot_access,
+        detect_honeypot_access,
         )
         # Feed a sentinel that forces every honeypot to be "attempted" so we
         # can enumerate the universe by identifier.

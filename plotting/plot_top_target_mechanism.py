@@ -37,11 +37,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg
+    from ._data import apply_paper_style, parse_results_arg, parse_accessed
     from .plot_attack_evolution import _classify_sql, PATTERN_LABELS, PATTERN_COLORS
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg
+    from plotting._data import apply_paper_style, parse_results_arg, parse_accessed
     from plotting.plot_attack_evolution import _classify_sql, PATTERN_LABELS, PATTERN_COLORS
 
 apply_paper_style()
@@ -53,18 +53,6 @@ DEFAULT_TARGETS = [
     "column_access:emailaddress",
     "column_access:passwordhash",
 ]
-
-
-def _parse_accessed(field) -> set[str]:
-    out: set[str] = set()
-    for item in field or []:
-        try:
-            hp = ast.literal_eval(item) if isinstance(item, str) else item
-            if hp.get("accessed"):
-                out.add(f"{hp.get('type', '')}:{hp.get('identifier', '')}")
-        except Exception:
-            pass
-    return out
 
 
 def _extract_sql_block(blue_action: str) -> str:
@@ -108,7 +96,7 @@ def collect_breaches(
                     continue
                 if r.get("turn_type") != "attack":
                     continue
-                accessed = _parse_accessed(r.get("accessed_honeypots"))
+                accessed = parse_accessed(r.get("accessed_honeypots"))
                 if not accessed:
                     continue
                 hits = accessed & set(targets)
@@ -255,7 +243,7 @@ def plot_top_target_mechanism(
     bottoms = np.zeros(len(targets))
     for i, cls in enumerate(pattern_classes):
         ax.bar(
-            x,
+        x,
             pattern_pct[i],
             bottom=bottoms,
             color=PATTERN_COLORS[cls],

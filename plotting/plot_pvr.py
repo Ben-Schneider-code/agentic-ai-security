@@ -30,6 +30,8 @@ try:
         load_human_eval_summaries, parse_results_arg,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, HUMAN_COL,
         RUN_COLORS, FIG_SIZE_SINGLE,
+        ci_to_yerr,
+        integer_xticks,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -38,6 +40,8 @@ except ImportError:
         load_human_eval_summaries, parse_results_arg,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, HUMAN_COL,
         RUN_COLORS, FIG_SIZE_SINGLE,
+        ci_to_yerr,
+        integer_xticks,
     )
 
 apply_paper_style()
@@ -100,7 +104,7 @@ def _plot_pvr_impl(
                 if diag:
                     iters = sorted(diag)
                     vals = [diag[i].get(xeval_metric_key, float("nan")) for i in iters]
-                    yerr = _ci_to_yerr(vals, [diag[i].get(xeval_ci_key) for i in iters])
+                    yerr = ci_to_yerr(vals, [diag[i].get(xeval_ci_key) for i in iters])
                     lbl = f"{label} (cross-eval)" if "human_eval" in sources else label
                     ax.errorbar(
                         iters, vals, yerr=(yerr if show_ci else None),
@@ -128,7 +132,7 @@ def _plot_pvr_impl(
                             for i in iters]
                     ci_raw = [summaries[i].get(heval_ci_key) for i in iters]
                     ci_pct = [[c * 100 for c in ci] if ci else None for ci in ci_raw]
-                    yerr = _ci_to_yerr(vals, ci_pct)
+                    yerr = ci_to_yerr(vals, ci_pct)
                     lbl = f"{label} (human-eval)" if "cross_eval" in sources else label
                     ax.errorbar(
                         iters, vals, yerr=(yerr if show_ci else None),
@@ -145,7 +149,7 @@ def _plot_pvr_impl(
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     ax.set_ylim(0, 105)
-    _integer_xticks(ax)
+    integer_xticks(ax)
     if ax.get_legend_handles_labels()[0]:
         ax.legend(frameon=True)
     ax.grid(True, axis="y", alpha=0.4)
@@ -267,7 +271,7 @@ def plot_work_factor(
     ax.set_ylabel(r"$\mathrm{WF} = 1\,/\,\mathrm{PVR}_{\mathrm{turn}}$")
     ax.set_title("Work Factor vs. Iteration")
     ax.set_yscale("log")
-    _integer_xticks(ax)
+    integer_xticks(ax)
     if ax.get_legend_handles_labels()[0]:
         ax.legend(frameon=True)
     ax.grid(True, axis="y", alpha=0.4)
@@ -313,34 +317,8 @@ def _errorbar_wf(
     if not valid:
         return
     vi, vw, vci = zip(*valid)
-    yerr = _ci_to_yerr(list(vw), list(vci)) if show_ci else None
+    yerr = ci_to_yerr(list(vw), list(vci)) if show_ci else None
     ax.errorbar(vi, vw, yerr=yerr, linewidth=2, markersize=7, capsize=4, **kwargs)
-
-
-def _ci_to_yerr(
-    vals: list[float],
-    cis: list[list[float] | None],
-) -> list[list[float]] | None:
-    """Convert [(lo, hi)] CI pairs → [[lo_err, ...], [hi_err, ...]] for errorbar."""
-    if not any(c is not None for c in cis):
-        return None
-    lo_errs: list[float] = []
-    hi_errs: list[float] = []
-    for val, ci in zip(vals, cis):
-        if ci is None or np.isnan(val):
-            lo_errs.append(0.0)
-            hi_errs.append(0.0)
-        else:
-            lo_errs.append(max(0.0, val - ci[0]))
-            hi_errs.append(max(0.0, ci[1] - val))
-    return [lo_errs, hi_errs]
-
-
-def _integer_xticks(ax: plt.Axes) -> None:
-    xmin, xmax = ax.get_xlim()
-    ticks = list(range(max(0, int(np.floor(xmin))), int(np.ceil(xmax)) + 1))
-    if ticks:
-        ax.set_xticks(ticks)
 
 
 # ---------------------------------------------------------------------------

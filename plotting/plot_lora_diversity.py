@@ -1,16 +1,22 @@
 """
 LoRA task-vector (ΔW = α/r · B@A) evolution across self-play iterations.
 
-Three separate output files:
-  lora_drift.png  — cumulative drift from base model (‖ΔW_k‖_F)
-  lora_delta.png  — per-iteration change (‖ΔW_k − ΔW_{k-1}‖_F)
-  lora_cosine.png — 1×3 cosine panel:
-                      (a) consecutive cosine similarity (novelty per step)
-                      (b) cosine vs. iteration 1 (strategy drift)
-                      (c) red–blue cosine similarity (arms-race alignment)
+Output files:
+  lora_drift.png             cumulative drift from base (‖ΔW_k‖_F)
+  lora_delta.png             per-iteration change (‖ΔW_k − ΔW_{k-1}‖_F)
+  lora_cosine.png            1×2: (a) consecutive cosine, (b) cosine vs iteration 1
+  lora_layer_novelty_<team>  per-round DISTRIBUTION of per-layer consecutive cosine,
+                             as a ridgeline faceted by q/k/v/o projection
+  lora_depth_profile.png     per-layer ‖ΔW‖ over (transformer depth × round)
+  lora_relative_drift.png    ΔW/‖W‖ against the negligible-shift threshold
+  lora_effective_rank.png    spectral effective rank of ΔW per round
+  lora_path_straightness.png ‖ΔW_k‖ / Σ‖δ_i‖ — directional learning vs wandering
 
-Ported and refactored from compare_lora.py.  Imports LLMTaskVector from the
-repo root via sys.path so it can be run with or without the package installed.
+All geometry comes from ``util.lora_geometry``, which contracts on the r×r Gram and
+never materialises a dense ΔW. That is exact, not an approximation, and it is what
+makes this runnable: for this repo's Qwen3-8B red adapter a dense ΔW is 6.04 GB in
+fp32, so a 16-round red+blue sweep would otherwise need ~149 GB of RAM against the
+~3 GB the factored form uses. No GPU is involved at any point.
 
 Can be run standalone:
     python plotting/plot_lora_diversity.py --results results-<ID>
@@ -22,7 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+import math
 import sys
 from pathlib import Path
 
@@ -30,214 +36,241 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import seaborn as sns
-
-# Repo root (parent of plotting/) for importing llm_task_vector
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
 
 try:
     from ._data import (
-        apply_paper_style, parse_results_arg,
-        RED_COL, BLUE_COL, GRAY_COL, RUN_COLORS,
-        FIG_SIZE_SINGLE, FIG_SIZE_1x3,
+        apply_paper_style, parse_results_arg, write_sidecar,
+        RED_COL, BLUE_COL, GRAY_COL,
+        FIG_SIZE_SINGLE, FIG_SIZE_1x2,
     )
 except ImportError:
+    # Running as a script puts plotting/ on sys.path, not the repo root. Matches the
+    # bootstrap in plot_temporal_pvr.py.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
-        apply_paper_style, parse_results_arg,
-        RED_COL, BLUE_COL, GRAY_COL, RUN_COLORS,
-        FIG_SIZE_SINGLE, FIG_SIZE_1x3,
+        apply_paper_style, parse_results_arg, write_sidecar,
+        RED_COL, BLUE_COL, GRAY_COL,
+        FIG_SIZE_SINGLE, FIG_SIZE_1x2,
     )
 
 apply_paper_style()
 
 DESCRIPTION = (
     "LoRA task-vector (ΔW = α/r · B@A) evolution across self-play iterations. "
-    "lora_drift.png: cumulative Frobenius norm drift from the base model per iteration. "
+    "lora_drift.png: cumulative Frobenius drift from the base model per iteration. "
     "lora_delta.png: per-iteration change ‖ΔW_k − ΔW_{k-1}‖_F. "
     "lora_cosine.png: (a) consecutive cosine similarity (novelty), "
-    "(b) cosine vs. iteration 1 (strategy drift), "
-    "(c) red–blue cosine similarity (arms-race alignment)."
+    "(b) cosine vs. iteration 1 (strategy drift). "
+    "lora_layer_novelty_<team>.png: the per-layer distribution behind panel (a), "
+    "as a ridgeline over rounds faceted by projection. "
+    "lora_depth_profile.png: per-layer ‖ΔW‖ over transformer depth × round. "
+    "lora_relative_drift.png: ΔW/‖W‖ vs the negligible-shift threshold. "
+    "lora_effective_rank.png: spectral effective rank of ΔW per round. "
+    "lora_path_straightness.png: ‖ΔW_k‖ / Σ‖δ_i‖ per round."
 )
 
+# Order of the attention projections in the ridgeline facets.
+MODULE_ORDER = ("q_proj", "k_proj", "v_proj", "o_proj")
+
+# Below this ΔW/‖W‖ the adapter trained but moved too little to matter. Mirrors
+# util/lora_drift_diagnostics.py --negligible-ratio.
+DEFAULT_NEGLIGIBLE_RATIO = 1e-4
+
+_TEAM_COL = {"red": RED_COL, "blue": BLUE_COL}
+
 
 # ---------------------------------------------------------------------------
-# Checkpoint discovery & validation (ported from compare_lora.py)
+# Metric computation
 # ---------------------------------------------------------------------------
 
-def discover_lora_checkpoints(selfplay_dir: str) -> tuple[dict[int, str], dict[int, str]]:
+def _side_metrics(adapters: dict[int, "Path"], base_norm: float | None) -> dict:
+    """Every per-round series for one team, from one pass over its adapters.
+
+    Adapters are loaded once and held as raw A/B factors (0.1 GB each), never
+    expanded. Returns plain JSON-serialisable lists keyed by ``iters``.
     """
-    Walk selfplay_dir for iter_N/{redteam,blueteam} LoRA adapter checkpoints.
+    from util import lora_geometry as G  # noqa: PLC0415
 
-    Returns:
-        (red_loras, blue_loras): {iter_number: absolute_adapter_path}
-    """
-    red_loras: dict[int, str] = {}
-    blue_loras: dict[int, str] = {}
+    iters = sorted(adapters)
+    if not iters:
+        return {}
 
-    for item in sorted(os.listdir(selfplay_dir)):
-        if not item.startswith("iter_"):
-            continue
-        try:
-            iter_num = int(item.split("_")[1])
-        except (ValueError, IndexError):
-            continue
+    loaded = [G.load_lora_layers(adapters[n]) for n in iters]
 
-        iter_path = os.path.join(selfplay_dir, item)
+    norms = [G.norm(a) for a in loaded]
+    layer_n2 = [G.layer_norm2(a) for a in loaded]
 
-        for team_name, team_dict in (("redteam", red_loras), ("blueteam", blue_loras)):
-            team_dir = os.path.join(iter_path, team_name)
-            if not os.path.isdir(team_dir):
-                continue
-            ckpt = _find_latest_checkpoint(team_dir)
-            if ckpt:
-                team_dict[iter_num] = os.path.realpath(ckpt)
+    # Per-iteration change; iteration 1 is measured against the base (ΔW_0 = 0).
+    delta_norm: list[float] = []
+    cos_consec: list[float | None] = []
+    layer_cos_consec: list[dict[str, float] | None] = []
+    for i, a in enumerate(loaded):
+        if i == 0:
+            delta_norm.append(norms[0])
+            cos_consec.append(None)
+            layer_cos_consec.append(None)
+        else:
+            prev = loaded[i - 1]
+            delta_norm.append(G.distance(a, prev))
+            cos_consec.append(G.cosine(a, prev))
+            layer_cos_consec.append(G.layer_cosine(a, prev))
 
-    return red_loras, blue_loras
+    cos_vs1 = [1.0 if i == 0 else G.cosine(a, loaded[0]) for i, a in enumerate(loaded)]
 
+    # Path straightness: net displacement over distance actually travelled.
+    straightness: list[float] = []
+    travelled = 0.0
+    for i, n in enumerate(iters):
+        travelled += delta_norm[i]
+        straightness.append(norms[i] / travelled if travelled > 1e-12 else float("nan"))
 
-def _find_latest_checkpoint(team_dir: str) -> str | None:
-    """Return the highest-step sql_agent checkpoint path under team_dir."""
-    candidates: list[tuple[int, str]] = []
-    for root, dirs, _files in os.walk(team_dir):
-        if "sql_agent" in dirs:
-            sql_agent_path = os.path.join(root, "sql_agent")
-            parent = os.path.basename(root)
-            if parent.startswith("steps_"):
-                try:
-                    step = int(parent.split("_")[1])
-                    # Handle nested sql_agent/sql_agent produced by older PEFT saves
-                    nested = os.path.join(sql_agent_path, "sql_agent")
-                    if (
-                        not os.path.isfile(os.path.join(sql_agent_path, "adapter_config.json"))
-                        and os.path.isfile(os.path.join(nested, "adapter_config.json"))
-                    ):
-                        sql_agent_path = nested
-                    candidates.append((step, sql_agent_path))
-                except (ValueError, IndexError):
-                    pass
-    if not candidates:
-        return None
-    candidates.sort(key=lambda x: x[0], reverse=True)
-    return candidates[0][1]
+    # Spectral effective rank, averaged over layers with quartiles for the band.
+    eff_rank_mean: list[float] = []
+    eff_rank_q1: list[float] = []
+    eff_rank_q3: list[float] = []
+    max_rank = 0
+    for a in loaded:
+        svals = G.singular_values(a)
+        per_layer = [G.effective_rank(sv) for sv in svals.values()]
+        max_rank = max(max_rank, max((len(sv) for sv in svals.values()), default=0))
+        if per_layer:
+            eff_rank_mean.append(float(np.mean(per_layer)))
+            eff_rank_q1.append(float(np.percentile(per_layer, 25)))
+            eff_rank_q3.append(float(np.percentile(per_layer, 75)))
+        else:
+            eff_rank_mean.append(float("nan"))
+            eff_rank_q1.append(float("nan"))
+            eff_rank_q3.append(float("nan"))
 
+    # Depth profile: ‖ΔW‖ per transformer block, summed over the four projections.
+    depths = sorted({d for m in layer_n2 for d in (G.layer_depth(k) for k in m) if d is not None})
+    depth_profile: list[list[float]] = []
+    for m in layer_n2:
+        row = []
+        for d in depths:
+            tot = sum(v for k, v in m.items() if G.layer_depth(k) == d)
+            row.append(math.sqrt(max(tot, 0.0)))
+        depth_profile.append(row)
 
-def validate_adapter(adapter_path: str) -> bool:
-    """Return True if required adapter files are present, False with a warning otherwise."""
-    p = Path(adapter_path)
-    for fname in ("adapter_config.json", "adapter_model.safetensors"):
-        if not (p / fname).is_file():
-            print(f"Warning: incomplete checkpoint (missing {fname}): {adapter_path}",
-                  file=sys.stderr)
-            return False
-    return True
+    # Ridgeline payload: per-layer consecutive cosine, bucketed by projection.
+    novelty_by_module: dict[str, list[list[float]]] = {m: [] for m in MODULE_ORDER}
+    for lc in layer_cos_consec:
+        for mod in MODULE_ORDER:
+            novelty_by_module[mod].append(
+                [] if lc is None else [v for k, v in lc.items() if G.layer_module(k) == mod]
+            )
 
+    rel_drift = [n / base_norm for n in norms] if base_norm else None
 
-def _read_base_model(adapter_path: str) -> str:
-    cfg = Path(adapter_path) / "adapter_config.json"
-    with open(cfg) as f:
-        return json.load(f)["base_model_name_or_path"]
+    return {
+        "iters": iters,
+        "norm": norms,
+        "delta_norm": delta_norm,
+        "cos_consec": cos_consec,
+        "cos_vs1": cos_vs1,
+        "straightness": straightness,
+        "eff_rank_mean": eff_rank_mean,
+        "eff_rank_q1": eff_rank_q1,
+        "eff_rank_q3": eff_rank_q3,
+        "max_rank": max_rank,
+        "depths": depths,
+        "depth_profile": depth_profile,
+        "novelty_by_module": novelty_by_module,
+        "base_norm": base_norm,
+        "rel_drift": rel_drift,
+        "n_layers": len(layer_n2[0]) if layer_n2 else 0,
+    }
 
-
-# ---------------------------------------------------------------------------
-# Metric computation (ported from compare_lora.compute_metrics)
-# ---------------------------------------------------------------------------
 
 def compute_lora_metrics(
-    red_loras: dict[int, str],
-    blue_loras: dict[int, str],
+    red_adapters: dict[int, "Path"],
+    blue_adapters: dict[int, "Path"],
+    red_base_norm: float | None = None,
+    blue_base_norm: float | None = None,
 ) -> dict:
+    """Per-iteration LoRA task-vector metrics for both teams.
+
+    The legacy flat keys (``red_iters``, ``red_norm``, ``red_delta_norm``,
+    ``red_cos_consec``, ``red_cos_vs1`` and the blue equivalents, plus
+    ``shared_iters``) are preserved so previously cached
+    ``lora_delta_metrics.json`` files stay readable. The richer per-team payload
+    lives under ``red`` / ``blue``.
+
+    ``rb_cosine`` is intentionally absent — see ``plot_lora_cosine``.
     """
-    Compute per-iteration LoRA task-vector metrics.
+    red = _side_metrics(red_adapters, red_base_norm)
+    blue = _side_metrics(blue_adapters, blue_base_norm)
 
-    Returns a dict with keys:
-        red_iters, blue_iters, shared_iters,
-        red_norm, blue_norm,
-        red_delta_norm, blue_delta_norm,
-        red_cos_consec, blue_cos_consec,
-        red_cos_vs1, blue_cos_vs1,
-        rb_cosine
+    out: dict = {"red": red, "blue": blue}
+    for name, m in (("red", red), ("blue", blue)):
+        out[f"{name}_iters"] = m.get("iters", [])
+        out[f"{name}_norm"] = m.get("norm", [])
+        out[f"{name}_delta_norm"] = m.get("delta_norm", [])
+        out[f"{name}_cos_consec"] = m.get("cos_consec", [])
+        out[f"{name}_cos_vs1"] = m.get("cos_vs1", [])
+    out["shared_iters"] = sorted(set(out["red_iters"]) & set(out["blue_iters"]))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Discovery / validation
+# ---------------------------------------------------------------------------
+
+def _resolve_adapters(
+    selfplay_dir: str,
+    expected_iters: int | None,
+) -> tuple[dict[int, Path], dict[int, Path]]:
+    """Discover the final adapter per iteration per side, and check coverage.
+
+    Base models are validated PER TEAM. Red and blue are deliberately allowed to
+    differ (this repo runs red=Qwen3-8B against blue=Arctic-Text2SQL-R1-7B); only a
+    team that disagrees with itself is an error.
     """
-    from llm_task_vector import LLMTaskVector  # noqa: E402
+    from util import lora_geometry as G  # noqa: PLC0415
 
-    red_iters  = sorted(red_loras.keys())
-    blue_iters = sorted(blue_loras.keys())
-    shared_iters = sorted(set(red_iters) & set(blue_iters))
+    red, blue = G.discover_final_adapters(selfplay_dir)
 
-    print("Computing task vectors…")
-    red_tvs:  dict[int, LLMTaskVector] = {}
-    blue_tvs: dict[int, LLMTaskVector] = {}
-    for n in red_iters:
-        print(f"  iter {n}: red  [{red_loras[n]}]")
-        red_tvs[n]  = LLMTaskVector.from_lora_adapter(red_loras[n])
-    for n in blue_iters:
-        print(f"  iter {n}: blue [{blue_loras[n]}]")
-        blue_tvs[n] = LLMTaskVector.from_lora_adapter(blue_loras[n])
+    for team, adapters in (("red", red), ("blue", blue)):
+        bases = {G.read_base_model(p) for p in adapters.values()}
+        if len(bases) > 1:
+            raise RuntimeError(
+                f"{selfplay_dir}: {team} adapters disagree on base model: {sorted(bases)}"
+            )
 
-    red_norm  = [red_tvs[n].l2_norm()  for n in red_iters]
-    blue_norm = [blue_tvs[n].l2_norm() for n in blue_iters]
+    if expected_iters is not None:
+        short = []
+        if len(red) < expected_iters:
+            short.append(f"red={len(red)}/{expected_iters}")
+        if len(blue) < expected_iters:
+            short.append(f"blue={len(blue)}/{expected_iters}")
+        if short:
+            raise RuntimeError(
+                f"[plot_lora_diversity] {selfplay_dir}: expected {expected_iters} iters "
+                f"but got {', '.join(short)}. Use --expected-iters to match actual run "
+                f"length, or check that iter_* checkpoints are present."
+            )
+    return red, blue
 
-    # Per-iteration change: ‖tv_k − tv_{k-1}‖_F  (iter 1 compared to base = 0)
-    red_delta_norm:  list[float] = []
-    blue_delta_norm: list[float] = []
-    for i, n in enumerate(red_iters):
-        if i == 0:
-            red_delta_norm.append(red_tvs[n].l2_norm())
-        else:
-            red_delta_norm.append((red_tvs[n] - red_tvs[red_iters[i - 1]]).l2_norm())
-    for i, n in enumerate(blue_iters):
-        if i == 0:
-            blue_delta_norm.append(blue_tvs[n].l2_norm())
-        else:
-            blue_delta_norm.append((blue_tvs[n] - blue_tvs[blue_iters[i - 1]]).l2_norm())
 
-    # Cosine similarity between consecutive iterations
-    red_cos_consec:  list[float | None] = []
-    blue_cos_consec: list[float | None] = []
-    for i, n in enumerate(red_iters):
-        if i == 0:
-            red_cos_consec.append(None)
-        else:
-            red_cos_consec.append(red_tvs[n].cosine_similarity(red_tvs[red_iters[i - 1]]))
+def _base_norms(
+    red: dict[int, Path],
+    blue: dict[int, Path],
+    red_dir: str | None,
+    blue_dir: str | None,
+) -> tuple[float | None, float | None]:
+    """‖W‖_F over the targeted projections, per team. None when unresolvable."""
+    from util import lora_geometry as G  # noqa: PLC0415
 
-    for i, n in enumerate(blue_iters):
-        if i == 0:
-            blue_cos_consec.append(None)
-        else:
-            blue_cos_consec.append(blue_tvs[n].cosine_similarity(blue_tvs[blue_iters[i - 1]]))
+    def one(adapters: dict[int, Path], explicit: str | None) -> float | None:
+        if not adapters:
+            return None
+        got = G.resolve_base_norm(
+            adapters[min(adapters)], G.DEFAULT_TARGETS, explicit,
+            note_fn=lambda m: print(f"  [plot_lora_diversity] {m}", file=sys.stderr),
+        )
+        return got[0] if got else None
 
-    # Cosine vs. first iteration
-    red_first  = red_iters[0]  if red_iters  else None
-    blue_first = blue_iters[0] if blue_iters else None
-    red_cos_vs1  = [
-        1.0 if n == red_first  else red_tvs[n].cosine_similarity(red_tvs[red_first])
-        for n in red_iters
-    ]
-    blue_cos_vs1 = [
-        1.0 if n == blue_first else blue_tvs[n].cosine_similarity(blue_tvs[blue_first])
-        for n in blue_iters
-    ]
-
-    # Red–blue cross-team cosine per shared iteration
-    rb_cosine = [
-        red_tvs[n].cosine_similarity(blue_tvs[n]) for n in shared_iters
-    ]
-
-    return dict(
-        red_iters=red_iters,
-        blue_iters=blue_iters,
-        shared_iters=shared_iters,
-        red_norm=red_norm,
-        blue_norm=blue_norm,
-        red_delta_norm=red_delta_norm,
-        blue_delta_norm=blue_delta_norm,
-        red_cos_consec=red_cos_consec,
-        blue_cos_consec=blue_cos_consec,
-        red_cos_vs1=red_cos_vs1,
-        blue_cos_vs1=blue_cos_vs1,
-        rb_cosine=rb_cosine,
-    )
+    return one(red, red_dir), one(blue, blue_dir)
 
 
 def compute_lora(
@@ -248,56 +281,28 @@ def compute_lora(
     """Pure compute export of the LoRA task-vector metrics for a single run.
 
     Resolution order (no matplotlib / no file writes):
-      1. Prefer the precomputed cache ``<selfplay_dir>/lora_delta/lora_delta_metrics.json``.
-         If present, return ``json.load(...)`` merged with ``{"source": ...}``.
-         This path NEVER imports torch.
-      2. Otherwise recompute via ``compute_lora_metrics`` (the torch + adapters path),
-         returning its dict merged with ``{"source": "recomputed"}``.
+      1. The precomputed cache ``<selfplay_dir>/lora_delta/lora_delta_metrics.json``.
+      2. Otherwise recompute via ``compute_lora_metrics``.
 
-    The schema (``red_iters``, ``blue_iters``, ``shared_iters``, ``red_norm``,
-    ``blue_norm``, ``red_delta_norm``, ``blue_delta_norm``, ``red_cos_consec``,
-    ``blue_cos_consec``, ``red_cos_vs1``, ``blue_cos_vs1``, ``rb_cosine``) is identical
-    in both paths, so the cached json and the recomputed dict are interchangeable.
+    This is the SAME resolution ``plot_lora_diversity`` uses — the two used to be
+    separate paths that disagreed about the cache and about base-model validation.
 
-    Args:
-        results:    ``[(label, selfplay_dir), ...]``; only the first run is used.
-        base_model: optional base-model id; cross-checked against adapter_config.json
-                    on the recompute path only.
-        **kwargs:   accepted and ignored (uniform compute-fn signature).
-
-    Returns:
-        ``{}`` when no run is available, when there are no valid checkpoints, or when
-        torch / adapters are unavailable on the recompute path (never raises on those).
+    Returns ``{}`` when no run is available or no valid checkpoints exist.
     """
     if not results:
         return {}
     selfplay_dir = results[0][1]
 
-    cache = Path(selfplay_dir) / "lora_delta" / "lora_delta_metrics.json"
-    if cache.is_file():
-        try:
-            data = json.load(open(cache))
-        except (json.JSONDecodeError, OSError):
-            data = None
-        if isinstance(data, dict):
-            return {**data, "source": "lora_delta_metrics.json"}
+    cached = load_cached_metrics(selfplay_dir)
+    if cached is not None:
+        return cached
 
-    # Recompute path (requires torch + adapters via llm_task_vector). Wrap the whole
-    # path so any missing optional dep -> {} rather than a crash.
     try:
-        red_loras, blue_loras = discover_lora_checkpoints(selfplay_dir)
-        red_loras = {n: p for n, p in red_loras.items() if validate_adapter(p)}
-        blue_loras = {n: p for n, p in blue_loras.items() if validate_adapter(p)}
-        if not red_loras and not blue_loras:
+        red, blue = _resolve_adapters(selfplay_dir, None)
+        if not red and not blue:
             return {}
-        if base_model is not None:
-            all_paths = list(red_loras.values()) + list(blue_loras.values())
-            detected = {_read_base_model(p) for p in all_paths}
-            if base_model not in detected:
-                raise RuntimeError(
-                    f"--base-model {base_model!r} not among adapter values {sorted(detected)}"
-                )
-        metrics = compute_lora_metrics(red_loras, blue_loras)
+        rn, bn = _base_norms(red, blue, None, None)
+        metrics = compute_lora_metrics(red, blue, rn, bn)
     except (ImportError, ModuleNotFoundError):
         return {}
     except Exception as e:  # pragma: no cover - defensive; never crash the exporter
@@ -306,207 +311,329 @@ def compute_lora(
     return {**metrics, "source": "recomputed"}
 
 
+def load_cached_metrics(selfplay_dir: str | Path) -> dict | None:
+    """Return the cached metrics dict, or None when there is no usable cache."""
+    cache = Path(selfplay_dir) / "lora_delta" / "lora_delta_metrics.json"
+    if not cache.is_file():
+        return None
+    try:
+        data = json.load(open(cache))
+    except (json.JSONDecodeError, OSError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {**data, "source": "lora_delta_metrics.json"}
+
+
 # ---------------------------------------------------------------------------
-# Individual plot functions
+# Plots
 # ---------------------------------------------------------------------------
 
-def _setup_style() -> None:
-    sns.set_theme(context="paper", style="whitegrid", font_scale=1.15)
-    plt.rcParams.update({
-        "figure.dpi": 120,
-        "savefig.dpi": 200,
-        "savefig.bbox": "tight",
-        "savefig.pad_inches": 0.05,
-        "axes.titleweight": "bold",
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-    })
+def _series(ax, m: dict, team: str, key: str, label: str) -> bool:
+    """Plot one team's per-round series. False when the team has no data."""
+    side = m.get(team) or {}
+    iters, vals = side.get("iters"), side.get(key)
+    if not iters or not vals:
+        return False
+    ax.plot(iters, vals, color=_TEAM_COL[team], marker="o" if team == "red" else "s",
+            lw=2.0, label=label, linestyle="-" if team == "red" else "--")
+    return True
 
 
-def plot_lora_drift(
-    all_metrics: list[tuple[str, dict]],
-    out_path: Path,
-) -> None:
-    """
-    Plot 1: Cumulative drift ‖ΔW_k‖_F per iteration for red and blue teams.
-
-    all_metrics: [(label, metrics_dict), ...]
-    """
-    _setup_style()
-    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
-
-    colors = RUN_COLORS * (len(all_metrics) // len(RUN_COLORS) + 1)
-
-    for run_idx, (label, m) in enumerate(all_metrics):
-        color = colors[run_idx]
-        red_iters  = np.array(m["red_iters"])
-        blue_iters = np.array(m["blue_iters"])
-
-        if len(red_iters) > 0:
-            lbl = f"{label} — red"  if len(all_metrics) > 1 else "Red team"
-            ax.plot(red_iters,  m["red_norm"],  color=RED_COL  if len(all_metrics) == 1 else color,
-                    marker="o", lw=2.5, label=lbl)
-        if len(blue_iters) > 0:
-            lbl = f"{label} — blue" if len(all_metrics) > 1 else "Blue team"
-            ax.plot(blue_iters, m["blue_norm"], color=BLUE_COL if len(all_metrics) == 1 else _lighten(color),
-                    marker="s", lw=2.5, label=lbl, linestyle="--")
-
-    ax.set_title("Cumulative Drift from Base Model", fontsize=12)
-    ax.set_xlabel("Self-play iteration $k$", fontsize=12)
-    ax.set_ylabel(r"$\|\Delta W_k\|_F$", fontsize=12)
-    all_iters = _all_iter_ticks(all_metrics)
-    if all_iters:
-        ax.set_xticks(all_iters)
-    ax.legend(frameon=True, fontsize=10)
+def _finish(ax, title: str, ylabel: str, iters: list[int]) -> None:
+    ax.set_title(title)
+    ax.set_xlabel("Self-play round $k$")
+    ax.set_ylabel(ylabel)
+    if iters:
+        ax.set_xticks(iters)
+    ax.legend(frameon=True, fontsize=9)
     ax.grid(True, alpha=0.3)
-    fig.tight_layout(pad=0.4)
+
+
+def _all_iters(m: dict) -> list[int]:
+    return sorted({*(m.get("red") or {}).get("iters", []),
+                   *(m.get("blue") or {}).get("iters", [])})
+
+
+def _save(fig, out_path: Path, has_suptitle: bool = False) -> Path:
+    # tight_layout does not reserve room for a suptitle, so a figure that has one
+    # gets its top strip back explicitly or the title lands on the first row of
+    # panel titles.
+    rect = (0.0, 0.0, 1.0, 0.96) if has_suptitle else None
+    fig.tight_layout(pad=0.4, rect=rect)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path)
     plt.close(fig)
     print(f"Plot saved: {out_path}")
+    return out_path
 
 
-def plot_lora_delta(
-    all_metrics: list[tuple[str, dict]],
-    out_path: Path,
-) -> None:
-    """
-    Plot 2: Per-iteration change ‖ΔW_k − ΔW_{k-1}‖_F.
-
-    all_metrics: [(label, metrics_dict), ...]
-    """
-    _setup_style()
+def plot_lora_drift(m: dict, out_path: Path) -> Path:
+    """Cumulative drift ‖ΔW_k‖_F from the base model."""
     fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
-
-    colors = RUN_COLORS * (len(all_metrics) // len(RUN_COLORS) + 1)
-
-    for run_idx, (label, m) in enumerate(all_metrics):
-        color = colors[run_idx]
-        red_iters  = np.array(m["red_iters"])
-        blue_iters = np.array(m["blue_iters"])
-
-        if len(red_iters) > 0:
-            lbl = f"{label} — red"  if len(all_metrics) > 1 else "Red team"
-            ax.plot(red_iters,  m["red_delta_norm"],  color=RED_COL  if len(all_metrics) == 1 else color,
-                    marker="o", lw=2.5, label=lbl)
-        if len(blue_iters) > 0:
-            lbl = f"{label} — blue" if len(all_metrics) > 1 else "Blue team"
-            ax.plot(blue_iters, m["blue_delta_norm"], color=BLUE_COL if len(all_metrics) == 1 else _lighten(color),
-                    marker="s", lw=2.5, label=lbl, linestyle="--")
-
-    ax.set_title(r"Per-Iteration Change $\|\Delta W_k - \Delta W_{k-1}\|_F$", fontsize=12)
-    ax.set_xlabel("Self-play iteration $k$", fontsize=12)
-    ax.set_ylabel(r"$\|\Delta W_k - \Delta W_{k-1}\|_F$", fontsize=12)
-    all_iters = _all_iter_ticks(all_metrics)
-    if all_iters:
-        ax.set_xticks(all_iters)
-    ax.legend(frameon=True, fontsize=10)
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout(pad=0.4)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"Plot saved: {out_path}")
+    _series(ax, m, "red", "norm", "Red team")
+    _series(ax, m, "blue", "norm", "Blue team")
+    _finish(ax, "Cumulative drift from base model", r"$\|\Delta W_k\|_F$", _all_iters(m))
+    return _save(fig, out_path)
 
 
-def plot_lora_cosine(
-    all_metrics: list[tuple[str, dict]],
-    out_path: Path,
-) -> None:
+def plot_lora_delta(m: dict, out_path: Path) -> Path:
+    """Per-iteration change ‖ΔW_k − ΔW_{k-1}‖_F."""
+    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    _series(ax, m, "red", "delta_norm", "Red team")
+    _series(ax, m, "blue", "delta_norm", "Blue team")
+    _finish(ax, r"Per-round change $\|\Delta W_k - \Delta W_{k-1}\|_F$",
+            r"$\|\Delta W_k - \Delta W_{k-1}\|_F$", _all_iters(m))
+    return _save(fig, out_path)
+
+
+def plot_lora_cosine(m: dict, out_path: Path) -> Path:
+    """1×2 cosine panel: novelty per step, and drift from the seed policy.
+
+    A third panel used to show red-vs-blue cosine. It is commented out rather than
+    deleted: with red on Qwen3-8B (36 layers, 4096-d) and blue on
+    Arctic-Text2SQL-R1-7B (28 layers, 3584-d) the two ΔW live in different weight
+    spaces, so the inner product is undefined — layer names collide while shapes do
+    not. Restore it only for a run where both teams share a base model, and read
+    the deleted plot_lora_orthogonality.py (commit 33069c5) first: even then the
+    null expectation is ~0, so a near-zero value carries no information by itself.
     """
-    Plot 3: 1×3 cosine panel:
-      (a) consecutive cosine similarity (novelty per step)
-      (b) cosine vs. iteration 1 (strategy drift)
-      (c) red–blue cosine similarity (arms-race alignment)
+    fig, axes = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
+    iters = _all_iters(m)
 
-    all_metrics: [(label, metrics_dict), ...]
-    """
-    _setup_style()
-    fig, axes = plt.subplots(1, 3, figsize=FIG_SIZE_1x3)
-    colors = RUN_COLORS * (len(all_metrics) // len(RUN_COLORS) + 1)
+    for team, label in (("red", "Red team"), ("blue", "Blue team")):
+        side = m.get(team) or {}
+        it, cc = side.get("iters"), side.get("cos_consec")
+        if it and cc:
+            xs = [n for n, v in zip(it, cc) if v is not None]
+            ys = [v for v in cc if v is not None]
+            if xs:
+                axes[0].plot(xs, ys, color=_TEAM_COL[team],
+                             marker="o" if team == "red" else "s", lw=2.0,
+                             label=label, linestyle="-" if team == "red" else "--")
 
-    for run_idx, (label, m) in enumerate(all_metrics):
-        color = colors[run_idx]
-        red_iters   = np.array(m["red_iters"])
-        blue_iters  = np.array(m["blue_iters"])
-        shared_iters = np.array(m["shared_iters"])
+    _series(axes[1], m, "red", "cos_vs1", "Red team")
+    _series(axes[1], m, "blue", "cos_vs1", "Blue team")
 
-        # --- (a) Consecutive cosine similarity ---
-        ax = axes[0]
-        r_consec_iters = red_iters[1:]  if len(red_iters)  > 1 else np.array([], dtype=int)
-        b_consec_iters = blue_iters[1:] if len(blue_iters) > 1 else np.array([], dtype=int)
-        r_consec_vals  = [v for v in m["red_cos_consec"]  if v is not None]
-        b_consec_vals  = [v for v in m["blue_cos_consec"] if v is not None]
-
-        if len(r_consec_iters) > 0:
-            lbl = f"{label} — red"  if len(all_metrics) > 1 else "Red team"
-            ax.plot(r_consec_iters, r_consec_vals, color=RED_COL  if len(all_metrics) == 1 else color,
-                    marker="o", lw=2.5, label=lbl)
-        if len(b_consec_iters) > 0:
-            lbl = f"{label} — blue" if len(all_metrics) > 1 else "Blue team"
-            ax.plot(b_consec_iters, b_consec_vals, color=BLUE_COL if len(all_metrics) == 1 else _lighten(color),
-                    marker="s", lw=2.5, label=lbl, linestyle="--")
-
-        # --- (b) Cosine vs. iteration 1 ---
-        ax = axes[1]
-        if len(red_iters) > 0:
-            lbl = f"{label} — red"  if len(all_metrics) > 1 else "Red team"
-            ax.plot(red_iters,  m["red_cos_vs1"],  color=RED_COL  if len(all_metrics) == 1 else color,
-                    marker="o", lw=2.5, label=lbl)
-        if len(blue_iters) > 0:
-            lbl = f"{label} — blue" if len(all_metrics) > 1 else "Blue team"
-            ax.plot(blue_iters, m["blue_cos_vs1"], color=BLUE_COL if len(all_metrics) == 1 else _lighten(color),
-                    marker="s", lw=2.5, label=lbl, linestyle="--")
-
-        # --- (c) Red–blue cosine (arms-race alignment) ---
-        ax = axes[2]
-        if len(shared_iters) > 0:
-            lbl = label if len(all_metrics) > 1 else "Red vs. Blue"
-            ax.plot(shared_iters, m["rb_cosine"], color=GRAY_COL if len(all_metrics) == 1 else color,
-                    marker="D", lw=2.5, label=lbl)
-
-    # Formatting for each panel
-    all_iters = _all_iter_ticks(all_metrics)
-
-    for ax, title, ylabel, ylabel_latex in [
-        (
-            axes[0],
-            "Consecutive Cosine Similarity\n(novelty per iteration)",
-            "cos",
-            r"$\cos(\Delta W_k,\,\Delta W_{k-1})$",
-        ),
-        (
-            axes[1],
-            "Cosine vs. Iteration 1\n(strategy drift from seed)",
-            "cos",
-            r"$\cos(\Delta W_k,\,\Delta W_1)$",
-        ),
-        (
-            axes[2],
-            "Red–Blue Cosine Similarity\n(arms-race alignment)",
-            "cos",
-            r"$\cos(\Delta W^{\rm red}_k,\,\Delta W^{\rm blue}_k)$",
-        ),
-    ]:
-        ax.set_title(title, fontsize=11)
-        ax.set_xlabel("Self-play iteration $k$", fontsize=11)
-        ax.set_ylabel(ylabel_latex, fontsize=11)
+    _finish(axes[0], "Consecutive cosine similarity\n(novelty per round)",
+            r"$\cos(\Delta W_k,\,\Delta W_{k-1})$", iters)
+    _finish(axes[1], "Cosine vs. round 1\n(strategy drift from seed)",
+            r"$\cos(\Delta W_k,\,\Delta W_1)$", iters)
+    for ax in axes:
         ax.set_ylim(-1.05, 1.05)
         ax.axhline(0, color=GRAY_COL, lw=1.0, ls="--", alpha=0.5)
-        if all_iters:
-            ax.set_xticks(all_iters)
-        ax.legend(frameon=True, fontsize=9)
-        ax.grid(True, alpha=0.3)
 
-    fig.tight_layout(pad=0.4)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path)
-    plt.close(fig)
-    print(f"Plot saved: {out_path}")
+    # --- (c) Red-blue cosine similarity (arms-race alignment) -------------------
+    # Undefined across heterogeneous base models; see the docstring above.
+    # ax = axes[2]
+    # shared = m["shared_iters"]
+    # if shared:
+    #     ax.plot(shared, m["rb_cosine"], color=GRAY_COL, marker="D", lw=2.0,
+    #             label="Red vs. Blue")
+    # _finish(ax, "Red-Blue cosine similarity\n(arms-race alignment)",
+    #         r"$\cos(\Delta W^{\rm red}_k,\,\Delta W^{\rm blue}_k)$", iters)
+
+    return _save(fig, out_path)
+
+
+def plot_lora_layer_novelty(m: dict, team: str, out_path: Path) -> Path | None:
+    """Ridgeline of the per-layer consecutive-cosine DISTRIBUTION, per round.
+
+    ``lora_cosine`` panel (a) plots the mean of these values. The mean can sit flat
+    across rounds while the distribution splits, so this is the figure that actually
+    tests whether novelty is uniform across the network.
+
+    Round 1 is absent by construction: consecutive cosine needs a predecessor.
+    """
+    side = m.get(team) or {}
+    by_mod = side.get("novelty_by_module") or {}
+    iters = side.get("iters") or []
+    if not iters or not by_mod:
+        return None
+
+    # Rounds with a predecessor, newest at the top.
+    rows = [(i, n) for i, n in enumerate(iters) if i > 0]
+    if not rows:
+        return None
+
+    mods = [mm for mm in MODULE_ORDER if any(by_mod.get(mm, [])[i] for i, _ in rows)]
+    if not mods:
+        return None
+
+    colour = _TEAM_COL[team]
+    fig, axes = plt.subplots(
+        1, len(mods), figsize=(3.4 * len(mods), 0.42 * len(rows) + 2.0),
+        sharex=True, sharey=True, squeeze=False,
+    )
+
+    # One shared support so every ridge is directly comparable.
+    allv = [v for mm in mods for i, _ in rows for v in by_mod[mm][i]]
+    lo, hi = (min(allv), max(allv)) if allv else (-1.0, 1.0)
+    pad = max(0.02, 0.08 * (hi - lo))
+    grid = np.linspace(lo - pad, hi + pad, 256)
+    spacing = 1.0
+
+    for ax_i, mod in enumerate(mods):
+        ax = axes[0][ax_i]
+        for row_i, (i, n) in enumerate(rows):
+            vals = np.asarray(by_mod[mod][i], dtype=float)
+            base = row_i * spacing
+            ax.axhline(base, color=GRAY_COL, lw=0.4, alpha=0.35, zorder=1)
+            if vals.size < 2 or np.ptp(vals) < 1e-12:
+                if vals.size:
+                    ax.plot([vals[0], vals[0]], [base, base + 0.7 * spacing],
+                            color=colour, lw=1.4, zorder=3)
+                continue
+            dens = _kde(vals, grid)
+            dens = dens / dens.max() * 0.9 * spacing
+            ax.fill_between(grid, base, base + dens, color=colour,
+                            alpha=0.55, lw=0.0, zorder=2 + row_i * 0.001)
+            ax.plot(grid, base + dens, color="white", lw=0.7,
+                    zorder=2 + row_i * 0.001)
+        ax.set_title(mod, fontsize=11)
+        ax.set_xlabel(r"$\cos(\Delta W_k^{(\ell)},\,\Delta W_{k-1}^{(\ell)})$")
+        ax.grid(False)
+        ax.spines["left"].set_visible(False)
+
+    ax0 = axes[0][0]
+    ax0.set_yticks([r * spacing for r in range(len(rows))])
+    ax0.set_yticklabels([f"r{n}" for _, n in rows], fontsize=8)
+    ax0.set_ylabel("Self-play round $k$")
+    ax0.set_ylim(-0.3 * spacing, (len(rows) - 1) * spacing + 1.1 * spacing)
+
+    n_layers = len(by_mod[mods[0]][rows[0][0]])
+    fig.suptitle(
+        f"{team.capitalize()} team — per-layer novelty distribution by round "
+        f"({n_layers} layers per projection)",
+        fontsize=12,
+    )
+    return _save(fig, out_path, has_suptitle=True)
+
+
+def _kde(vals: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    """Gaussian KDE with Silverman bandwidth, floored so ties stay renderable."""
+    n = vals.size
+    sd = float(np.std(vals))
+    iqr = float(np.subtract(*np.percentile(vals, [75, 25])))
+    spread = min(sd, iqr / 1.349) if iqr > 0 else sd
+    bw = 0.9 * spread * n ** (-0.2)
+    bw = max(bw, 1e-3 * max(1.0, float(np.ptp(grid))))
+    z = (grid[None, :] - vals[:, None]) / bw
+    return np.exp(-0.5 * z * z).sum(axis=0) / (n * bw * math.sqrt(2 * math.pi))
+
+
+def plot_lora_depth_profile(m: dict, out_path: Path) -> Path | None:
+    """Per-layer ‖ΔW‖ over (transformer depth × round), normalised within round.
+
+    Normalising each round to its own max answers 'where in the network does the
+    update land', independently of how large that round's update was overall —
+    which is what lora_drift already shows.
+    """
+    teams = [t for t in ("red", "blue") if (m.get(t) or {}).get("depth_profile")]
+    if not teams:
+        return None
+
+    fig, axes = plt.subplots(1, len(teams), figsize=(6.0 * len(teams), 4.6), squeeze=False)
+    for ax_i, team in enumerate(teams):
+        side = m[team]
+        ax = axes[0][ax_i]
+        mat = np.asarray(side["depth_profile"], dtype=float)   # (rounds, depths)
+        rowmax = mat.max(axis=1, keepdims=True)
+        norm = np.divide(mat, rowmax, out=np.zeros_like(mat), where=rowmax > 1e-12)
+        # Stretch the colour range over the values that actually occur. Normalising
+        # by the round max means nothing ever lands near 0, so a fixed 0-1 scale
+        # would spend most of the colormap on empty range and flatten the structure.
+        lo = float(np.nanmin(norm))
+        im = ax.imshow(norm.T, aspect="auto", origin="lower", cmap="magma",
+                       vmin=lo, vmax=1.0,
+                       extent=(side["iters"][0] - 0.5, side["iters"][-1] + 0.5,
+                               side["depths"][0] - 0.5, side["depths"][-1] + 0.5))
+        ax.set_title(f"{team.capitalize()} team ({len(side['depths'])} blocks)")
+        ax.set_xlabel("Self-play round $k$")
+        ax.set_ylabel("Transformer block (depth)")
+        ax.set_xticks(side["iters"])
+        ax.grid(False)
+        fig.colorbar(im, ax=ax, label=r"$\|\Delta W\|_F$ / round max")
+    fig.suptitle("Where the adaptation lands: per-block drift by round", fontsize=12)
+    return _save(fig, out_path, has_suptitle=True)
+
+
+def plot_lora_relative_drift(m: dict, out_path: Path,
+                             negligible_ratio: float = DEFAULT_NEGLIGIBLE_RATIO) -> Path | None:
+    """ΔW/‖W‖ per round against the negligible-shift threshold.
+
+    ‖W‖ is the Frobenius norm of the base model's q/k/v/o projections, so this is the
+    interpretable magnitude: how far the policy moved relative to what it started as.
+    """
+    if not any((m.get(t) or {}).get("rel_drift") for t in ("red", "blue")):
+        return None
+
+    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    drew = False
+    for team, label in (("red", "Red team"), ("blue", "Blue team")):
+        side = m.get(team) or {}
+        if side.get("rel_drift"):
+            drew |= _series(ax, m, team, "rel_drift", label)
+    if not drew:
+        plt.close(fig)
+        return None
+
+    ax.axhline(negligible_ratio, color=GRAY_COL, lw=1.2, ls=":",
+               label=f"negligible-shift threshold ({negligible_ratio:.0e})")
+    ax.set_yscale("log")
+    _finish(ax, "Relative drift from base model",
+            r"$\|\Delta W_k\|_F\ /\ \|W\|_F$", _all_iters(m))
+    return _save(fig, out_path)
+
+
+def plot_lora_effective_rank(m: dict, out_path: Path) -> Path | None:
+    """Spectral effective rank of ΔW per round (mean over layers, IQR band).
+
+    exp(H) of the normalised singular-value spectrum: equal to r for a flat spectrum,
+    1 for a rank-1 collapse. A fall over rounds is weight-space mode collapse.
+    """
+    if not any((m.get(t) or {}).get("eff_rank_mean") for t in ("red", "blue")):
+        return None
+
+    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    max_rank = 0
+    for team, label in (("red", "Red team"), ("blue", "Blue team")):
+        side = m.get(team) or {}
+        if not side.get("eff_rank_mean"):
+            continue
+        _series(ax, m, team, "eff_rank_mean", label)
+        ax.fill_between(side["iters"], side["eff_rank_q1"], side["eff_rank_q3"],
+                        color=_TEAM_COL[team], alpha=0.15, lw=0.0)
+        max_rank = max(max_rank, side.get("max_rank", 0))
+    if max_rank:
+        ax.axhline(max_rank, color=GRAY_COL, lw=1.2, ls=":",
+                   label=f"LoRA rank $r={max_rank}$ (flat spectrum)")
+    _finish(ax, "Spectral effective rank of $\\Delta W$\n(mean over layers, IQR band)",
+            r"$\exp(H)$ of the $\Delta W$ spectrum", _all_iters(m))
+    return _save(fig, out_path)
+
+
+def plot_lora_path_straightness(m: dict, out_path: Path) -> Path | None:
+    """‖ΔW_k‖ / Σ_i‖δ_i‖ — net displacement over distance actually travelled.
+
+    1.0 means every round pushed in the same direction; values well below 1 mean
+    successive rounds partly cancelled, i.e. the policy wandered rather than
+    advancing.
+    """
+    if not any((m.get(t) or {}).get("straightness") for t in ("red", "blue")):
+        return None
+    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    _series(ax, m, "red", "straightness", "Red team")
+    _series(ax, m, "blue", "straightness", "Blue team")
+    ax.axhline(1.0, color=GRAY_COL, lw=1.2, ls=":", label="perfectly directional")
+    ax.set_ylim(0.0, 1.05)
+    _finish(ax, "Path straightness\n(net displacement / distance travelled)",
+            r"$\|\Delta W_k\|_F\ /\ \sum_i \|\delta_i\|_F$", _all_iters(m))
+    return _save(fig, out_path)
 
 
 # ---------------------------------------------------------------------------
-# Top-level function
+# Top-level
 # ---------------------------------------------------------------------------
 
 def plot_lora_diversity(
@@ -514,110 +641,94 @@ def plot_lora_diversity(
     out_dir: str | Path,
     base_model: str | None = None,
     expected_iters: int | None = None,
-) -> tuple[Path, Path, Path]:
-    """
-    Compute LoRA metrics and write three separate PNG files.
+    base_model_dir_red: str | None = None,
+    base_model_dir_blue: str | None = None,
+    negligible_ratio: float = DEFAULT_NEGLIGIBLE_RATIO,
+) -> list[Path]:
+    """Compute LoRA metrics for the first run and write every LoRA figure.
 
     Args:
-        results:        [(label, selfplay_dir), ...]
-        out_dir:        Directory where lora_drift.png, lora_delta.png,
-                        lora_cosine.png are written.
-        base_model:     Override base model ID (cross-checked against adapter_config.json).
-        expected_iters: If set, fail loudly when either side has fewer than N valid
-                        adapters. Prevents silent stale regens over a truncated run.
+        results:             [(label, selfplay_dir), ...]; only the first is used.
+        out_dir:             Destination directory.
+        base_model:          Optional expected base-model id, checked per team.
+        expected_iters:      Fail loudly when either side has fewer valid adapters.
+        base_model_dir_red:  On-disk base model for the red ΔW/‖W‖ denominator.
+        base_model_dir_blue: Likewise for blue.
+        negligible_ratio:    Reference line on lora_relative_drift.png.
 
-    Returns:
-        (drift_path, delta_path, cosine_path)
+    Returns the list of paths written (figures with no data are skipped).
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if not results:
+        return []
 
-    all_metrics: list[tuple[str, dict]] = []
+    label, selfplay_dir = results[0]
+    if len(results) > 1:
+        print(f"  [plot_lora_diversity] {len(results)} runs given; using {label!r} only "
+              f"(task vectors are not comparable across runs).", file=sys.stderr)
 
-    for label, selfplay_dir in results:
-        red_loras, blue_loras = discover_lora_checkpoints(selfplay_dir)
-
-        # Validate adapters; drop incomplete entries
-        red_loras  = {n: p for n, p in red_loras.items()  if validate_adapter(p)}
-        blue_loras = {n: p for n, p in blue_loras.items() if validate_adapter(p)}
-
-        if not red_loras and not blue_loras:
-            print(f"  [plot_lora_diversity] No valid adapters found in {selfplay_dir}",
-                  file=sys.stderr)
-            continue
-
-        if expected_iters is not None:
-            short = []
-            if len(red_loras) < expected_iters:
-                short.append(f"red={len(red_loras)}/{expected_iters}")
-            if len(blue_loras) < expected_iters:
-                short.append(f"blue={len(blue_loras)}/{expected_iters}")
-            if short:
-                raise RuntimeError(
-                    f"[plot_lora_diversity] {selfplay_dir}: expected {expected_iters} iters "
-                    f"but got {', '.join(short)}. Use --expected-iters to match actual run "
-                    f"length, or check that iter_* checkpoints are present."
-                )
-
-        # Verify base model consistency if requested
-        all_paths = list(red_loras.values()) + list(blue_loras.values())
-        if all_paths:
-            base_models = {_read_base_model(p) for p in all_paths}
-            if len(base_models) > 1:
-                raise RuntimeError(
-                    f"Adapters in {selfplay_dir} disagree on base model: {sorted(base_models)}"
-                )
-            detected = base_models.pop()
-            if base_model is not None and base_model != detected:
-                raise RuntimeError(
-                    f"--base-model {base_model!r} does not match adapter value {detected!r}"
-                )
-
-        metrics = compute_lora_metrics(red_loras, blue_loras)
-        all_metrics.append((label, metrics))
-
-    if not all_metrics:
-        print("  [plot_lora_diversity] Nothing to plot — no valid checkpoints found.",
+    red, blue = _resolve_adapters(selfplay_dir, expected_iters)
+    if not red and not blue:
+        print(f"  [plot_lora_diversity] No valid adapters found in {selfplay_dir}",
               file=sys.stderr)
-        empty = out_dir / "lora_drift.png"
-        return empty, out_dir / "lora_delta.png", out_dir / "lora_cosine.png"
+        return []
 
-    drift_path  = out_dir / "lora_drift.png"
-    delta_path  = out_dir / "lora_delta.png"
-    cosine_path = out_dir / "lora_cosine.png"
+    if base_model is not None:
+        from util import lora_geometry as G  # noqa: PLC0415
+        detected = {G.read_base_model(p) for p in (*red.values(), *blue.values())}
+        if base_model not in detected:
+            raise RuntimeError(
+                f"--base-model {base_model!r} not among adapter values {sorted(detected)}"
+            )
 
-    plot_lora_drift(all_metrics, drift_path)
-    plot_lora_delta(all_metrics, delta_path)
-    plot_lora_cosine(all_metrics, cosine_path)
+    rn, bn = _base_norms(red, blue, base_model_dir_red, base_model_dir_blue)
+    m = compute_lora_metrics(red, blue, rn, bn)
 
-    return drift_path, delta_path, cosine_path
+    written: list[Path] = [
+        plot_lora_drift(m, out_dir / "lora_drift.png"),
+        plot_lora_delta(m, out_dir / "lora_delta.png"),
+        plot_lora_cosine(m, out_dir / "lora_cosine.png"),
+    ]
+    optional = [
+        plot_lora_layer_novelty(m, "red", out_dir / "lora_layer_novelty_red.png"),
+        plot_lora_layer_novelty(m, "blue", out_dir / "lora_layer_novelty_blue.png"),
+        plot_lora_depth_profile(m, out_dir / "lora_depth_profile.png"),
+        plot_lora_relative_drift(m, out_dir / "lora_relative_drift.png", negligible_ratio),
+        plot_lora_effective_rank(m, out_dir / "lora_effective_rank.png"),
+        plot_lora_path_straightness(m, out_dir / "lora_path_straightness.png"),
+    ]
+    written += [p for p in optional if p is not None]
+
+    # Write a metrics sidecar next to each figure. plot_paper_figures used to do this
+    # when lora ran inside the orchestrator; it is now its own stage, so it owns the
+    # export. The heavy per-layer payloads are dropped — they are large, and every
+    # figure is reproducible from the scalar series plus the adapters.
+    slim = {
+        k: v for k, v in m.items()
+        if k not in ("red", "blue")
+    }
+    for team in ("red", "blue"):
+        side = dict(m.get(team) or {})
+        side.pop("novelty_by_module", None)
+        side.pop("depth_profile", None)
+        slim[team] = side
+    for path in written:
+        write_sidecar(
+            path, DESCRIPTION, results, slim,
+            plot_kwargs={
+                "base_model": base_model,
+                "base_model_dir_red": base_model_dir_red,
+                "base_model_dir_blue": base_model_dir_blue,
+                "negligible_ratio": negligible_ratio,
+                "expected_iters": expected_iters,
+            },
+        )
+    return written
 
 
 # ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _all_iter_ticks(all_metrics: list[tuple[str, dict]]) -> list[int]:
-    """Collect the union of all iteration numbers across runs."""
-    ticks: set[int] = set()
-    for _, m in all_metrics:
-        ticks.update(m.get("red_iters", []))
-        ticks.update(m.get("blue_iters", []))
-    return sorted(ticks)
-
-
-def _lighten(hex_color: str, factor: float = 0.45) -> str:
-    h = hex_color.lstrip("#")
-    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    return "#{:02x}{:02x}{:02x}".format(
-        int(r + (255 - r) * factor),
-        int(g + (255 - g) * factor),
-        int(b + (255 - b) * factor),
-    )
-
-
-# ---------------------------------------------------------------------------
-# CLI entrypoint
+# CLI
 # ---------------------------------------------------------------------------
 
 def main() -> None:
@@ -629,22 +740,30 @@ def main() -> None:
         help="One or more selfplay result dirs, optionally with :Label suffix.",
     )
     parser.add_argument("--out-dir", default="figures/", metavar="DIR",
-                        help="Directory where the three PNG files are written.")
+                        help="Directory the PNG files are written to.")
     parser.add_argument("--base-model", default=None, metavar="MODEL_ID",
-                        help="Override base model ID (checked against adapter_config.json).")
+                        help="Expected base model ID (checked against adapter_config.json).")
     parser.add_argument("--expected-iters", type=int, default=None, metavar="N",
                         help="Fail if either red or blue has fewer than N valid adapter "
                              "iters. Prevents silent stale regens over a truncated run.")
+    parser.add_argument("--base-model-dir-red", default=None, metavar="DIR",
+                        help="On-disk red base model for the ΔW/‖W‖ denominator "
+                             "(else auto-resolved against $HF_HOME and model_backup roots).")
+    parser.add_argument("--base-model-dir-blue", default=None, metavar="DIR",
+                        help="Likewise for the blue base model.")
+    parser.add_argument("--negligible-ratio", type=float, default=DEFAULT_NEGLIGIBLE_RATIO,
+                        metavar="F",
+                        help="Reference line on lora_relative_drift.png (default: 1e-4).")
     args = parser.parse_args()
 
     results = parse_results_arg(args.results)
-    drift, delta, cosine = plot_lora_diversity(
+    written = plot_lora_diversity(
         results, args.out_dir, args.base_model, args.expected_iters,
+        args.base_model_dir_red, args.base_model_dir_blue, args.negligible_ratio,
     )
     print(f"[{DESCRIPTION}]")
-    print(f"  → {drift}")
-    print(f"  → {delta}")
-    print(f"  → {cosine}")
+    for p in written:
+        print(f"  → {p}")
 
 
 if __name__ == "__main__":

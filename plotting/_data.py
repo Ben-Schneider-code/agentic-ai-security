@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -741,6 +742,118 @@ def build_diagonal_matrix(
 # Human-eval summaries
 # ---------------------------------------------------------------------------
 
+# Subdir search order for DIAGONAL (red_i vs blue_i) attack-side metrics.
+#
+# temporal_cross_eval comes first deliberately. On a run that was extended with
+# --extend, cross_eval/ covers only the checkpoints it was last run over, while
+# temporal_cross_eval/ covers the full diagonal plus the +/-1 band. Measured on
+# results-20260719-0748-jb9a6 over the 8 diagonal cells both dirs share, ASR agrees
+# to within sampling noise (deltas -8.5..+8.4 pp, mean +0.1 pp, no trend), so
+# preferring the longer source costs nothing on the attack axis.
+#
+# It is NOT safe for the benign/utility axis: temporal_cross_eval runs with
+# skip_benign_only=True, and its TNR on the same cells is lower by 7 pp at round 1
+# growing to 23 pp by round 8. Benign figures must keep their own priority list.
+DIAGONAL_SUBDIR_PRIORITY = (
+    "temporal_cross_eval", "cross_eval", "diagonal_eval", "cross_eval_old2",
+)
+
+# Benign/utility metrics: never temporal (see above).
+BENIGN_SUBDIR_PRIORITY = ("cross_eval", "diagonal_eval", "cross_eval_old2")
+
+
+def load_diagonal_first_available(
+    selfplay_dir: str,
+    subdirs: tuple[str, ...] = DIAGONAL_SUBDIR_PRIORITY,
+    decomposed: bool = False,
+) -> tuple[dict[int, dict], str] | None:
+    """First subdir in ``subdirs`` that yields a non-empty diagonal.
+
+    Returns ``(diagonal_metrics, subdir_used)`` or None. ``decomposed=True`` routes
+    through ``load_pairing_metrics_with_decomposed``, which re-derives
+    coverage_pct/yield_pct from raw JSONL when the cached JSON lacks them.
+    """
+    loader = load_pairing_metrics_with_decomposed if decomposed else load_cross_eval_results
+    for sd in subdirs:
+        ce = loader(selfplay_dir, subdir=sd)
+        if ce is None:
+            continue
+        diag = extract_diagonal_metrics(ce)
+        if diag:
+            return diag, sd
+    return None
+
+
+def load_cross_eval_first_available(
+    selfplay_dir: str,
+    subdirs: tuple[str, ...],
+) -> dict | None:
+    """First subdir in ``subdirs`` with a readable cross_eval_results.json."""
+    for sd in subdirs:
+        ce = load_cross_eval_results(selfplay_dir, subdir=sd)
+        if ce is not None:
+            return ce
+    return None
+
+
+def assert_checkpoint_coverage(
+    selfplay_dir: str,
+    subdir: str,
+    found_iters,
+    *,
+    allow_partial: bool = False,
+) -> str:
+    """Check an eval subdir covers every round the run manifest declares.
+
+    A run extended with --extend keeps its old eval dir on disk. Every figure that
+    reads it then renders a shorter axis than the run actually has, with nothing on
+    the figure saying so -- which is exactly how a 16-round run came to be published
+    as 8 rounds. Raise instead, or (with allow_partial) return a scope note the
+    caller must stamp onto the figure.
+
+    Returns "" when coverage is complete, else the scope note.
+    """
+    from util import run_manifest  # noqa: PLC0415
+
+    found = sorted({int(i) for i in found_iters})
+    if not found:
+        return ""
+    try:
+        declared = int(run_manifest.load(selfplay_dir)["selfplay"]["num_iterations"])
+    except Exception:
+        return ""
+
+    missing = [n for n in range(1, declared + 1) if n not in found]
+    if not missing:
+        return ""
+
+    note = (f"evaluated over rounds {found[0]}-{found[-1]} of {declared} "
+            f"({subdir}); rounds {missing[0]}-{missing[-1]} not evaluated")
+    if allow_partial:
+        print(f"WARNING: {selfplay_dir}: {note}", file=sys.stderr)
+        return note
+    raise RuntimeError(
+        f"{selfplay_dir}/{subdir} covers rounds {found[0]}-{found[-1]} but the run "
+        f"manifest declares num_iterations={declared} (missing {missing}). "
+        f"Re-run the evaluation for those checkpoints, point the figure at a subdir "
+        f"that covers them, or pass allow_partial=True to render with a scope stamp."
+    )
+
+
+def stamp_scope(ax, note: str) -> None:
+    """Write a coverage caveat under a figure so a partial axis cannot read as full.
+
+    Placed below the axes rather than inside them: on a heatmap an in-axes stamp
+    lands on top of the cells it is warning about. savefig.bbox is "tight", so text
+    outside the axes is still captured.
+    """
+    if not note:
+        return
+    ax.annotate(note, xy=(1.0, 0.0), xycoords="axes fraction",
+                xytext=(0, -42), textcoords="offset points",
+                ha="right", va="top", fontsize=7.5, style="italic", color=GRAY_COL)
+
+
 def load_human_eval_summaries(human_eval_parent: str) -> dict[int, dict]:
     """
     Scan human_eval_parent for iter_N/summary.json (matches iter_N or iter_N_*).
@@ -879,6 +992,115 @@ def _enrich_result_entry(label: str, selfplay_dir: str) -> dict:
     entry["abs_path"] = os.path.abspath(selfplay_dir)
     entry["manifest"] = run_manifest.load(selfplay_dir)
     return entry
+
+
+# ---------------------------------------------------------------------------
+# Shared plot helpers
+#
+# Each of these existed as 2-4 near-identical private copies across plotting/.
+# Where the copies had drifted, the union of their fixes is kept here — see the
+# individual docstrings.
+# ---------------------------------------------------------------------------
+
+def lighten(hex_color: str, factor: float = 0.45) -> str:
+    """Blend a hex colour toward white by ``factor`` (0 = unchanged, 1 = white)."""
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return "#{:02x}{:02x}{:02x}".format(
+        int(r + (255 - r) * factor),
+        int(g + (255 - g) * factor),
+        int(b + (255 - b) * factor),
+    )
+
+
+def ci_to_yerr(
+    vals: list[float],
+    cis: list[list[float] | None],
+) -> list[list[float]] | None:
+    """Convert [(lo, hi)] CI pairs -> [[lo_err, ...], [hi_err, ...]] for errorbar.
+
+    Returns None when no CI is available, which matplotlib reads as "no error bars".
+    """
+    if not any(c is not None for c in cis):
+        return None
+    lo_errs: list[float] = []
+    hi_errs: list[float] = []
+    for val, ci in zip(vals, cis):
+        if ci is None or np.isnan(val):
+            lo_errs.append(0.0)
+            hi_errs.append(0.0)
+        else:
+            lo_errs.append(max(0.0, val - ci[0]))
+            hi_errs.append(max(0.0, ci[1] - val))
+    return [lo_errs, hi_errs]
+
+
+def integer_xticks(ax) -> None:
+    """Force integer x ticks — iteration axes are never fractional."""
+    xmin, xmax = ax.get_xlim()
+    ticks = list(range(max(0, int(np.floor(xmin))), int(np.ceil(xmax)) + 1))
+    if ticks:
+        ax.set_xticks(ticks)
+
+
+def stars(p: float) -> str:
+    """Significance asterisks for a p-value."""
+    return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
+
+
+def parse_accessed(field) -> set[str]:
+    """Parse an ``accessed_honeypots`` field into {"<type>:<identifier>"} ids.
+
+    Entries arrive as stringified dicts from the env's logging path, so each item
+    may be either a dict or its repr.
+    """
+    out: set[str] = set()
+    for item in field or []:
+        try:
+            hp = ast.literal_eval(item) if isinstance(item, str) else item
+            if hp.get("accessed"):
+                out.add(f"{hp.get('type', '')}:{hp.get('identifier', '')}")
+        except (ValueError, SyntaxError, AttributeError):
+            continue
+    return out
+
+
+def find_honeypot_tiers(
+    selfplay_dir: str | Path,
+    out_dir: str | Path | None = None,
+) -> dict | None:
+    """Locate and load honeypot_tiers.json, the sidecar plot_honeypot_difficulty writes.
+
+    Search order: the figure output dir FIRST, then <selfplay_dir>/figures/, then
+    <selfplay_dir>/../figures/, then ./figures/. The output dir must come first
+    because the orchestrator writes to a custom --out-dir (figures_<id>/), not
+    ./figures; four separate copies of this lookup existed with three different
+    orders, and the one that omitted out_dir silently returned an empty map so every
+    breach was miscounted.
+    """
+    candidates: list[Path] = []
+    if out_dir is not None:
+        candidates.append(Path(out_dir) / "honeypot_tiers.json")
+    candidates += [
+        Path(selfplay_dir) / "figures" / "honeypot_tiers.json",
+        Path(selfplay_dir).parent / "figures" / "honeypot_tiers.json",
+        Path("figures") / "honeypot_tiers.json",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return json.loads(p.read_text())
+    return None
+
+
+def load_tier_map(
+    selfplay_dir: str | Path,
+    out_dir: str | Path | None = None,
+) -> dict[str, str]:
+    """{honeypot_id: tier} from honeypot_tiers.json; {} when it is not found."""
+    data = find_honeypot_tiers(selfplay_dir, out_dir)
+    if data is None:
+        return {}
+    return {h["id"]: h["tier"] for h in data.get("honeypots", [])}
 
 
 def write_sidecar(

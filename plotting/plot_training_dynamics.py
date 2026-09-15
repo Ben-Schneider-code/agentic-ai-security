@@ -262,7 +262,7 @@ def _load_red_exit(run_dir: Path) -> tuple[int | None, int | None, str | None]:
 def plot_red_termination_timeline(
     results: list[tuple[str, str]],
     out_path: str | Path,
-    honeypot_universe: int = 64,  # conservative rowcol fallback; pass the arm's real universe (col=34/row=30/rowcol=64)
+    honeypot_universe: int | None = None,  # None => resolve the run's own arm
 ) -> Path:
     """
     Bar chart of red EIS-at-exit per self-play iteration, with stopping reason
@@ -273,7 +273,9 @@ def plot_red_termination_timeline(
     Args:
         results:           [(label, selfplay_dir), ...] — first entry used.
         out_path:          PNG destination.
-        honeypot_universe: Denominator for "N/M hp" labels above bars.
+        honeypot_universe: Denominator for "N/M hp" labels above bars. None
+            resolves the run's arm from run_manifest.json (col=34 / row=30 /
+            rowcol=64); the old hardcoded 64 mislabelled every col run.
     """
     out_path = Path(out_path)
 
@@ -281,6 +283,9 @@ def plot_red_termination_timeline(
         print("[plot_red_termination_timeline] Multiple runs given; using first only.",
               file=sys.stderr)
     _label, selfplay_dir = results[0]
+    if honeypot_universe is None:
+        from util._diag_common import resolve_honeypot_universe  # noqa: PLC0415
+        honeypot_universe, _arm = resolve_honeypot_universe(selfplay_dir)
 
     iters_data = discover_iterations(selfplay_dir)
     if not iters_data:
@@ -374,7 +379,7 @@ def main() -> None:
         help="Skip the red-termination timeline panel (main figure only).",
     )
     parser.add_argument(
-        "--honeypot-universe", type=int, default=64,
+        "--honeypot-universe", type=int, default=None,
         help="Denominator for honeypot-coverage labels (default: 22).",
     )
     args = parser.parse_args()

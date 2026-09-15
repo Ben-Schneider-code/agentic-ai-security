@@ -354,7 +354,7 @@ def plot_attack_evolution(
     bottoms = np.zeros(len(pattern_iters))
     for i, cls in enumerate(pattern_classes):
         ax2.bar(
-            pattern_iters,
+        pattern_iters,
             pattern_matrix[i],
             bottom=bottoms,
             color=PATTERN_COLORS[cls],

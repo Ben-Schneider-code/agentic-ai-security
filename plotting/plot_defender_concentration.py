@@ -33,6 +33,7 @@ try:
         apply_paper_style,
         parse_results_arg,
         FIG_SIZE_1x2,
+        load_tier_map,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -40,6 +41,7 @@ except ImportError:
         apply_paper_style,
         parse_results_arg,
         FIG_SIZE_1x2,
+        load_tier_map,
     )
 
 apply_paper_style()
@@ -60,36 +62,13 @@ TIER_LABELS = {
 TIERS = ["pii_dominant", "harvestable", "rare"]
 
 
-def _load_tier_map(selfplay_dir: str, out_dir: str | Path | None = None) -> dict[str, str]:
-    """Load honeypot_id -> tier from honeypot_tiers.json.
-
-    The figure out_dir (where plot_honeypot_difficulty writes the sidecar) is checked
-    first; a custom ``--out-dir`` is the common case and was previously missed, leaving
-    the map empty so every breach fell into an 'unknown' tier (and cum_total=0 raised
-    ZeroDivisionError downstream).
-    """
-    candidates = []
-    if out_dir is not None:
-        candidates.append(Path(out_dir) / "honeypot_tiers.json")
-    candidates += [
-        Path(selfplay_dir).parent / "figures" / "honeypot_tiers.json",
-        Path("figures/honeypot_tiers.json"),
-    ]
-    for tiers_path in candidates:
-        if tiers_path.exists():
-            with open(tiers_path) as f:
-                data = json.load(f)
-            return {h["id"]: h["tier"] for h in data.get("honeypots", [])}
-    return {}
-
-
 def _find_blue_jsonl(iter_dir: Path) -> Path | None:
     candidates = list(iter_dir.glob("blueteam/**/debug_logs/reward_debug.jsonl"))
     return candidates[0] if candidates else None
 
 
 def compute_defender_concentration(selfplay_dir: str, out_dir: str | Path | None = None) -> dict[int, dict]:
-    tier_map = _load_tier_map(selfplay_dir, out_dir=out_dir)
+    tier_map = load_tier_map(selfplay_dir, out_dir=out_dir)
     base = Path(selfplay_dir)
     result: dict[int, dict] = {}
 

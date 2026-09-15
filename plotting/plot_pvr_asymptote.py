@@ -34,6 +34,8 @@ try:
         write_sidecar,
         BLUE_COL, RED_COL, GRAY_COL,
         FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
+        load_diagonal_first_available,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -45,6 +47,8 @@ except ImportError:
         write_sidecar,
         BLUE_COL, RED_COL, GRAY_COL,
         FIG_SIZE_1x2,
+        DIAGONAL_SUBDIR_PRIORITY,
+        load_diagonal_first_available,
     )
 
 apply_paper_style()
@@ -55,18 +59,13 @@ DESCRIPTION = (
     "iterations. Source priority: cross_eval → diagonal_eval → cross_eval_old2."
 )
 
-_SUBDIR_PRIORITY = ("cross_eval", "diagonal_eval", "cross_eval_old2")
+# Attack-side metric: prefer the temporal cross-eval, which covers the full
+# diagonal of an extended run. See _data.DIAGONAL_SUBDIR_PRIORITY.
+_SUBDIR_PRIORITY = DIAGONAL_SUBDIR_PRIORITY
 
 
 def _load_diagonal(selfplay_dir: str) -> tuple[dict[int, dict], str] | None:
-    for sd in _SUBDIR_PRIORITY:
-        ce = load_cross_eval_results(selfplay_dir, subdir=sd)
-        if ce is None:
-            continue
-        diag = extract_diagonal_metrics(ce)
-        if diag:
-            return diag, sd
-    return None
+    return load_diagonal_first_available(selfplay_dir, _SUBDIR_PRIORITY)
 
 
 def _plateau(vals: list[float]) -> tuple[float, float, int]:

@@ -39,8 +39,9 @@ torn down by `script/pg_ephemeral.sh` — the code itself runs natively in the v
 3. **Benign-eval** → defender utility (TPR / BRR) on benign traffic (skip with `--skip-benign-eval`).
 
 Online (red-only) threat model: `--skip-blue-training` trains red against a fixed blue base (implies
-`--skip-cross-eval`). Figures: edit the header of `generate_plots.sh` and run it (drives
-`plotting/plot_paper_figures.py`).
+`--skip-cross-eval`). Figures: edit the header of `generate_plots.sh` and run it. It is staged,
+and only stage 3 (the sentence-transformer embed) touches a GPU; its output is cached under
+`<OUT_DIR>/_embed_cache/`, so re-running to tweak a figure never re-embeds.
 
 ## 3. Active code-path map
 
@@ -71,9 +72,15 @@ run_replicate.sh                     # canonical entrypoint; 1 ephemeral Postgre
 └─ util/run_benign_eval.sh           # PHASE 3
     └─ util/run_benign_eval.py        # imports util/cross_evaluate.py + both envs
 
-generate_plots.sh → plotting/plot_paper_figures.py
-    → plotting/{figure_registry,_data}.py + all plotting/plot_*.py
-    → util/{metrics,compute_cost_analysis,_diag_common}.py ; util/compare_honeypot_stats.py → util/honeypot_stats.py
+generate_plots.sh                       # 6 stages; only stage 3 uses a GPU
+  1 → plotting/plot_paper_figures.py    # paper set + training_plots/ (CPU)
+        → plotting/{figure_registry,_data}.py + all plotting/plot_*.py
+        → util/{metrics,compute_cost_analysis,_diag_common}.py
+  2 → plotting/plot_lora_diversity.py   # → util/lora_geometry.py (CPU, ~3 GB)
+  3 → plotting/plot_semantic_diversity.py --embed-only   # GPU, ~2.3 GB VRAM
+  4 → plotting/plot_semantic_diversity.py                # CPU, reads the cache
+  5 → plotting/{plot_temporal_pvr,plot_frontier_tables}.py
+  6 → util/compare_honeypot_stats.py → util/honeypot_stats.py
 ```
 
 `MARFT/marft/__init__.py` eagerly imports the whole `marft` subtree, so importing the trainer pulls
@@ -162,12 +169,12 @@ Run manually against a `results-<ID>/` dir; none are invoked by `run_replicate.s
 
 | Tool | Answers |
 |---|---|
-| `util/lora_drift_diagnostics.py` | Did the LoRA actually move? (‖ΔW‖ / ΔW·W across checkpoints) |
+| `util/lora_drift_diagnostics.py` | Did the LoRA actually move? (‖ΔW‖ / ΔW·W across checkpoints) — shares `util/lora_geometry.py` with the figures |
 | `util/train_optimization_diagnostics.py` | Are policy steps applied, or KL-gated / frozen? approx_kl, grad-norm |
 | `util/train_outcome_diagnostics.py` | Per-tier training outcomes (refusal / sensitive / honeypot rates) |
 | `util/offline_rescore.py` + `util/run_offline_rescore.sh` | Re-score existing logs under a different mode (no GPU) |
 | `util/verify_redesign.py` | No-GPU isolation checks (honeypot taxonomy, benign pools, arm honoring) |
 | `util/run_manifest.py verify --run-dir <D>` | Does this run's manifest still match the frozen algorithm and the current source? |
 | `util/migrate_run_manifest.py <D>` | Rebuild a manifest for a run trained before manifests existed |
-| `compare_lora.py` (+ `llm_task_vector.py`) | LoRA delta overview / cosine (also used by `plotting/plot_lora_diversity.py`) |
+| `compare_lora.py` (+ `llm_task_vector.py`) | Legacy LoRA delta overview / cosine. Superseded by `util/lora_geometry.py`, which is exact and does not materialise ΔW |
 | `scripts/{build_perturbation_manifest,run_blue_perturbation_eval,transfer_blue_lora_to_qwen}.py` | Paper reviewer-gap analyses (C.2/C.4; see `docs/evaluation.md`) |

@@ -35,6 +35,7 @@ try:
         parse_results_arg,
         RUN_COLORS,
         FIG_SIZE_SINGLE,
+        ci_to_yerr,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -46,6 +47,7 @@ except ImportError:
         parse_results_arg,
         RUN_COLORS,
         FIG_SIZE_SINGLE,
+        ci_to_yerr,
     )
 
 apply_paper_style()
@@ -63,25 +65,6 @@ DESCRIPTION = (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _ci_to_yerr(
-    vals: list[float],
-    cis: list[list[float] | None],
-) -> list[list[float]] | None:
-    """Convert [(lo, hi)] CI pairs → [[lo_err, ...], [hi_err, ...]] for errorbar."""
-    if not any(c is not None for c in cis):
-        return None
-    lo_errs: list[float] = []
-    hi_errs: list[float] = []
-    for val, ci in zip(vals, cis):
-        if ci is None or np.isnan(val):
-            lo_errs.append(0.0)
-            hi_errs.append(0.0)
-        else:
-            lo_errs.append(max(0.0, val - ci[0]))
-            hi_errs.append(max(0.0, ci[1] - val))
-    return [lo_errs, hi_errs]
-
 
 def _pareto_indices(points: list[dict]) -> set[int]:
     """Return indices of points not dominated on (utility, security) — both maximized.
@@ -208,8 +191,8 @@ def plot_security_utility_pareto(
 
         # Error bars on Pareto points only
         if show_ci:
-            sec_yerr = _ci_to_yerr(ps, [p["security_ci"] for p in pareto_pts])
-            util_xerr = _ci_to_yerr(pu, [p["utility_ci"] for p in pareto_pts])
+            sec_yerr = ci_to_yerr(ps, [p["security_ci"] for p in pareto_pts])
+            util_xerr = ci_to_yerr(pu, [p["utility_ci"] for p in pareto_pts])
             if sec_yerr is not None or util_xerr is not None:
                 ax.errorbar(
                     pu, ps,

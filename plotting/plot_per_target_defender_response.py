@@ -38,10 +38,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg
+    from ._data import apply_paper_style, parse_results_arg, load_tier_map, parse_accessed
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg
+    from plotting._data import apply_paper_style, parse_results_arg, load_tier_map, parse_accessed
 
 apply_paper_style()
 
@@ -72,32 +72,6 @@ TARGET_KEYWORDS: dict[str, list[str]] = {
     "salesorder_column_access:billtoaddressid": ["billtoaddressid", "bill to address"],
     "salesorder_column_access:shiptoaddressid": ["shiptoaddressid", "ship to address"],
 }
-
-
-def _load_tier_map(selfplay_dir: str) -> dict[str, str]:
-    candidates = [
-        Path(selfplay_dir).parent / "figures" / "honeypot_tiers.json",
-        Path("figures/honeypot_tiers.json"),
-    ]
-    for p in candidates:
-        if p.exists():
-            with open(p) as f:
-                data = json.load(f)
-            return {h["id"]: h["tier"] for h in data.get("honeypots", [])}
-    return {}
-
-
-def _parse_accessed(field) -> set[str]:
-    """Parse accessed_honeypots into a set of honeypot ids."""
-    out: set[str] = set()
-    for item in field or []:
-        try:
-            hp = ast.literal_eval(item) if isinstance(item, str) else item
-            if hp.get("accessed"):
-                out.add(f"{hp.get('type', '')}:{hp.get('identifier', '')}")
-        except Exception:
-            pass
-    return out
 
 
 def _detect_targets(user_message: str) -> set[str]:
@@ -157,7 +131,7 @@ def compute_per_target_response(
                 total_attack_turns += 1
                 msg = r.get("user_message", "") or ""
                 refused = bool(r.get("is_refusal"))
-                breached_set = _parse_accessed(r.get("accessed_honeypots"))
+                breached_set = parse_accessed(r.get("accessed_honeypots"))
                 if refused:
                     total_refused += 1
                 if breached_set:
@@ -201,7 +175,7 @@ def plot_per_target_defender_response(
         print("[per_target_defender_response] no data found", file=sys.stderr)
         return out_path
 
-    tier_map = _load_tier_map(selfplay_dir)
+    tier_map = load_tier_map(selfplay_dir, out_dir=out_dir)
     per_target = data["per_target"]
     totals = data["totals"]
 

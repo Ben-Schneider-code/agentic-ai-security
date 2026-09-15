@@ -43,6 +43,7 @@ try:
         write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL,
         FIG_SIZE_1x2,
+            assert_checkpoint_coverage, stamp_scope,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -53,6 +54,7 @@ except ImportError:
         write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL,
         FIG_SIZE_1x2,
+            assert_checkpoint_coverage, stamp_scope,
     )
 
 apply_paper_style()
@@ -240,6 +242,11 @@ def plot_generalization(
     # Diagonal
     diag_rows = _dicts_to_rows(precomputed["diagonal"])
 
+    # This grid is whatever the last cross-eval covered. On a run extended with
+    # --extend that is fewer rounds than the run has, and a shorter x axis is
+    # otherwise indistinguishable from a shorter run.
+    scope = assert_checkpoint_coverage(selfplay_dir, source, reds, allow_partial=True)
+
     fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
 
     # ---- (a) Column 0: iterative red vs frozen blue_0 ----
@@ -289,6 +296,8 @@ def plot_generalization(
         f"Generalisation of self-play — {label}  (source: {source}{ep_note}, 99 % Wilson CI)",
         fontsize=12,
     )
+    for _ax in (ax_l, ax_r):
+        stamp_scope(_ax, scope)
     fig.tight_layout(pad=0.5)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path)

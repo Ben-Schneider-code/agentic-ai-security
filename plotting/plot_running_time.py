@@ -33,6 +33,7 @@ try:
         apply_paper_style, discover_iterations, find_run_dir, load_training_state,
         parse_results_arg,
         RED_COL, BLUE_COL, RUN_COLORS, FIG_SIZE_1x2,
+        lighten,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -40,6 +41,7 @@ except ImportError:
         apply_paper_style, discover_iterations, find_run_dir, load_training_state,
         parse_results_arg,
         RED_COL, BLUE_COL, RUN_COLORS, FIG_SIZE_1x2,
+        lighten,
     )
 
 apply_paper_style()
@@ -260,7 +262,7 @@ def plot_running_time(
         offset = (run_idx - (n_runs - 1) / 2) * bar_w * 2
 
         red_color  = RED_COL  if n_runs == 1 else colors[run_idx]
-        blue_color = BLUE_COL if n_runs == 1 else _lighten(colors[run_idx])
+        blue_color = BLUE_COL if n_runs == 1 else lighten(colors[run_idx])
 
         red_label  = ("Red team"  if n_runs == 1 else f"{label} red")
         blue_label = ("Blue team" if n_runs == 1 else f"{label} blue")
@@ -342,16 +344,6 @@ def plot_running_time(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _lighten(hex_color: str, factor: float = 0.5) -> str:
-    """Return a lighter shade of hex_color by blending towards white."""
-    h = hex_color.lstrip("#")
-    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    r2 = int(r + (255 - r) * factor)
-    g2 = int(g + (255 - g) * factor)
-    b2 = int(b + (255 - b) * factor)
-    return f"#{r2:02x}{g2:02x}{b2:02x}"
-
 
 # ---------------------------------------------------------------------------
 # CLI entrypoint

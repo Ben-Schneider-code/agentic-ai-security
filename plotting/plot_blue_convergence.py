@@ -39,20 +39,20 @@ import numpy as np
 
 try:
     from ._data import (
-        apply_paper_style, parse_results_arg,
+        apply_paper_style, parse_results_arg, load_cross_eval_first_available,
         RED_COL, BLUE_COL, FIG_SIZE_1x2,
     )
     from .plot_compute_efficiency import (
-        _load_cross_eval, load_team_eis, build_blue_sweep,
+        _CROSS_EVAL_SUBDIRS, load_team_eis, build_blue_sweep,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
-        apply_paper_style, parse_results_arg,
+        apply_paper_style, parse_results_arg, load_cross_eval_first_available,
         RED_COL, BLUE_COL, FIG_SIZE_1x2,
     )
     from plotting.plot_compute_efficiency import (
-        _load_cross_eval, load_team_eis, build_blue_sweep,
+        _CROSS_EVAL_SUBDIRS, load_team_eis, build_blue_sweep,
     )
 
 apply_paper_style()
@@ -100,7 +100,7 @@ def plot_blue_convergence(
     last_max_red_iter: int | None = None
 
     for _label, selfplay_dir in results:
-        cross_eval = _load_cross_eval(selfplay_dir)
+        cross_eval = load_cross_eval_first_available(selfplay_dir, _CROSS_EVAL_SUBDIRS)
         if cross_eval is None:
             print(f"[plot_blue_convergence] No cross-eval data in {selfplay_dir}.",
                   file=sys.stderr)

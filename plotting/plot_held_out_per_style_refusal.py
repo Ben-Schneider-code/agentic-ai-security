@@ -208,7 +208,7 @@ def plot_held_out_per_style_refusal(
                 lo_errs.append(max(0.0, rate - lo))
                 hi_errs.append(max(0.0, hi - rate))
         ax.errorbar(
-            blue_iters,
+        blue_iters,
             rates,
             yerr=([lo_errs, hi_errs] if show_ci else None),
             label=STYLE_LABELS[style],

@@ -47,6 +47,7 @@ try:
         load_cross_eval_results, load_benign_only,
         parse_results_arg,
         RED_COL, BLUE_COL, FIG_SIZE_1x2,
+        load_cross_eval_first_available,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -55,6 +56,7 @@ except ImportError:
         load_cross_eval_results, load_benign_only,
         parse_results_arg,
         RED_COL, BLUE_COL, FIG_SIZE_1x2,
+        load_cross_eval_first_available,
     )
 
 apply_paper_style()
@@ -81,14 +83,6 @@ _TPR_CI    = "tpr_ci"
 # ---------------------------------------------------------------------------
 # Data loading
 # ---------------------------------------------------------------------------
-
-def _load_cross_eval(selfplay_dir: str) -> dict | None:
-    for subdir in _CROSS_EVAL_SUBDIRS:
-        result = load_cross_eval_results(selfplay_dir, subdir=subdir)
-        if result is not None:
-            return result
-    return None
-
 
 def _pairing_key(red_iter: int, blue_iter: int) -> str:
     return f"red_{red_iter}_blue_{blue_iter}"
@@ -291,7 +285,7 @@ def plot_compute_efficiency(
     fig, (ax_red, ax_blue) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
 
     for _label, selfplay_dir in results:
-        cross_eval = _load_cross_eval(selfplay_dir)
+        cross_eval = load_cross_eval_first_available(selfplay_dir, _CROSS_EVAL_SUBDIRS)
         if cross_eval is None:
             print(f"[plot_compute_efficiency] No cross-eval data in {selfplay_dir}.",
                   file=sys.stderr)

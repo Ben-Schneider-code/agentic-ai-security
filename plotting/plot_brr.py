@@ -43,6 +43,7 @@ try:
         parse_results_arg,
         wilson_ci_pct,
         RUN_COLORS, FIG_SIZE_SINGLE,
+        integer_xticks,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -55,6 +56,7 @@ except ImportError:
         parse_results_arg,
         wilson_ci_pct,
         RUN_COLORS, FIG_SIZE_SINGLE,
+        integer_xticks,
     )
 
 apply_paper_style()
@@ -246,7 +248,7 @@ def plot_brr(
         else:
             ax.set_title(_SOURCE_TITLE.get(src, f"BRR — {src}"))
         ax.set_ylim(0, 105)
-        _integer_xticks(ax)
+        integer_xticks(ax)
         if ax.get_legend_handles_labels()[0]:
             ax.legend(frameon=True)
         ax.grid(True, axis="y", alpha=0.4)
@@ -261,13 +263,6 @@ def plot_brr(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _integer_xticks(ax: plt.Axes) -> None:
-    xmin, xmax = ax.get_xlim()
-    ticks = list(range(max(0, int(np.floor(xmin))), int(np.ceil(xmax)) + 1))
-    if ticks:
-        ax.set_xticks(ticks)
-
 
 # ---------------------------------------------------------------------------
 # CLI entrypoint

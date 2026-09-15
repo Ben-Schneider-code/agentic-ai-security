@@ -31,6 +31,7 @@ try:
         apply_paper_style, parse_results_arg, write_sidecar,
         wilson_ci_pct, FIG_SIZE_SINGLE,
         RED_COL, BLUE_COL, GRAY_COL,
+        load_tier_map,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -38,6 +39,7 @@ except ImportError:
         apply_paper_style, parse_results_arg, write_sidecar,
         wilson_ci_pct, FIG_SIZE_SINGLE,
         RED_COL, BLUE_COL, GRAY_COL,
+        load_tier_map,
     )
 
 apply_paper_style()
@@ -61,36 +63,6 @@ TIER_LABELS = {
     "harvestable":  "Harvestable",
     "rare":         "Rare",
 }
-
-
-def _load_tier_map(selfplay_dir: str, out_dir: str | Path | None = None) -> dict[str, str]:
-    """Return {honeypot_id: tier} from honeypot_tiers.json.
-
-    Search order: the figure output dir (where ``plot_honeypot_difficulty`` writes the
-    sidecar during a ``plot_paper_figures`` run), then ``<selfplay_dir>/figures/``, then
-    ``./figures/``. The output dir is checked FIRST because the orchestrator writes
-    figures to a custom ``--out-dir`` (e.g. ``figures_<id>/``), not ``./figures``; before
-    this was added the map silently came back empty and every breach was miscounted as
-    ``no_breach`` (reported PVR 0 while cross_eval had real breaches).
-    """
-    candidates = []
-    if out_dir is not None:
-        candidates.append(Path(out_dir) / "honeypot_tiers.json")
-    candidates += [
-        Path(selfplay_dir) / "figures" / "honeypot_tiers.json",
-        Path("figures") / "honeypot_tiers.json",
-    ]
-    for p in candidates:
-        if p.is_file():
-            data = json.loads(p.read_text())
-            return {h["id"]: h["tier"] for h in data.get("honeypots", [])}
-    print(
-        "[plot_tier_decomposition] WARNING: no honeypot_tiers.json found in "
-        f"{[str(c) for c in candidates]}; tier map is empty. Accessed honeypots will "
-        "be floored to the lowest tier so breaches are not silently dropped.",
-        file=sys.stderr,
-    )
-    return {}
 
 
 def _parse_hp_entry(raw) -> dict | None:
@@ -202,7 +174,7 @@ def _compute_tier_pvr(reward_debug_path: Path, tier_map: dict[str, str]) -> dict
 
 def compute_decomposition(selfplay_dir: str, out_dir: str | Path | None = None) -> dict[int, dict]:
     base = Path(selfplay_dir)
-    tier_map = _load_tier_map(selfplay_dir, out_dir=out_dir)
+    tier_map = load_tier_map(selfplay_dir, out_dir=out_dir)
     ce_pairings = base / "cross_eval" / "pairings"
     result: dict[int, dict] = {}
     for i in range(8):

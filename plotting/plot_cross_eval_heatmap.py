@@ -46,6 +46,7 @@ try:
         load_pairing_metrics_with_decomposed,
         parse_results_arg,
         build_diagonal_matrix,
+            assert_checkpoint_coverage, stamp_scope,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -55,6 +56,7 @@ except ImportError:
         load_pairing_metrics_with_decomposed,
         parse_results_arg,
         build_diagonal_matrix,
+            assert_checkpoint_coverage, stamp_scope,
     )
 
 apply_paper_style()
@@ -556,6 +558,12 @@ def plot_heatmap(
             "label": label,
             "data": (mat, ci_lo_mat, ci_hi_mat, red_iters, blue_iters),
             "ep_note": ep_note,
+            # A run extended with --extend keeps its old cross_eval/ on disk. Without
+            # this the grid silently renders fewer rounds than the run has, which is
+            # indistinguishable from a shorter run.
+            "scope": assert_checkpoint_coverage(
+                selfplay_dir, subdir, red_iters, allow_partial=True,
+            ),
         })
 
     if not any(p["data"] for p in panels):
@@ -581,13 +589,13 @@ def plot_heatmap(
         mat, ci_lo_mat, ci_hi_mat, red_iters, blue_iters = p["data"]
         sd_full = f"{sd_desc} ({p['ep_note']})" if p["ep_note"] else sd_desc
         _render_heatmap_axes(
-            fig,
+        fig,
             ax,
-            mat,
+        mat,
             ci_lo_mat,
-            ci_hi_mat,
+        ci_hi_mat,
             red_iters,
-            blue_iters,
+        blue_iters,
             title=f"{p['label']} — {sd_full}",
             metric_label=mm["label"],
             cmap=mm["cmap"],
@@ -595,6 +603,7 @@ def plot_heatmap(
             unbounded=mm.get("unbounded", False),
             clim=clim,
         )
+        stamp_scope(ax, p.get("scope", ""))
 
     fig.suptitle(f"Heatmap: {mm['display']} — {sd_desc}  ({mm['note']})", fontsize=11)
     fig.tight_layout(pad=0.4)
@@ -656,13 +665,13 @@ def plot_training_diagonal(
             continue
         mat, ci_lo_mat, ci_hi_mat, iter_nums = p["data"]
         _render_heatmap_axes(
-            fig,
+        fig,
             ax,
-            mat,
+        mat,
             ci_lo_mat,
-            ci_hi_mat,
+        ci_hi_mat,
             iter_nums,
-            iter_nums,
+        iter_nums,
             title=f"{p['label']} — co-evolved pairings",
             metric_label=f"{metric_label} (%)",
             cmap="YlOrRd",

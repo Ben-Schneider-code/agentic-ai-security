@@ -60,11 +60,13 @@ import numpy as np
 try:
     from ._data import (
         apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
+        stars,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
         apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
+        stars,
     )
 
 # The paired test and the outcome extraction are owned by the cross-eval driver;
@@ -160,10 +162,6 @@ def _load_cell(pairings: Path, red: int, blue: int) -> tuple[dict, dict[int, int
             f"reward_debug.jsonl under {cdir}"
         )
     return json.loads(summary_path.read_text()), _attack_outcomes(_read_records(jsonl))
-
-
-def _stars(p: float) -> str:
-    return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
 
 
 def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
@@ -289,7 +287,7 @@ def _fmt_p(p: float | None) -> str:
 
 
 def _cell_text(row: dict) -> list[str]:
-    star = "" if row["mcnemar_p_raw"] is None else _stars(row["mcnemar_p_raw"])
+    star = "" if row["mcnemar_p_raw"] is None else stars(row["mcnemar_p_raw"])
     ci = row["pvr_conv_ci"]
     return [
         row["label"],

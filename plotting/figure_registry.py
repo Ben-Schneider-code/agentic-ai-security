@@ -351,7 +351,7 @@ def ordered_registry(
     """Return REGISTRY filtered by skip/only and topologically ordered by depends_on.
 
     A dependency that is itself skipped is simply not waited on (its dependents
-    still run; they degrade via _load_tier_map's empty-map fallback).
+    still run; they degrade via load_tier_map's empty-map fallback).
     """
     skip = skip or set()
     selected = [

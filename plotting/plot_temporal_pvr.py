@@ -39,6 +39,7 @@ try:
         apply_paper_style, write_sidecar,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, BENIGN_COL,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2, FIG_SIZE_1x3,
+        stars,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -46,6 +47,7 @@ except ImportError:
         apply_paper_style, write_sidecar,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, BENIGN_COL,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2, FIG_SIZE_1x3,
+        stars,
     )
 
 # The temporal series/contrast definitions and the paired test are owned by
@@ -213,10 +215,6 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
             "blue_view": blue_view, "decomposition": decomposition}
 
 
-def _stars(p: float) -> str:
-    return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
-
-
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
@@ -289,7 +287,7 @@ def plot_temporal_contrasts(data: dict, out_path: Path) -> Path:
             if abs(delta) < 1e-9:
                 ax.text(centre, 0.04 * span, "0.00", ha="center", va="bottom",
                         fontsize=9, color=GRAY_COL)
-            star = _stars(row["mcnemar_p_raw"])
+            star = stars(row["mcnemar_p_raw"])
             if star:
                 above = delta >= 0
                 ax.text(centre, delta + (0.04 if above else -0.04) * span, star,
