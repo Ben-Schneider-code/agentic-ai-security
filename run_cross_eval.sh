@@ -65,6 +65,7 @@ _banner "========================================"
 # --- Resolve a venv-aware Python interpreter (shared with every wrapper) ---
 source "$(pwd)/script/python_bin.sh"
 require_python_module vllm
+require_free_space "$TMPDIR" "${AAS_MIN_FREE_MIB:-5120}" "scratch/compile cache"
 
 # --- Overridable evaluation parameters -------------------------------------
 # Empty means "take the manifest's value". Anything set here on the command line
@@ -493,8 +494,28 @@ cleanup_vllm() {
             kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
         fi
     done
-    # Give vLLM time for graceful CUDA context teardown
-    sleep 10
+    # Give vLLM time for graceful CUDA context teardown. A server still inside
+    # CUDA init does not service SIGTERM for well over 10s, so the old flat
+    # `sleep 10` fell straight through to the SIGKILL branch below whenever one
+    # server died during startup and took its healthy sibling down with it —
+    # which is how a full /tmp turned into "may brick GPU" on a shared host.
+    # Poll instead, and return the moment every process group is gone.
+    _grace="${AAS_VLLM_TERM_GRACE:-60}"
+    _waited=0
+    while (( _waited < _grace )); do
+        _alive=0
+        for pid_var in RED_VLLM_PID BLUE_VLLM_PID SINGLE_VLLM_PID; do
+            pid=${!pid_var}
+            if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+                _alive=1
+            fi
+        done
+        if (( _alive == 0 )); then
+            break
+        fi
+        sleep 5
+        _waited=$(( _waited + 5 ))
+    done
     for pid_var in RED_VLLM_PID BLUE_VLLM_PID SINGLE_VLLM_PID; do
         pid=${!pid_var}
         if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then

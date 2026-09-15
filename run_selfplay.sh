@@ -338,6 +338,7 @@ echo "Optimizer:       lr=$LR critic_lr=$CRITIC_LR target_kl=$TARGET_KL warmup_s
 #     so we trap HUP too and reap through the child.
 # Beyond that, our only direct responsibility is the ephemeral Postgres we own.
 source "$(pwd)/script/python_bin.sh"
+require_free_space "$TMPDIR" "${AAS_MIN_FREE_MIB:-5120}" "scratch/compile cache"
 source "$(pwd)/script/pg_ephemeral.sh"
 OWNS_DB=0
 CHILD_TRAINING_PID=""   # PID of the in-flight ./run_training.sh phase, if any

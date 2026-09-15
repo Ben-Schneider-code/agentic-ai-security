@@ -106,6 +106,7 @@ fi
 # contract the python env modules require, including the held-out victim hardness.
 source "$(pwd)/script/python_bin.sh"
 require_python_module vllm
+require_free_space "$TMPDIR" "${AAS_MIN_FREE_MIB:-5120}" "scratch/compile cache"
 
 eval "$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$RESULTS_DIR" --phase benign)"
 

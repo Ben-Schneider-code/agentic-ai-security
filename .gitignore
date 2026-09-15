@@ -19,6 +19,11 @@ ablations/
 # Ephemeral directory for figures
 figures*/
 
+# Triton/tempfile build dirs. Python's tempfile falls back to os.getcwd() when
+# TMPDIR and /tmp are both unwritable, so a full disk drops these in the repo
+# root. Anchored to the root so it cannot swallow anything nested.
+/tmp*/
+
 # Python build artifacts (e.g. from building vendor/ packages)
 build/
 *.egg-info/

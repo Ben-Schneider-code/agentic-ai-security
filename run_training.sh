@@ -33,6 +33,7 @@ echo "========================================"
 
 ROOT_DIR="$(pwd)"
 source "${ROOT_DIR}/script/python_bin.sh"
+require_free_space "$TMPDIR" "${AAS_MIN_FREE_MIB:-5120}" "scratch/compile cache"
 
 TARGET=""
 MANIFEST_DIR=""

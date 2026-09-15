@@ -57,6 +57,7 @@ SKIP_BLUE_TRAINING=false
 # script performed, which is why the other wrappers failed differently when the
 # venv was not already active.
 source "$(pwd)/script/python_bin.sh"
+require_free_space "$TMPDIR" "${AAS_MIN_FREE_MIB:-5120}" "scratch/compile cache"
 
 # Sniff (don't consume) the GPU / seed / arm / scoring-mode args so this wrapper
 # can wire the downstream phases to the same GPU pair and cross-check the arm and
