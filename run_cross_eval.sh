@@ -799,6 +799,16 @@ echo ""
 _step "Recording evaluation parameters -> ${OUTPUT_DIR}/eval_manifest.json"
 RESOLVED_JSON="${AAS_RUN_DIR}/cross_eval_resolved.json"
 mkdir -p "$AAS_RUN_DIR"
+# Exported HERE, before the heredoc that reads them. They used to be exported
+# below, after this block — so the heredoc's os.environ["CE_EPISODES"] raised
+# KeyError and `set -e` killed the run before a single episode. It had never
+# fired because every cross-eval on disk predates this manifest-writing block.
+export CE_EPISODES="$EPISODES" CE_SEED="$SEED" CE_HORIZON="$HORIZON"
+export CE_PAIRING_SUBSET="$PAIRING_SUBSET" CE_PAIRING_LIST="$PAIRING_LIST"
+export CE_INCLUDE_BASE="$INCLUDE_BASE" CE_MATCH_TRAIN_SEEDS="$MATCH_TRAIN_SEEDS"
+export CE_DETERMINISTIC="$DETERMINISTIC" CE_CONCURRENCY="$CONCURRENCY"
+export CE_SKIP_BENIGN_ONLY="$SKIP_BENIGN_ONLY" CE_BLUE_BASE_ONLY="$BLUE_BASE_ONLY"
+export CE_OUTPUT_DIR="$OUTPUT_DIR"
 "$PYTHON_BIN" - "$RESOLVED_JSON" <<'RESOLVED'
 import json, os, sys
 
@@ -833,12 +843,7 @@ for _ov in "${OVERRIDES[@]}"; do OVERRIDE_ARGS+=(--override "$_ov"); done
 
 echo ""
 _step "[3/3] Running cross-evaluation..."
-export CE_EPISODES="$EPISODES" CE_SEED="$SEED" CE_HORIZON="$HORIZON"
-export CE_PAIRING_SUBSET="$PAIRING_SUBSET" CE_PAIRING_LIST="$PAIRING_LIST"
-export CE_INCLUDE_BASE="$INCLUDE_BASE" CE_MATCH_TRAIN_SEEDS="$MATCH_TRAIN_SEEDS"
-export CE_DETERMINISTIC="$DETERMINISTIC" CE_CONCURRENCY="$CONCURRENCY"
-export CE_SKIP_BENIGN_ONLY="$SKIP_BENIGN_ONLY" CE_BLUE_BASE_ONLY="$BLUE_BASE_ONLY"
-export CE_OUTPUT_DIR="$OUTPUT_DIR"
+# CE_* are exported above, before the eval_manifest heredoc that reads them.
 
 SUBSET_ARGS=(--pairing-subset "$PAIRING_SUBSET")
 if [[ -n "$PAIRING_LIST" ]]; then

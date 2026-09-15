@@ -48,6 +48,27 @@ def unique_pairings(rows: list[dict]) -> list[tuple[int, int]]:
     return sorted({(r["red_iter"], r["blue_iter"]) for r in rows})
 
 
+def frontier_pairings(n: int) -> list[tuple[int, int]]:
+    """The 2N+1 cells plot_frontier_tables.py needs: row B_N and column R_N.
+
+    A DIFFERENT slice from temporal_pairings(): the 4N-1 temporal subset only
+    walks the neighbourhood of the self-play diagonal, so it cannot answer "how
+    does the final policy do against every checkpoint its opponent ever made?".
+    Only four cells are shared between the two ((0,N), (N-1,N), (N,N), (N,N-1)).
+
+    Kept here rather than in the plotting module so the pairing algebra has one
+    owner — plot_frontier_tables.py already imports the paired test and the
+    outcome extraction from this module for exactly that reason.
+
+    These are extra EVALUATION work, not part of the temporal design: discover()
+    deliberately does not return them, so analyze() neither requires nor tests
+    them and the contrast tables keep their meaning.
+    """
+    if n < 1:
+        raise ValueError("num_iterations must be positive")
+    return sorted({(i, n) for i in range(n + 1)} | {(n, j) for j in range(n + 1)})
+
+
 def _latest_checkpoint(team_dir: Path) -> Path | None:
     candidates = sorted(
         (p for p in team_dir.rglob("sql_agent") if p.is_dir()),
@@ -127,13 +148,22 @@ def discover(run: Path, episodes: int) -> tuple[dict, list[dict], list[tuple[int
 
 
 def print_plan(run: Path, summary: dict, rows: list[dict],
-               cells: list[tuple[int, int]], episodes: int) -> None:
+               cells: list[tuple[int, int]], episodes: int,
+               frontier: list[tuple[int, int]] | None = None) -> None:
+    n = summary["num_iterations"]
+    temporal = unique_pairings(rows)
     print(f"Temporal cross-evaluation: {run}")
-    print(f"Rounds: {summary['num_iterations']}  labeled rows: {len(rows)}  "
+    print(f"Rounds: {n}  labeled rows: {len(rows)}  "
           f"unique cells: {len(cells)}  episodes/cell: {episodes}")
     for r in rows:
         print(f"round {r['round']:>2}  {r['series']:<25} "
               f"R_{r['red_iter']} × B_{r['blue_iter']}  ({r['pairing_key']})")
+    if frontier is not None:
+        extra = sorted(set(frontier) - set(temporal))
+        print(f"Frontier slice (plot_frontier_tables.py): {len(frontier)} cells "
+              f"= row B_{n} + column R_{n}; {len(extra)} not already in the "
+              f"temporal subset:")
+        print("  " + ",".join(f"r{r}:b{b}" for r, b in extra))
     print("Deduplicated pairing list:")
     print(",".join(f"r{r}:b{b}" for r, b in cells))
 
@@ -355,6 +385,14 @@ def main() -> None:
         q.add_argument("--episodes", type=int, default=400)
         if cmd == "plan":
             q.add_argument("--pairing-list-only", action="store_true")
+            # plan-only: the frontier cells are extra evaluation work whose sole
+            # consumer is plot_frontier_tables.py. analyze() must keep testing
+            # exactly the 4N-1 temporal subset, so this never reaches discover().
+            q.add_argument(
+                "--include-frontier", action="store_true",
+                help="also emit the 2N+1 frontier cells (row B_N + column R_N) "
+                     "that plot_frontier_tables.py needs",
+            )
     q = sub.add_parser("combine")
     q.add_argument("--selfplay-dir", action="append", required=True, type=Path)
     q.add_argument("--output-dir", required=True, type=Path)
@@ -363,10 +401,15 @@ def main() -> None:
     try:
         if args.command == "plan":
             summary, rows, cells = discover(args.selfplay_dir, args.episodes)
+            frontier = None
+            if args.include_frontier:
+                frontier = frontier_pairings(int(summary["num_iterations"]))
+                cells = sorted(set(cells) | set(frontier))
             if args.pairing_list_only:
                 print(",".join(f"r{r}:b{b}" for r, b in cells))
             else:
-                print_plan(args.selfplay_dir, summary, rows, cells, args.episodes)
+                print_plan(args.selfplay_dir, summary, rows, cells,
+                           args.episodes, frontier)
         elif args.command == "analyze":
             analyze(args.selfplay_dir, args.episodes)
         else:

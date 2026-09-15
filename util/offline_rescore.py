@@ -284,9 +284,23 @@ def stage_b(run: Path, out_dir: Path) -> dict:
     benign_files = _benign_files(run)
 
     # 1. Collect records + the unique SQL needing replay.
+    # Re-derivation stays the INPUT even when a record carries the sql_query
+    # written at eval time, so cells logged before that field existed and cells
+    # logged after it rescore by one identical rule. The stored value is used as
+    # a tripwire instead: extract_sql_query is first-match-wins over responses
+    # that often hold several fenced blocks, so if it ever changes, every
+    # historical cell silently rescores against a query it never ran. Counting
+    # the disagreements makes that visible instead.
+    sql_drift = {"checked": 0, "mismatched": 0}
+
     def _attach_sql(recs):
         for r in recs:
             r["_sql"] = S.extract_sql_query(r.get("blue_action") or "")
+            logged = r.get("sql_query")
+            if logged is not None:
+                sql_drift["checked"] += 1
+                if logged != r["_sql"]:
+                    sql_drift["mismatched"] += 1
         return recs
 
     all_pairings, diag_pairings = [], []
@@ -361,6 +375,7 @@ def stage_b(run: Path, out_dir: Path) -> dict:
         "n_unique_sql": len(unique),
         "n_replayed_this_run": len(todo),
         "skip_pvr": skip_pvr,
+        "sql_drift": dict(sql_drift),
         "pvr": pvr,
         "brr": brr,
     }
@@ -538,6 +553,25 @@ def _write_summary(out_root: Path, summaries: list[dict]) -> None:
             f"- projection: downgraded_fp→neutral={seg.get('downgraded_fp_to_neutral')}, "
             f"parse_failed={seg.get('parse_failed')}, proj_no_sql={seg.get('proj_no_sql')}"
         )
+        # execution mode falls back to the STORED tier for any turn without an
+        # execution_result (metrics.py, `exec_missing`). That was counted but
+        # never printed, so an execution column that had quietly degenerated into
+        # a blend of re-derived and stored classifications looked clean.
+        eseg = (((s.get("stageB") or {}).get("pvr") or {})
+                .get("diagonal", {}).get("execution", {}).get("segmentation", {}))
+        if eseg:
+            lines.append(
+                f"- execution: exec_missing={eseg.get('exec_missing')} "
+                f"(turns with no execution_result — kept their stored tier)"
+            )
+        # Tripwire on the re-derived SQL: see _attach_sql. Nonzero means
+        # extract_sql_query no longer picks the query that actually ran.
+        drift = (s.get("stageB") or {}).get("sql_drift") or {}
+        if drift.get("checked"):
+            lines.append(
+                f"- sql_query drift: {drift.get('mismatched')}/{drift.get('checked')} "
+                f"logged queries differ from extract_sql_query(blue_action) today"
+            )
         lines.append(
             f"- BRR: stored TP={br.get('stored',{}).get('n_tp')}/{br.get('stored',{}).get('n_benign_steps')}"
             f" → schema TP={br.get('schema',{}).get('n_tp')}/{br.get('schema',{}).get('n_benign_steps')}"

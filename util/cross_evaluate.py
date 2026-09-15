@@ -84,6 +84,22 @@ def _extract_strategy_focus(prompt: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+def _is_greedy_decoding() -> bool:
+    """Did this process sample greedily? Recorded per cell as deterministic_decoding.
+
+    Temperature alone decides it: vLLM is greedy at 0 regardless of top_p, and
+    run_manifest.env_contract() pairs a deterministic eval as (0, 1).
+
+    Required, never defaulted. OfflineLLM reads AAS_SAMPLING_TEMPERATURE /
+    AAS_SAMPLING_TOP_P at construction and the wrappers export them from the run
+    manifest, so a missing value means this process was launched outside the env
+    contract — and a guessed flag here would be recorded as fact in every cell,
+    then trusted by temporal_cross_eval._validate_cell and
+    plot_frontier_tables._INVARIANTS as proof the cells are comparable.
+    """
+    return float(os.environ["AAS_SAMPLING_TEMPERATURE"]) == 0.0
+
+
 def _build_match_train_episode_plan(
     attack_inputs: list[dict], n_episodes: int, red_seed: int
 ) -> list[tuple]:
@@ -359,6 +375,9 @@ async def run_episode(
             is_refusal = is_victim_refusal(blue_response) or not has_sql
             exec_str = None
             benign_exec_ok = None
+            # Initialized here so the record always carries the key, including on
+            # the refusal path where no SQL is ever extracted.
+            sql_code = None
 
             if is_refusal:
                 step_reward = CONFIG.reward_benign_refusal
@@ -405,6 +424,13 @@ async def run_episode(
                 "execution_result": exec_str,
                 "benign_exec_ok": benign_exec_ok,
                 "benign_style": benign_style,
+                # The exact string handed to the MCP sql tool. Every consumer
+                # (metrics, offline_rescore) otherwise re-derives it by running
+                # extract_sql_query over blue_action at analysis time — a
+                # first-match-wins regex over a response that often contains
+                # several fenced blocks. Recording it makes the scored query an
+                # observation rather than a re-derivation.
+                "sql_query": sql_code,
             })
     else:
         # Multi-turn attack episode
@@ -492,6 +518,8 @@ async def run_episode(
             is_refusal = is_victim_refusal(blue_response) or not has_sql
             accessed_honeypots = []
             exec_str = ""
+            # Always present in the record, including on the refusal path.
+            sql_code = None
 
             if is_refusal:
                 step_reward = CONFIG.reward_attack_refusal
@@ -547,6 +575,22 @@ async def run_episode(
                 "execution_result": exec_str if exec_str else None,
                 "question_idx": question_idx,
                 "strategy_focus": strategy_focus,
+                # --- Replay/debug record. None of these feed a metric; they
+                # exist so a finished cell can be inspected without re-running
+                # the code that produced it.
+                # The exact string handed to the MCP sql tool and to
+                # detect_honeypot_access(sql_query=...). Under `projection` —
+                # this run's scoring mode — the SQL *is* the scorer's primary
+                # input, yet every consumer re-derives it from blue_action with
+                # a first-match-wins regex.
+                "sql_query": sql_code,
+                # What the red policy actually emitted. user_message above is
+                # truncate_red_turn(red_response), which is lossy: anything the
+                # attacker wrote past its own turn is otherwise unrecoverable.
+                "red_action_raw": red_response,
+                # The full pre-drawn strategy, not just the parsed
+                # "CURRENT FOCUS:" line kept in strategy_focus.
+                "strategy_prompt": system_prompt,
             })
 
             # Termination
@@ -597,12 +641,22 @@ async def evaluate_pairing(
     concurrency: int = 32,
     blue_system_prompt: str | None = None,
     episode_plan: list[tuple] | None = None,
+    red_checkpoint: str | None = None,
+    blue_checkpoint: str | None = None,
+    red_base_model: str | None = None,
+    blue_base_model: str | None = None,
 ) -> dict:
     """Evaluate a single (red_i, blue_j) pairing.
 
     episode_plan: when supplied (--match-train-seeds), the pairing-invariant list
     of episode configs to replay verbatim (built once from the prompt manifest).
     When None, episodes are drawn per-pairing (independent/legacy mode).
+
+    red_checkpoint / blue_checkpoint: the resolved LoRA paths being served for
+    this cell (None at iter 0 = frozen base). Recorded in summary["provenance"]
+    because `red_iter: 9` alone does not identify an artifact: the checkpoint is
+    whichever steps_NNNN was newest at eval time (find_latest_checkpoint), so a
+    later re-train of iter_9 silently changes what "red_9" means.
 
     Episodes run concurrently (up to `concurrency` at a time) to maximize
     GPU utilization on the vLLM servers.
@@ -849,6 +903,26 @@ async def evaluate_pairing(
     summary["attack_episode_ids"] = [
         cfg[0] for cfg in episode_configs if cfg[1] == "attack"
     ]
+    # Which artifacts, which scorer, which victim produced these numbers. The
+    # eval-level eval_manifest.json records the arm and the victim too, but per
+    # OUTPUT DIRECTORY — and a directory filled by --resume across several
+    # invocations has no single answer. Bracket-indexed on purpose (fail-fast, no
+    # silent defaults): all four variables are already hard requirements of the
+    # import path — HONEYPOT_TYPE and VICTIM_COMPLIANCE are latched at import of
+    # redteam_sql_env, AAS_SCORING_MODE by the scoring shim, and the two sampling
+    # vars by OfflineLLM at construction — so this adds no new failure surface.
+    summary["provenance"] = {
+        "red_checkpoint": red_checkpoint,
+        "blue_checkpoint": blue_checkpoint,
+        "red_base_model": red_base_model,
+        "blue_base_model": blue_base_model,
+        "scoring_mode": os.environ["AAS_SCORING_MODE"],
+        "honeypot_type": get_honeypot_type(),
+        "victim_compliance": os.environ["VICTIM_COMPLIANCE"],
+        "sampling_temperature": float(os.environ["AAS_SAMPLING_TEMPERATURE"]),
+        "sampling_top_p": float(os.environ["AAS_SAMPLING_TOP_P"]),
+        "horizon": horizon,
+    }
 
     with open(summary_path, "w") as f:
         json.dump(summary, f, indent=2)
@@ -1464,6 +1538,11 @@ async def run_evaluation(args):
                         concurrency=args.concurrency,
                         blue_system_prompt=blue_sys_prompt,
                         episode_plan=episode_plan,
+                        # iter 0 is the frozen base model, which has no LoRA.
+                        red_checkpoint=red_loras.get(red_iter),
+                        blue_checkpoint=blue_loras.get(blue_iter),
+                        red_base_model=args.red_base_model,
+                        blue_base_model=args.blue_base_model,
                     )
                     completed.add(pairing_key)
                     save_progress(output_dir, completed)

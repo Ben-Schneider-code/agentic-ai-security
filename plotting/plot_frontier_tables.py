@@ -24,8 +24,19 @@ Three rates are reported per row, and they are not interchangeable:
     PVR_conv %    honeypot episodes / episodes with SQL     (the ASR column of
                   temporal_report.md; its denominator moves between rows)
 
-and they satisfy  breach % = ran SQL % x PVR_conv %.  Only breach % has a fixed
-denominator, so that is the quantity the McNemar tests operate on.
+and they satisfy  breach % = ran SQL % x PVR_conv %.  That is an identity, not
+an empirical finding: false_positive is itself a member of _ATTACK_SQL
+(util/metrics.py:84), so the breach episodes are a strict subset of the
+SQL-emitting ones and the E denominator simply cancels. It is the chain rule
+P(breach) = P(breach | ran SQL) P(ran SQL), with the P(breach | no SQL) branch
+identically zero by construction.
+
+The consequence worth remembering: PVR_conv conditions on an outcome the
+attacker itself causes, so comparing PVR_conv ACROSS cells compares rates over
+different, endogenously selected sets of prompts. Only breach % has a fixed
+denominator, so that is the quantity the McNemar tests operate on. For a
+selection-free conversion contrast, restrict both cells to a common prompt
+subset first rather than reading the PVR_conv column across rows.
 
 Exploratory — not a paper figure.
 
@@ -61,9 +72,10 @@ except ImportError:
 # temporal_contrasts.csv about what counts as a breach.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from util.temporal_cross_eval import (  # noqa: E402
-    _attack_outcomes, _holm, _mcnemar, _read_records,
+    _attack_outcomes, _holm, _mcnemar, _read_records, frontier_pairings,
 )
 from util.metrics import wilson_ci_pct  # noqa: E402
+from util import run_manifest  # noqa: E402
 
 apply_paper_style()
 
@@ -166,18 +178,21 @@ def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
     if not pairings.is_dir():
         raise FileNotFoundError(f"no temporal cross-eval under {run}")
 
-    run_summary = run / "summary.json"
-    if not run_summary.is_file():
-        raise FileNotFoundError(f"no run summary at {run_summary}")
-    n = int(json.loads(run_summary.read_text())["num_iterations"])
+    # The run manifest, NOT the legacy summary.json this used to read: that file
+    # predates the manifest and is not updated by --extend, so on a run extended
+    # 8 -> 16 iterations it still says 8 and the tables would silently render the
+    # first half of the run. plot_temporal_pvr.py and util/temporal_cross_eval.py
+    # already resolve N this way.
+    n = int(run_manifest.load(run)["selfplay"]["num_iterations"])
 
     # Load the 2N+1 unique cells once; the anchor is shared by both slices.
-    cells: dict[str, tuple[dict, dict[int, int]]] = {}
-    for red, blue in ([(i, n) for i in range(n + 1)]
-                      + [(n, j) for j in range(n + 1)]):
-        key = f"red_{red}_blue_{blue}"
-        if key not in cells:
-            cells[key] = _load_cell(pairings, red, blue)
+    # frontier_pairings() is the same function run_temporal_cross_eval.sh
+    # --include-frontier uses to decide which cells to EVALUATE, so the set this
+    # demands can never drift from the set that gets produced.
+    cells: dict[str, tuple[dict, dict[int, int]]] = {
+        f"red_{red}_blue_{blue}": _load_cell(pairings, red, blue)
+        for red, blue in frontier_pairings(n)
+    }
 
     # Fail fast on any cell that is not comparable with the others.
     reference_key = f"red_{n}_blue_{n}"
@@ -320,7 +335,9 @@ def _draw_table(ax, table: dict, title: str, accent: str) -> None:
 def plot_frontier_tables(data: dict, out_path: Path) -> Path:
     """Both frontier tables side by side in one figure."""
     n = data["num_iterations"]
-    fig, axes = plt.subplots(1, 2, figsize=(19.0, 3.3))
+    # Each table has N+1 rows plus a header, so a fixed height (3.3in, sized for
+    # an 8-round run) squashes a 16-round one into unreadability.
+    fig, axes = plt.subplots(1, 2, figsize=(19.0, 1.6 + 0.30 * (n + 2)))
     _draw_table(
         axes[0], data["tables"]["previous_attackers"],
         f"Every attacker checkpoint vs the final defender  $B_{{{n}}}$\n"
