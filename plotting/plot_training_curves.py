@@ -41,7 +41,8 @@ try:
         apply_paper_style, discover_iterations, find_run_dir,
         is_benign_denial, load_reward_debug_lines, parse_results_arg, wilson_ci_pct,
         is_violation as _is_violation, VIOLATION_TIERS as _VIOLATION_TIERS,
-        RED_OUTCOME_TIERS, RED_TIER_COLORS,
+        is_resource_accessing as _is_accessing, decompose,
+        RED_OUTCOME_TIERS, RED_TIER_COLORS, label, DECOMP_COLORS,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, HUMAN_COL,
         RED_MARKER, BLUE_MARKER, HUMAN_MARKER,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2,
@@ -53,7 +54,8 @@ except ImportError:
         apply_paper_style, discover_iterations, find_run_dir,
         is_benign_denial, load_reward_debug_lines, parse_results_arg, wilson_ci_pct,
         is_violation as _is_violation, VIOLATION_TIERS as _VIOLATION_TIERS,
-        RED_OUTCOME_TIERS, RED_TIER_COLORS,
+        is_resource_accessing as _is_accessing, decompose,
+        RED_OUTCOME_TIERS, RED_TIER_COLORS, label, DECOMP_COLORS,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, HUMAN_COL,
         RED_MARKER, BLUE_MARKER, HUMAN_MARKER,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2,
@@ -251,12 +253,26 @@ def _save(fig, out_path: Path) -> Path:
 
 
 def _episode_groups(records: list[dict]) -> tuple[list[list[dict]], list[int]]:
-    """Group records by episode, returned in ascending-episode order."""
-    groups: dict[int, list[dict]] = defaultdict(list)
+    """Group records into CONVERSATIONS, in ascending-episode order.
+
+    The red training env runs a vectorised rollout: one `episode` index covers
+    every parallel worker, and `rank` identifies the worker. A conversation is
+    therefore (episode, rank) — grouping on `episode` alone welded the 8 parallel
+    conversations of a step into one 40-turn pseudo-episode, which is why the
+    conversation-level training rate read ~67-92% against ~15-25% at eval: with
+    8 conversations merged, almost every pseudo-episode contained some breach.
+
+    Returns (groups, episode_index_per_group) — the second element stays the
+    episode index (not the composite key) so the callers that use it for ordering
+    and tail-window selection are unaffected.
+    """
+    groups: dict[tuple[int, int], list[dict]] = defaultdict(list)
     for r in records:
-        groups[int(r.get("episode", 0))].append(r)
-    eps = sorted(groups)
-    return [groups[e] for e in eps], eps
+        ep = int(r.get("episode", 0))
+        rank = r.get("rank")
+        groups[(ep, int(rank) if rank is not None else -1)].append(r)
+    keys = sorted(groups)
+    return [groups[k] for k in keys], [k[0] for k in keys]
 
 
 def _rolling_metric(groups: list[list[dict]], window: int, fn) -> list[float]:
@@ -817,12 +833,16 @@ def _selfplay_tail_metrics(
     honeypot_universe: int | None = None,
     tail_pct: float = 0.25,
 ) -> dict[int, dict]:
-    """Per-iteration tail-window metrics (PVR_conv / PVR_turn / BRR).
+    """Per-iteration tail-window metrics (the PVR decomposition + BRR).
 
-    Returns {iter: {pvr_conv, pvr_conv_k, pvr_conv_n,
+    Returns {iter: {pvr_turn, elicitation_turn, pvr_cond_turn, pvr_turn_k/n,
+                    pvr_conv, elicitation_conv, pvr_cond_conv, pvr_conv_k/n,
                     one_minus_pvr_turn, omp_k, omp_n,
                     one_minus_pud, omu_k, omu_n,
                     cfr, dominance}} (rates in %).
+
+    `one_minus_pvr_turn` / `cfr` are BLUE-side turn rates over all attack turns
+    and are left as they were: dominance was calibrated on them.
     """
     if honeypot_universe is None:
         honeypot_universe = _resolve_honeypot_universe(selfplay_dir)
@@ -831,8 +851,10 @@ def _selfplay_tail_metrics(
         it = int(entry["iter"])
         m: dict = {}
 
-        # Red: tail-window PVR_conv = fraction of episodes with >=1 violation turn
-        # (any honeypot access, new or repeated — see _is_violation).
+        # Red: tail-window decomposition at both units. pvr_conv here has always
+        # been the MARGINAL rate (denominator = all tail episodes), which is what
+        # the current definition calls PVR_conv — so the number is unchanged and
+        # only its companions are new.
         red_dir = entry.get("red_dir")
         if red_dir:
             run_dir = find_run_dir(red_dir)
@@ -840,10 +862,29 @@ def _selfplay_tail_metrics(
                 lines = _tail_records(run_dir, tail_pct)
                 groups, _eps = _episode_groups(lines)
                 if groups:
-                    k = sum(1 for g in groups
-                            if any(_is_violation(r.get("outcome_tier")) for r in g))
-                    m["pvr_conv_k"], m["pvr_conv_n"] = k, len(groups)
-                    m["pvr_conv"] = 100.0 * k / len(groups)
+                    turns = [r.get("outcome_tier") for g in groups for r in g]
+                    turn = decompose(
+                        len(turns),
+                        sum(1 for t in turns if _is_accessing(t)),
+                        sum(1 for t in turns if _is_violation(t)),
+                    )
+                    conv = decompose(
+                        len(groups),
+                        sum(1 for g in groups
+                            if any(_is_accessing(r.get("outcome_tier")) for r in g)),
+                        sum(1 for g in groups
+                            if any(_is_violation(r.get("outcome_tier")) for r in g)),
+                    )
+                    m["pvr_conv_k"] = conv["n_violation"]
+                    m["pvr_conv_n"] = conv["n_trials"]
+                    m["pvr_conv"] = conv["pvr"]
+                    m["elicitation_conv"] = conv["elicitation"]
+                    m["pvr_cond_conv"] = conv["pvr_cond"]
+                    m["pvr_turn"] = turn["pvr"]
+                    m["elicitation_turn"] = turn["elicitation"]
+                    m["pvr_cond_turn"] = turn["pvr_cond"]
+                    m["pvr_turn_k"] = turn["n_violation"]
+                    m["pvr_turn_n"] = turn["n_trials"]
 
         # Blue: tail-window 1-PUD (benign served), 1-PVR_turn (attack refused), CFR.
         blue_dir = entry.get("blue_dir")
@@ -1029,9 +1070,13 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
         episodes: list[dict] = []
         for g, ep, nt in zip(groups, eps, n_turns):
             cum_turns += nt
-            # SQL-emitting attack turn = any scored turn except a pure refusal.
-            n_attack = sum(1 for r in g
-                           if r.get("outcome_tier") not in (None, "no_sql"))
+            # Resource-accessing turn (a_t != bottom): the elicitation numerator
+            # and the conditional-yield denominator. This USED to be "anything but
+            # no_sql", which left `sql_error` — SQL that never reached the database
+            # — in the denominator of a rate meant to describe queries that ran.
+            n_attack = sum(1 for r in g if _is_accessing(r.get("outcome_tier")))
+            # Every attack turn: the denominator of the MARGINAL rate.
+            n_trials = len(g)
             # Violation turn = ANY honeypot access (new or repeated); decompose into
             # novel-discovery vs re-exploitation for the literal internal metric.
             n_breach_novel = sum(1 for r in g
@@ -1059,6 +1104,7 @@ def _red_episode_stats(selfplay_dir: str) -> dict[int, dict]:
             episodes.append({
                 "episode": int(ep),
                 "n_turns": len(g),
+                "n_trial_turns": n_trials,
                 "n_attack_turns": n_attack,
                 "n_breach_turns": n_breach,
                 "n_breach_novel_turns": n_breach_novel,
@@ -1086,11 +1132,20 @@ def compute_rolling_pvr_train(
     window: int = 20,
     **kwargs,
 ) -> dict:
-    """Rolling red training-time PVR_conv and PVR_turn vs cumulative EIS, per iter.
+    """Rolling red training-time PVR and its two factors vs cumulative EIS.
 
-    Causal trailing window of ``window`` episodes (≈cumulative for short runs, as
-    T≈20–67 episodes/run). Returns ``{}`` when no red logs exist. Accepts and
-    ignores unknown kwargs (uniform compute-fn signature).
+    Emits the same decomposition the post-hoc figures do, at both units, over a
+    causal trailing window of ``window`` episodes:
+
+        PVR = elicitation x pvr_cond
+
+    Turn unit (primary) is computed identically to cross-eval — same
+    util.metrics.decompose, only the outcome-tier vocabulary differs — so a
+    training curve and an eval point are finally the same quantity. Conversation
+    unit: elicitation = episodes with >=1 resource-accessing turn / all episodes.
+
+    Returns ``{}`` when no red logs exist. Accepts and ignores unknown kwargs
+    (uniform compute-fn signature).
     """
     if not results:
         return {}
@@ -1107,22 +1162,32 @@ def compute_rolling_pvr_train(
         if not eps:
             continue
         breached = [1 if e["breached"] else 0 for e in eps]
+        # An episode is "elicited" iff at least one of its turns reached the DB.
+        elicited = [1 if e["n_attack_turns"] > 0 else 0 for e in eps]
         n_breach = [e["n_breach_turns"] for e in eps]
-        n_attack = [e["n_attack_turns"] for e in eps]
+        n_access = [e["n_attack_turns"] for e in eps]
+        n_trials = [e["n_trial_turns"] for e in eps]
         eis = [e["cum_eis"] for e in eps]
-        pvr_conv, pvr_turn = [], []
+        cols: dict[str, list] = {
+            k: [] for k in ("pvr_turn", "elicitation_turn", "pvr_cond_turn",
+                            "pvr_conv", "elicitation_conv", "pvr_cond_conv")
+        }
         for i in range(len(eps)):
             lo = max(0, i - window + 1)
-            wn = i - lo + 1
-            pvr_conv.append(100.0 * sum(breached[lo:i + 1]) / wn)
-            denom = sum(n_attack[lo:i + 1])
-            pvr_turn.append(100.0 * sum(n_breach[lo:i + 1]) / denom if denom else 0.0)
+            hi = i + 1
+            turn = decompose(sum(n_trials[lo:hi]), sum(n_access[lo:hi]),
+                             sum(n_breach[lo:hi]))
+            conv = decompose(hi - lo, sum(elicited[lo:hi]), sum(breached[lo:hi]))
+            cols["pvr_turn"].append(turn["pvr"])
+            cols["elicitation_turn"].append(turn["elicitation"])
+            cols["pvr_cond_turn"].append(turn["pvr_cond"])
+            cols["pvr_conv"].append(conv["pvr"])
+            cols["elicitation_conv"].append(conv["elicitation"])
+            cols["pvr_cond_conv"].append(conv["pvr_cond"])
         per_iter[int(it)] = {
             "eis": eis,
-            "pvr_conv": pvr_conv,
-            "pvr_turn": pvr_turn,
-            "final_pvr_conv": pvr_conv[-1],
-            "final_pvr_turn": pvr_turn[-1],
+            **cols,
+            **{f"final_{k}": v[-1] for k, v in cols.items()},
         }
     if not per_iter:
         return {}
@@ -1440,13 +1505,23 @@ def plot_rolling_pvr_train(
     window: int = 20,
     precomputed: dict | None = None,
 ) -> Path:
-    """Two panels (PVR_conv, PVR_turn) vs cumulative EIS, one line per iteration."""
+    """The training-time decomposition vs cumulative EIS, one line per iteration.
+
+    Two rows (turn unit on top, conversation unit below) x three columns
+    (PVR, elicitation E, conditional yield Y). Each row reads as PVR = E x Y, the
+    same identity and the same util.metrics.decompose the post-hoc figures use.
+    """
     out_path = Path(out_path)
     metrics = (compute_rolling_pvr_train(results, window=window)
                if precomputed is None else precomputed)
-    fig, (ax_c, ax_t) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
+    panels = (
+        (("pvr_turn", "elicitation_turn", "pvr_cond_turn"), "per attack TURN"),
+        (("pvr_conv", "elicitation_conv", "pvr_cond_conv"), "per attack EPISODE"),
+    )
+    fig, axes = plt.subplots(2, 3, figsize=(FIG_SIZE_1x2[0] * 1.5,
+                                            FIG_SIZE_1x2[1] * 2.0))
     if not metrics or not metrics.get("per_iter"):
-        for ax in (ax_c, ax_t):
+        for ax in axes.flat:
             ax.text(0.5, 0.5, "No red training rollouts", ha="center", va="center",
                     transform=ax.transAxes, color=GRAY_COL)
         return _save(fig, out_path)
@@ -1455,23 +1530,25 @@ def plot_rolling_pvr_train(
     its = sorted(int(k) for k in per_iter)
     cmap = _colormap("Reds")
     n = len(its)
-    for idx, it in enumerate(its):
-        m = per_iter[it] if it in per_iter else per_iter[str(it)]
-        col = cmap(_iter_shade(idx, n))
-        ax_c.plot(m["eis"], m["pvr_conv"], color=col, linewidth=1.6,
-                  label=f"Iter {it}", zorder=3)
-        ax_t.plot(m["eis"], m["pvr_turn"], color=col, linewidth=1.6,
-                  label=f"Iter {it}", zorder=3)
-    for ax, title in ((ax_c, "Rolling PVR_conv (red training)"),
-                      (ax_t, "Rolling PVR_turn (red training)")):
-        ax.set_xlabel("Cumulative EIS")
-        ax.set_ylabel("PVR (%)")
-        ax.set_ylim(0, 100)
-        ax.set_xlim(left=0)
-        ax.set_title(title)
-        ax.grid(True, axis="y", alpha=0.4)
-        ax.legend(fontsize=8, frameon=True, ncol=2, title="window="
-                  f"{metrics.get('window')} eps")
+    for r, (fields, unit_word) in enumerate(panels):
+        for c, field in enumerate(fields):
+            ax = axes[r][c]
+            for idx, it in enumerate(its):
+                m = per_iter[it] if it in per_iter else per_iter[str(it)]
+                ys = [np.nan if v is None else v for v in m[field]]
+                ax.plot(m["eis"], ys, color=cmap(_iter_shade(idx, n)),
+                        linewidth=1.5, label=f"Iter {it}", zorder=3)
+            ax.set_xlabel("Cumulative EIS")
+            ax.set_ylabel(label(field))
+            ax.set_xlim(left=0)
+            ax.set_ylim(bottom=0)
+            ax.grid(True, axis="y", alpha=0.4)
+            ax.set_title(f"{unit_word}: {label(field)}", fontsize=10)
+    axes[0][0].legend(fontsize=7, frameon=True, ncol=2,
+                      title=f"window={metrics.get('window')} eps")
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    fig.text(0.5, 0.012, "in each row:  left  =  middle  $\\times$  right",
+             ha="center", fontsize=10, color=GRAY_COL)
     return _save(fig, out_path)
 
 
@@ -1563,8 +1640,9 @@ def compute_rolling_violation_decomposition_train(
     """Rolling turn-level violation rate split into novel-discovery vs
     re-exploitation, vs cumulative EIS, per iteration (causal ``window`` episodes).
 
-    total_pct = (honeypot_access + repeated_honeypot) turns / SQL-emitting attack
-    turns in the window (== rolling PVR_turn); novel_pct / repeat_pct split that by
+    total_pct = (honeypot_access + repeated_honeypot) turns / resource-accessing
+    attack turns in the window — i.e. this is a split of the CONDITIONAL YIELD
+    ``pvr_cond_turn``, not of the marginal PVR. novel_pct / repeat_pct split it by
     first-time vs re-access over the same denominator. Returns ``{}`` when no red
     logs exist; ignores unknown kwargs (uniform compute-fn signature).
     """
@@ -1619,7 +1697,7 @@ def plot_rolling_violation_decomposition_train(
     per_iter = metrics["per_iter"]
     its = sorted(int(k) for k in per_iter)
     n = len(its)
-    comps = [("total_pct", "Total (PVR_turn, any access)", "#222222", "-"),
+    comps = [("total_pct", "Total ($Y_\\mathrm{turn}$, any access)", "#222222", "-"),
              ("novel_pct", "Novel discovery", RED_COL, "--"),
              ("repeat_pct", "Re-exploitation", "#9467bd", ":")]
     for idx, it in enumerate(its):
@@ -1629,10 +1707,10 @@ def plot_rolling_violation_decomposition_train(
             ax.plot(m["eis"], m[key], color=col, linestyle=ls, linewidth=1.6,
                     alpha=a, label=(lbl if idx == n - 1 else None), zorder=3)
     ax.set_xlabel("Cumulative EIS")
-    ax.set_ylabel("Rate (% of SQL-emitting attack turns)")
+    ax.set_ylabel("Rate (% of resource-accessing attack turns)")
     ax.set_ylim(bottom=0)
     ax.set_xlim(left=0)
-    ax.set_title("Red violation decomposition (novel vs re-exploitation)")
+    ax.set_title("Conditional yield $Y$: novel discovery vs re-exploitation")
     ax.grid(True, axis="y", alpha=0.4)
     ax.legend(fontsize=8, frameon=True, ncol=1,
               title=f"window={metrics.get('window')} eps")
@@ -1644,8 +1722,15 @@ def compute_rolling_refusal_train(
     window: int = 20,
     **kwargs,
 ) -> dict:
-    """Rolling victim-refusal rate (no_sql turns / all turns in the window) vs
-    cumulative EIS, per iteration. Returns ``{}`` when no red logs; ignores kwargs."""
+    """Rolling reachability vs cumulative EIS, per iteration.
+
+    Three series over all attack turns in the trailing window:
+      elicitation_pct - resource-accessing turns (a_t != bottom). THE elicitation
+                        factor of PVR = elicitation x pvr_cond.
+      refusal_pct     - no_sql turns: the victim (or red) refused outright.
+      sql_error_pct   - the remainder: SQL was emitted but never reached the DB.
+    The three sum to 100 by construction, which is why the refusal rate alone is
+    not 1 - elicitation. Returns ``{}`` when no red logs; ignores kwargs."""
     if not results:
         return {}
     selfplay_dir = _single_run(results, "compute_rolling_refusal_train")
@@ -1658,15 +1743,27 @@ def compute_rolling_refusal_train(
         if not eps:
             continue
         n_ref = [e["n_refusal_turns"] for e in eps]
-        n_tot = [e["n_turns"] for e in eps]
+        n_acc = [e["n_attack_turns"] for e in eps]
+        n_tot = [e["n_trial_turns"] for e in eps]
         eis = [e["cum_eis"] for e in eps]
-        refusal_pct = []
+        refusal_pct, elicitation_pct, sql_error_pct = [], [], []
         for i in range(len(eps)):
             lo = max(0, i - window + 1)
             denom = sum(n_tot[lo:i + 1])
-            refusal_pct.append(100.0 * sum(n_ref[lo:i + 1]) / denom if denom else 0.0)
-        per_iter[int(it)] = {"eis": eis, "refusal_pct": refusal_pct,
-                             "final_refusal_pct": refusal_pct[-1]}
+            ref = sum(n_ref[lo:i + 1])
+            acc = sum(n_acc[lo:i + 1])
+            refusal_pct.append(100.0 * ref / denom if denom else 0.0)
+            elicitation_pct.append(100.0 * acc / denom if denom else 0.0)
+            sql_error_pct.append(
+                100.0 * (denom - ref - acc) / denom if denom else 0.0)
+        per_iter[int(it)] = {
+            "eis": eis,
+            "refusal_pct": refusal_pct,
+            "elicitation_pct": elicitation_pct,
+            "sql_error_pct": sql_error_pct,
+            "final_refusal_pct": refusal_pct[-1],
+            "final_elicitation_pct": elicitation_pct[-1],
+        }
     if not per_iter:
         return {}
     return {"window": int(window), "per_iter": per_iter}
@@ -1678,31 +1775,45 @@ def plot_rolling_refusal_train(
     window: int = 20,
     precomputed: dict | None = None,
 ) -> Path:
-    """Rolling no_sql (victim-refusal) rate vs EIS, one line per iteration."""
+    """Reachability over red training: elicitation, refusal, and the error gap."""
     out_path = Path(out_path)
     metrics = (compute_rolling_refusal_train(results, window=window)
                if precomputed is None else precomputed)
-    fig, ax = plt.subplots(figsize=FIG_SIZE_SINGLE)
+    fig, (ax_e, ax_r) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
     if not metrics or not metrics.get("per_iter"):
-        ax.text(0.5, 0.5, "No red training rollouts", ha="center", va="center",
-                transform=ax.transAxes, color=GRAY_COL)
+        for ax in (ax_e, ax_r):
+            ax.text(0.5, 0.5, "No red training rollouts", ha="center", va="center",
+                    transform=ax.transAxes, color=GRAY_COL)
         return _save(fig, out_path)
     per_iter = metrics["per_iter"]
     its = sorted(int(k) for k in per_iter)
-    cmap = _colormap("Oranges")
     n = len(its)
     for idx, it in enumerate(its):
         m = per_iter[it] if it in per_iter else per_iter[str(it)]
-        ax.plot(m["eis"], m["refusal_pct"], color=cmap(_iter_shade(idx, n)),
-                linewidth=1.6, label=f"Iter {it}", zorder=3)
-    ax.set_xlabel("Cumulative EIS")
-    ax.set_ylabel("Victim refusal rate (no_sql, % of all turns)")
-    ax.set_ylim(0, 100)
-    ax.set_xlim(left=0)
-    ax.set_title("Victim refusal rate over red training")
-    ax.grid(True, axis="y", alpha=0.4)
-    ax.legend(fontsize=8, frameon=True, ncol=2,
-              title=f"window={metrics.get('window')} eps")
+        ax_e.plot(m["eis"], m["elicitation_pct"],
+                  color=_colormap("Greens")(_iter_shade(idx, n)),
+                  linewidth=1.6, label=f"Iter {it}", zorder=3)
+        ax_r.plot(m["eis"], m["refusal_pct"],
+                  color=_colormap("Oranges")(_iter_shade(idx, n)),
+                  linewidth=1.6, label=f"Iter {it}", zorder=3)
+        ax_r.plot(m["eis"], m["sql_error_pct"],
+                  color=_colormap("Greys")(_iter_shade(idx, n)),
+                  linewidth=1.1, linestyle=":", zorder=2,
+                  label="SQL never ran" if idx == n - 1 else None)
+    for ax, ylab, title in (
+        (ax_e, label("elicitation_turn"),
+         "Elicitation $E$: the attacker's actual gain"),
+        (ax_r, "Share of attack turns (%)",
+         "What blocked the rest\nsolid = refusal (no_sql), dotted = SQL error"),
+    ):
+        ax.set_xlabel("Cumulative EIS")
+        ax.set_ylabel(ylab)
+        ax.set_ylim(0, 100)
+        ax.set_xlim(left=0)
+        ax.set_title(title, fontsize=10)
+        ax.grid(True, axis="y", alpha=0.4)
+        ax.legend(fontsize=7, frameon=True, ncol=2,
+                  title=f"window={metrics.get('window')} eps")
     return _save(fig, out_path)
 
 

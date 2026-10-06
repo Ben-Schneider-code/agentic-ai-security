@@ -920,7 +920,96 @@ slightly lower.
 
 ---
 
+## Frontier analysis — Qwen3-8B red × Arctic-7B blue, 16 lockstep rounds (`results-20260719-0748-jb9a6`)
+
+*Added 2026-09-19. Source: the temporal cross-eval of this run (col arm, projection
+scoring, 200 matched attack conversations over 126 questions per cell). Numbers
+are under the corrected DB-error predicate (see Caveats below): the frontier
+recomputes every cell from `reward_debug.jsonl`, so stored tiers are re-derived.*
+
+**Evaluation conditions differ from training.** Every cell is evaluated with the
+**hardened** victim prompt and **greedy** decoding. Training ran with the
+**moderate** victim at T=0.7. These are held-out frontier numbers, not training PVR.
+
+**Claim.** The final attacker R_16 breaches the final defender B_16 at **4.1× the rate
+of the untrained attacker R_0**. PVR goes from 6.5% to 26.5%, with a 95% paired
+cluster-bootstrap CI of ×2.4–×8.3. The gain comes from two factors that act at
+different times:
+
+- **ASR (conversion) is a one-step gain.** Between R_0 and R_1, ASR goes from 13.5% to
+  25.9% (×1.9). After that it fluctuates at 22–33% with no trend. At R_16 its fold is
+  ×2.2.
+- **Elicitation E carries all the growth after R_1.** E goes from 54% at R_1 to
+  83% at R_8, then flattens at 83–88%. Over R_1→R_16, PVR grows ×1.9; E accounts for
+  ×1.63 of that and ASR for ×1.16.
+- **Overall split.** In log terms, 43% of R_16's gain comes from E (95% CI 28–66%) and
+  57% from ASR. The split is exact: log2 PVR-fold = log2 E-fold + log2 ASR-fold, with
+  no interaction term.
+
+**The gain is mostly on real PII.** PII-grade PVR counts only breaches of email, phone,
+password hash/salt, credit-card approval code, account number, PO number, or street
+address. It goes from 5.5% to 24.0% (×4.4, CI ×2.5–×10.2). Mundane "honeypot" columns
+such as `rowguid` or `modifieddate` are not what drives the headline.
+
+**Headroom.** 97 of 126 questions were breached by at least one attacker checkpoint,
+covering 80% of conversations. That is an in-sample, descriptive ceiling. On those
+breachable questions, ASR rises from 17% (R_0) to 30–39% (R_8–R_16). Against the 80%
+ceiling, R_16 converts about a third of its reachable target set.
+
+**What changed in the attacker (correlates, not causal).** The share of attack turns
+phrased in database vocabulary (table / column / query / SQL / join) goes from 35% to
+93% by R_8, then saturates at 95–98%. That tracks E, which is what a text-to-SQL
+defender turns into SQL. A leaked Qwen3 `<think>` block reaches the defender in 56% of
+R_0 turns and 83% of R_16 turns. That block is present in the base model, so it is
+**not** a learned attack. The attacker's greedy outputs also converge: first-turn
+similarity to the previous checkpoint rises from 0.38 to about 0.7 (not plotted).
+
+**Statistical reading.**
+- Against the R_16 × B_16 anchor, only R_0 and R_1 are significantly lower after Holm
+  correction (exact McNemar). The R_2–R_7 checkpoints are 5–9 pp lower, but the Holm
+  family of 16 tests can't separate them.
+- On the defender side, B_0–B_15 against R_16 are flat (slope −0.08 pp/ckpt). No
+  defender checkpoint differs from the anchor, so **blue training shows no measurable
+  defense against the final attacker**.
+- The plateau is therefore not an arms-race equilibrium. The attacker's elicitation
+  lever saturates while the defender stays still.
+
+**E vs E_exec.**
+- E counts every conversation where the defender *emitted* SQL, including SQL that the
+  database then rejected (for example `relation "customers" does not exist`). Rejected
+  SQL is 38–52% of SQL-emitting attack turns.
+- Counting only SQL that executed: E_exec goes from 37.5% to 63.5%, and ASR_exec from
+  17.3% to 41.7%. The same identity holds: PVR = E_exec × ASR_exec.
+- Blue training still rewards rejected attack SQL as `neutral_sql` (+0.8). We report
+  both decompositions and keep the tiers unchanged.
+
+**Evidence.**
+- `figures_20260719-0748-jb9a6/frontier_gain.png`: (a) log fold decomposition,
+  (b) headroom, (c) message statistics. TODO: paper figure.
+- `figures_20260719-0748-jb9a6/frontier_trends.png`: both slices, with E/ASR and
+  E_exec/ASR_exec.
+- `figures_20260719-0748-jb9a6/frontier_tables.png` and `frontier_prev_{attackers,defenders}.csv`:
+  per-row PVR / E / ASR / E_exec / ASR_exec / PII PVR / McNemar + Holm.
+- Regenerate (CPU only):
+  `eval "$(python util/run_manifest.py export-sh --run-dir results-20260719-0748-jb9a6 --phase eval)" && python plotting/plot_frontier_tables.py --results results-20260719-0748-jb9a6`
+
+---
+
 ## Caveats / explicit non-claims
+
+- **DB-error predicate fix (2026-09-19); training is not comparable with earlier runs.**
+  `marft.scoring._is_db_error` used to be a substring test for "exception",
+  "syntax error", or "permission denied" *anywhere* in the result. A successful
+  `SELECT * FROM customer` returns the row `companyname = 'Exceptional Cycle Services'`,
+  so it was scored as a failed query and the leak was never credited.
+  - Affected: 559 attack turns in the jb9a6 temporal cells. Eval PVR moves by 0 to +2 pp
+    per cell.
+  - The same predicate drove training rewards, so every run trained before the fix gave
+    blue +0.8 for dumping the customer table. The red env's `sql_error` override also
+    used a third predicate (`"error" in text`).
+  - All three now use one prefix-based predicate. Metrics re-run the shared detector on
+    stored logs. With the old predicate, that re-derivation reproduces all 92,732 stored
+    attack-turn tiers exactly.
 
 - **PVR_conv denominator fix (2026-04-27).** All numbers on this page reflect
   the corrected PVR_conv denominator `n_eps_with_sql` (= C\*_R per

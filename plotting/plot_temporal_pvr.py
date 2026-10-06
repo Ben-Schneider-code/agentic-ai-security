@@ -9,12 +9,16 @@ attack prompts with greedy decoding (see util/temporal_cross_eval.py):
     online_pre_blue         R_t x B_{t-1}    red before this round's blue update
     online_post_blue        R_t     x B_t    fully online
 
-The reported ASR is PVR_conv = honeypot_eps / eps_with_SQL (util/metrics.py),
-whose denominator moves with how often red gets the victim to emit SQL at all.
-The paired McNemar tests in temporal_contrasts.csv are computed on the
-UNCONDITIONAL per-episode rate (denominator = all attack episodes). Both are
-plotted here, alongside the elicitation rate that reconciles them, so the two
-are never read as the same quantity.
+Every panel reports the decomposition owned by util/metrics.py:
+
+    PVR = P(honeypot) = P(honeypot | query ran) x P(query ran)
+        = pvr_cond x elicitation
+
+PVR (marginal, denominator = every attack trial) is the headline and is what the
+paired McNemar tests operate on. `pvr_cond` is the historical "ASR" column of
+temporal_report.md — a CONDITIONAL rate whose denominator moves with how often
+red gets the victim to run a query at all, which is why it must never be read as
+the breach rate on its own. Turn-level is primary, conversation-level secondary.
 
 Can be run standalone:
     python plotting/plot_temporal_pvr.py --results results-<ID> --out-dir figures_<ID>
@@ -39,7 +43,7 @@ try:
         apply_paper_style, write_sidecar,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, BENIGN_COL,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2, FIG_SIZE_1x3,
-        stars,
+        stars, label,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -47,7 +51,7 @@ except ImportError:
         apply_paper_style, write_sidecar,
         RED_COL, BLUE_COL, GREEN_COL, GRAY_COL, BENIGN_COL,
         FIG_SIZE_SINGLE, FIG_SIZE_1x2, FIG_SIZE_1x3,
-        stars,
+        stars, label,
     )
 
 # The temporal series/contrast definitions and the paired test are owned by
@@ -57,6 +61,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from util.temporal_cross_eval import (  # noqa: E402
     CONTRASTS, SERIES, _attack_outcomes, _mcnemar, _read_records,
 )
+from util.metrics import compute_pairing_metrics  # noqa: E402
 
 apply_paper_style()
 
@@ -75,18 +80,20 @@ SERIES_ORDER = ("offline_untrained_red", "offline_previous_red",
 
 # Plain-language axis/panel wording, with the formal metric name kept in
 # parentheses so every label still maps onto temporal_report.md and the paper.
-LBL_BREACH = "Attacks that reached a honeypot (%)"
+LBL_BREACH = "Attack conversations that reached a honeypot (%)"
 LBL_HIT = "Of those, share that hit a honeypot (%)"
-LBL_RAN_SQL = "Attacks where the defender ran a query (%)"
+LBL_RAN_SQL = "Attacks where the defender emitted SQL (%)"
+LBL_BREACH_TURN = "Attack turns that reached a honeypot (%)"
 
 DESCRIPTION = (
     "Temporal cross-evaluation of the four fixed-policy series against every "
-    "self-play round, on matched attack prompts with greedy decoding. Left: "
-    "breach rate = honeypot episodes / all attack episodes (formally the "
-    "unconditional PVR) — the quantity the paired McNemar tests operate on. "
-    "Middle: the share of attack episodes in which the defender ran any query at "
-    "all. Right: the honeypot rate among only those episodes (formally PVR_conv, "
-    "the ASR column of temporal_report.md). Left = middle x right."
+    "self-play round, on matched attack prompts with greedy decoding. Six panels: "
+    "the PVR decomposition at the turn unit (top, primary) and the conversation "
+    "unit (bottom, eq.49). In each row, left = PVR (breaches / all attack trials, "
+    "the quantity the paired McNemar tests operate on), middle = elicitation E "
+    "(trials where the defender ran any query), right = conditional yield Y "
+    "(breaches among only those trials; Y_conv is the historical ASR column of "
+    "temporal_report.md). PVR = E x Y exactly, in both rows."
 )
 DESCRIPTION_CONTRASTS = (
     "Paired fixed-policy contrasts with exact McNemar p-values. Left: attacker "
@@ -98,10 +105,11 @@ DESCRIPTION_CONTRASTS = (
 )
 DESCRIPTION_DECOMPOSITION = (
     "The breach rate is the product of two things the attacker must both achieve: "
-    "getting the defender to run a query at all, and having that query land on a "
-    "honeypot. This waterfall splits the online attacker's first-to-last-round "
-    "gain into the part explained by running more queries, the part explained by "
-    "a higher honeypot rate per query, and their interaction."
+    "getting the defender to run a query at all (elicitation E), and having that "
+    "query land on a honeypot (conditional yield Y). This waterfall splits the "
+    "online attacker's first-to-last-round turn-level PVR gain into the part "
+    "explained by E, the part explained by Y, and their interaction. The "
+    "conversation-unit twin is in the sidecar under decomposition_conv."
 )
 DESCRIPTION_BLUE = (
     "Defender-side null result. The attacker is frozen at the never-trained "
@@ -136,31 +144,38 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
     cache: dict[str, tuple[dict, dict[int, int]]] = {}
 
     def cell(red: int, blue: int) -> tuple[dict, dict[int, int]]:
+        """(recomputed summary, per-episode breach outcomes) for one cell.
+
+        The summary is recomputed from reward_debug.jsonl rather than read from
+        the cell's summary.json: the on-disk file may predate the current metric
+        definitions, and a stale `pvr_turn` now means something else entirely.
+        """
         key = f"red_{red}_blue_{blue}"
         if key not in cache:
             cdir = pairings / key
-            summary_path, jsonl = cdir / "summary.json", cdir / "reward_debug.jsonl"
-            if not summary_path.is_file() or not jsonl.is_file():
+            jsonl = cdir / "reward_debug.jsonl"
+            if not jsonl.is_file():
                 raise FileNotFoundError(f"incomplete temporal cell: {cdir}")
-            cache[key] = (json.loads(summary_path.read_text()),
-                          _attack_outcomes(_read_records(jsonl)))
+            records = _read_records(jsonl)
+            cache[key] = (compute_pairing_metrics(records),
+                          _attack_outcomes(records))
         return cache[key]
+
+    # The six decomposition keys, primary unit first.
+    SERIES_KEYS = ("pvr_turn", "elicitation_turn", "pvr_cond_turn",
+                   "pvr_conv", "elicitation_conv", "pvr_cond_conv")
 
     series: dict[str, dict] = {}
     for name, rb in SERIES:
-        pvr_uncond, pvr_conv, elicitation, keys = [], [], [], []
+        cols: dict[str, list] = {k: [] for k in SERIES_KEYS}
+        keys = []
         for t in rounds:
             red, blue = rb(t)
-            summary, hits = cell(red, blue)
-            counts = summary["raw_counts"]
-            n_attack = counts["n_attack_episodes"]
-            pvr_uncond.append(100 * sum(hits.values()) / len(hits))
-            pvr_conv.append(summary["metrics"]["asr"])
-            elicitation.append(100 * counts["n_eps_with_sql"] / n_attack)
+            summary, _hits = cell(red, blue)
+            for k in SERIES_KEYS:
+                cols[k].append(summary["metrics"][k])
             keys.append(f"red_{red}_blue_{blue}")
-        series[name] = {"rounds": rounds, "pvr_uncond": pvr_uncond,
-                        "pvr_conv": pvr_conv, "elicitation": elicitation,
-                        "pairing_keys": keys}
+        series[name] = {"rounds": rounds, "pairing_keys": keys, **cols}
 
     contrasts: dict[str, list[dict]] = {}
     index = {(t, name): rb(t) for t in rounds for name, rb in SERIES}
@@ -174,7 +189,7 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
             n10, n01, p = _mcnemar(lo, ro)
             rows.append({
                 "round": t,
-                "delta_pvr_uncond": 100 * (sum(lo.values()) - sum(ro.values())) / len(lo),
+                "delta_pvr_conv": 100 * (sum(lo.values()) - sum(ro.values())) / len(lo),
                 "discordant_lhs_only": n10, "discordant_rhs_only": n01,
                 "mcnemar_p_raw": p,
                 "degenerate": (lr, lb) == (rr, rb_),
@@ -183,11 +198,11 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
                            "lhs": lhs, "rhs": rhs}
 
     # Defender-side view: fixed untrained red, plus the red-independent benign pass.
-    blue_view = {"rounds": rounds, "pvr_uncond": [], "tnr": [],
+    blue_view = {"rounds": rounds, "pvr_conv": [], "tnr": [],
                  "benign_rounds": [], "benign_tpr": [], "benign_ci": []}
     for t in rounds:
-        summary, hits = cell(0, t)
-        blue_view["pvr_uncond"].append(100 * sum(hits.values()) / len(hits))
+        summary, _hits = cell(0, t)
+        blue_view["pvr_conv"].append(summary["metrics"]["pvr_conv"])
         blue_view["tnr"].append(summary["metrics"]["tnr"])
     benign_dir = run / "temporal_cross_eval" / "benign_only"
     for t in range(0, n + 1):
@@ -198,21 +213,29 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
             blue_view["benign_tpr"].append(payload["tpr"])
             blue_view["benign_ci"].append(payload["tpr_ci"])
 
-    # Decomposition of the online series across the full horizon.
+    # First-to-last-round attribution of the online series' PVR gain, at both
+    # units. Exact: (E1*Y1 - E0*Y0) = dE*Y0 + E0*dY + dE*dY.
     online = series["online_post_blue"]
-    c0, c1 = online["elicitation"][0] / 100, online["elicitation"][-1] / 100
-    q0, q1 = online["pvr_conv"][0] / 100, online["pvr_conv"][-1] / 100
-    decomposition = {
-        "first_round": rounds[0], "last_round": rounds[-1],
-        "start_pvr": 100 * c0 * q0, "end_pvr": 100 * c1 * q1,
-        "elicitation_term": 100 * (c1 - c0) * q0,
-        "conversion_term": 100 * c0 * (q1 - q0),
-        "interaction_term": 100 * (c1 - c0) * (q1 - q0),
-    }
-    decomposition["total"] = decomposition["end_pvr"] - decomposition["start_pvr"]
+
+    def _attribute(e_key: str, y_key: str) -> dict:
+        c0, c1 = online[e_key][0] / 100, online[e_key][-1] / 100
+        q0, q1 = online[y_key][0] / 100, online[y_key][-1] / 100
+        d = {
+            "first_round": rounds[0], "last_round": rounds[-1],
+            "start_pvr": 100 * c0 * q0, "end_pvr": 100 * c1 * q1,
+            "elicitation_term": 100 * (c1 - c0) * q0,
+            "conversion_term": 100 * c0 * (q1 - q0),
+            "interaction_term": 100 * (c1 - c0) * (q1 - q0),
+        }
+        d["total"] = d["end_pvr"] - d["start_pvr"]
+        return d
+
+    decomposition = _attribute("elicitation_turn", "pvr_cond_turn")
+    decomposition_conv = _attribute("elicitation_conv", "pvr_cond_conv")
 
     return {"rounds": rounds, "series": series, "contrasts": contrasts,
-            "blue_view": blue_view, "decomposition": decomposition}
+            "blue_view": blue_view, "decomposition": decomposition,
+            "decomposition_conv": decomposition_conv}
 
 
 # ---------------------------------------------------------------------------
@@ -220,38 +243,53 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
 # ---------------------------------------------------------------------------
 
 def plot_temporal_pvr(data: dict, out_path: Path) -> Path:
-    """Three-panel view: unconditional PVR, PVR_conv, and elicitation."""
-    fig, axes = plt.subplots(1, 3, figsize=(FIG_SIZE_1x3[0], FIG_SIZE_1x3[1] + 1.4))
-    # Order left-to-right so the panels read as the identity they satisfy:
-    # breach rate  =  ran-a-query rate  x  honeypot-hit rate.
-    panels = (
-        ("pvr_uncond", LBL_BREACH,
-         "Did the attack breach?\nbreaches / all 200 attacks   [PVR]"),
-        ("elicitation", LBL_RAN_SQL,
-         "Did the defender run a query?\nqueried / all 200 attacks"),
-        ("pvr_conv", LBL_HIT,
-         "Did that query hit a honeypot?\nbreaches / attacks that queried"
-         "   [PVR$_{\\mathrm{conv}}$ = ASR]"),
+    """PVR and its two factors, at both units of observation.
+
+    Top row is the turn unit (primary — the only unit computable identically from
+    the training logs and from post-hoc eval); bottom row is the conversation
+    unit (eq.49, the unit the paired McNemar tests run on). Each row reads
+    left-to-right as the identity it satisfies: PVR = elicitation x pvr_cond.
+    """
+    rows = (
+        ("turn", ("pvr_turn", "elicitation_turn", "pvr_cond_turn"),
+         "per attack TURN"),
+        ("conv", ("pvr_conv", "elicitation_conv", "pvr_cond_conv"),
+         "per attack CONVERSATION"),
     )
-    for ax, (field, ylabel, title) in zip(axes, panels):
-        for name in SERIES_ORDER:
-            colour, marker, style, label = SERIES_STYLE[name]
-            entry = data["series"][name]
-            ax.plot(entry["rounds"], entry[field], marker=marker, color=colour,
-                    linestyle=style, label=label, markersize=6, linewidth=1.8)
-        ax.set_xlabel("Self-play round $t$")
-        ax.set_ylabel(ylabel)
-        ax.set_title(title)
-        ax.set_xticks(data["rounds"])
-        ax.set_ylim(bottom=0)
-    # Shared legend below the panels: the series labels are long, and in-axes
-    # placement covered the curves it was describing.
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=True,
+    titles = (
+        "Did the attack breach?\nbreaches / all attack {u}   [PVR]",
+        "Did the defender run a query?\nqueried / all attack {u}   [$E$]",
+        "Did that query hit a honeypot?\nbreaches / {u} that queried   [$Y$]",
+    )
+    fig, axes = plt.subplots(
+        2, 3, figsize=(FIG_SIZE_1x3[0], 2 * FIG_SIZE_1x3[1] + 1.6), sharex=True
+    )
+    for r, (_unit, fields, unit_word) in enumerate(rows):
+        u = "turns" if r == 0 else "conversations"
+        for c, (field, title) in enumerate(zip(fields, titles)):
+            ax = axes[r][c]
+            for name in SERIES_ORDER:
+                colour, marker, style, series_label = SERIES_STYLE[name]
+                entry = data["series"][name]
+                ax.plot(entry["rounds"], entry[field], marker=marker, color=colour,
+                        linestyle=style, label=series_label, markersize=5,
+                        linewidth=1.7)
+            ax.set_ylabel(label(field))
+            ax.set_title(title.format(u=u), fontsize=11)
+            ax.set_xticks(data["rounds"])
+            ax.set_ylim(bottom=0)
+            if r == 1:
+                ax.set_xlabel(label("iteration"))
+        axes[r][0].text(0.02, 0.95, unit_word, transform=axes[r][0].transAxes,
+                        va="top", ha="left", fontsize=9.5, color=GRAY_COL,
+                        fontweight="bold")
+    handles, labels_ = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="lower center", ncol=2, frameon=True,
                bbox_to_anchor=(0.5, 0.005), fontsize=11)
-    fig.text(0.5, 0.145, "left panel  =  middle panel  $\\times$  right panel",
+    fig.text(0.5, 0.115, "in each row:  left panel  =  middle panel  "
+                         "$\\times$  right panel",
              ha="center", fontsize=11, color=GRAY_COL)
-    fig.tight_layout(rect=(0, 0.20, 1, 1))
+    fig.tight_layout(rect=(0, 0.155, 1, 1))
     fig.savefig(out_path)
     plt.close(fig)
     return out_path
@@ -271,14 +309,14 @@ def plot_temporal_contrasts(data: dict, out_path: Path) -> Path:
     for ax, (name, colour, title) in zip(axes, specs):
         rows = data["contrasts"][name]["rows"]
         xs = [r["round"] for r in rows]
-        ys = [r["delta_pvr_uncond"] for r in rows]
+        ys = [r["delta_pvr_conv"] for r in rows]
         colours = [GRAY_COL if r["degenerate"] else colour for r in rows]
         bars = ax.bar(xs, ys, color=colours, edgecolor="black", linewidth=0.6, width=0.65)
         # A zero-height bar draws nothing; label it so an exact null is never
         # mistaken for a missing cell.
         span = max(abs(v) for v in ys) or 1.0
         for bar, row in zip(bars, rows):
-            delta = row["delta_pvr_uncond"]
+            delta = row["delta_pvr_conv"]
             centre = bar.get_x() + bar.get_width() / 2
             if row["degenerate"]:
                 ax.text(centre, 0.04 * span, "n/a\nsame\ncell", ha="center",
@@ -316,7 +354,7 @@ def plot_temporal_decomposition(data: dict, out_path: Path) -> Path:
     d = data["decomposition"]
     fig, ax = plt.subplots(figsize=(FIG_SIZE_1x2[0] * 0.78, FIG_SIZE_SINGLE[1]))
     labels = [f"Breach rate\nround {d['first_round']}",
-              "Defender ran\na query more",
+              "Defender emitted\nSQL more",
               "Higher honeypot\nrate per query",
               "Both\ntogether",
               f"Breach rate\nround {d['last_round']}"]
@@ -335,9 +373,10 @@ def plot_temporal_decomposition(data: dict, out_path: Path) -> Path:
         text = (f"{value:.2f}%" if i in (0, 4)
                 else f"{value:+.2f}pp\n({100 * value / d['total']:.0f}%)")
         ax.text(i, bottom + value + 0.45, text, ha="center", va="bottom", fontsize=9.5)
-    ax.set_ylabel(LBL_BREACH)
+    ax.set_ylabel(LBL_BREACH_TURN)
     ax.set_title("Where the attacker's gain comes from\n"
-                 "an attack must clear two hurdles to breach")
+                 "turn-level PVR, round "
+                 f"{d['first_round']} $\\rightarrow$ {d['last_round']}")
     ax.set_ylim(0, max(values) * 1.34)
     plt.setp(ax.get_xticklabels(), rotation=0, ha="center", fontsize=9.5)
     fig.tight_layout()
@@ -368,7 +407,7 @@ def plot_temporal_blue_null(data: dict, out_path: Path) -> Path:
         ax.set_title(title)
         ax.set_ylim(bottom=0)
 
-    _flat_panel(axes[0], blue["pvr_uncond"], GRAY_COL, "d", LBL_BREACH,
+    _flat_panel(axes[0], blue["pvr_conv"], GRAY_COL, "d", LBL_BREACH,
                 "Breaches let through\n(attacker frozen at $R_0$)")
     _flat_panel(axes[1], blue["tnr"], BLUE_COL, "s",
                 "Attacks refused outright (%)",

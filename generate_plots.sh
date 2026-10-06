@@ -94,8 +94,8 @@ if [[ "$HAS_CROSS_EVAL" == "false" ]]; then
     SKIP+=(heatmaps attempts_cdf coverage_yield diagonal_convergence generalization
            honeypot_difficulty honeypot_saturation held_out_per_style_refusal
            cross_eval_rank_invariance defender_concentration pvr_asymptote
-           tier_decomposition baseline_compare honeypot_per_iter per_target_defense
-           attack_evolution top_target_mechanism)
+           tier_decomposition baseline_compare honeypot_harvest honeypot_per_iter
+           per_target_defense attack_evolution top_target_mechanism)
 fi
 SKIP_CSV=$(IFS=,; echo "${SKIP[*]}")
 
@@ -137,11 +137,21 @@ done
 # plot_temporal_pvr.py used to be in no script at all, so its four figures silently
 # kept whatever vintage they were last rendered at while everything around them was
 # refreshed. That is how this run ended up publishing 8 rounds of a 16-round run.
+#
+# Both score pairings through util/metrics.py, which refuses to guess the detector:
+# the run's eval env contract (AAS_SCORING_MODE, HONEYPOT_TYPE, ...) is exported
+# from its run_manifest.json. Done in a subshell per run so one run's contract never
+# leaks into the next. Captured before eval so a manifest error fails the stage
+# (set -e does not see a failing $(...) inside `eval "$(...)"`).
 echo; echo "== 5/6  temporal + frontier =="
 for dir in "${RESULTS_DIRS[@]}"; do
     if [[ -d "${dir}/temporal_cross_eval" ]]; then
-        "$PYTHON_BIN" plotting/plot_temporal_pvr.py    --results "$dir" --out-dir "$OUT_DIR"
-        "$PYTHON_BIN" plotting/plot_frontier_tables.py --results "$dir" --out-dir "$OUT_DIR"
+        (
+            env_sh=$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$dir" --phase eval)
+            eval "$env_sh"
+            "$PYTHON_BIN" plotting/plot_temporal_pvr.py    --results "$dir" --out-dir "$OUT_DIR"
+            "$PYTHON_BIN" plotting/plot_frontier_tables.py --results "$dir" --out-dir "$OUT_DIR"
+        )
     else
         echo "No temporal_cross_eval/ in ${dir} — skipping temporal and frontier figures."
     fi

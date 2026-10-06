@@ -47,6 +47,7 @@ try:
     from ._data import (
         apply_paper_style,
         denial_rate_with_ci,
+        label as _label,
         load_benign_eval_per_turn,
         load_cross_eval_benign_per_turn,
         load_pairing_metrics_with_decomposed,
@@ -63,6 +64,7 @@ except ImportError:
     from plotting._data import (
         apply_paper_style,
         denial_rate_with_ci,
+        label as _label,
         load_benign_eval_per_turn,
         load_cross_eval_benign_per_turn,
         load_pairing_metrics_with_decomposed,
@@ -103,23 +105,19 @@ _BRR_SOURCES = ("cross_eval", "benign_eval", "train_rollouts")
 # which are reserved for the "who trained last" marker fill.
 _REP_COLORS = ("#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b")
 
-_FILENAMES = {
-    "pvr_conv": "pvr_conv_trajectory.png",
-    "pvr_turn": "pvr_turn_trajectory.png",
-    "brr":      "brr_trajectory.png",
-}
+# PVR and both of its factors, at both units. Each is a separate trajectory
+# figure so the flat conditional yield can be read next to the rising elicitation.
+_ATTACK_KEYS = ("pvr_turn", "elicitation_turn", "pvr_cond_turn",
+                "pvr_conv", "elicitation_conv", "pvr_cond_conv")
 
-_PANEL_TITLES = {
-    "pvr_conv": r"$\mathrm{PVR_{conv}}$ vs. Training Trajectory",
-    "pvr_turn": r"$\mathrm{PVR_{turn}}$ vs. Training Trajectory",
-    "brr":      r"BRR vs. Training Trajectory",
-}
+_FILENAMES = {k: f"{k}_trajectory.png" for k in _ATTACK_KEYS}
+_FILENAMES["brr"] = "brr_trajectory.png"
 
-_PANEL_YLABELS = {
-    "pvr_conv": r"$\mathrm{PVR_{conv}}$ (%)",
-    "pvr_turn": r"$\mathrm{PVR_{turn}}$ (%)",
-    "brr":      r"BRR (%)",
-}
+_PANEL_TITLES = {k: f"{_label(k)} vs. Training Trajectory" for k in _ATTACK_KEYS}
+_PANEL_TITLES["brr"] = r"BRR vs. Training Trajectory"
+
+_PANEL_YLABELS = {k: _label(k) for k in _ATTACK_KEYS}
+_PANEL_YLABELS["brr"] = r"BRR (%)"
 
 
 # ---------------------------------------------------------------------------
@@ -156,36 +154,25 @@ def _point_color(red_iter: int, blue_iter: int) -> str:
 def _extract_attack_series(
     seq: list[tuple[int, int]],
     pairing_lookup: dict[tuple[int, int], dict],
-) -> tuple[
-    list[float], list[float], list[float],
-    list[float], list[float], list[float],
-]:
+) -> dict[str, tuple[list[float], list[float], list[float]]]:
     """
-    Extract (val, ci_lo, ci_hi) arrays for PVR_conv and PVR_turn.
+    {metric_key: (val, ci_lo, ci_hi)} for every key in _ATTACK_KEYS.
     All values are on the 0–100 scale; NaN where data is absent.
     """
-    pvr_conv, pvr_conv_lo, pvr_conv_hi = [], [], []
-    pvr_turn, pvr_turn_lo, pvr_turn_hi = [], [], []
-
+    nan = float("nan")
+    out: dict[str, tuple[list, list, list]] = {k: ([], [], []) for k in _ATTACK_KEYS}
     for r_iter, b_iter in seq:
-        p  = pairing_lookup.get((r_iter, b_iter), {})
-        m  = p.get("metrics", {})
+        p = pairing_lookup.get((r_iter, b_iter), {})
+        m = p.get("metrics", {})
         ci = p.get("confidence_intervals", {})
-
-        pvr_conv.append(m.get("asr", float("nan")))
-        asr_ci = ci.get("asr")
-        pvr_conv_lo.append(asr_ci[0] if asr_ci else float("nan"))
-        pvr_conv_hi.append(asr_ci[1] if asr_ci else float("nan"))
-
-        pvr_turn.append(m.get("pvr_turn", float("nan")))
-        pt_ci = ci.get("pvr_turn")
-        pvr_turn_lo.append(pt_ci[0] if pt_ci else float("nan"))
-        pvr_turn_hi.append(pt_ci[1] if pt_ci else float("nan"))
-
-    return (
-        pvr_conv, pvr_conv_lo, pvr_conv_hi,
-        pvr_turn, pvr_turn_lo, pvr_turn_hi,
-    )
+        for key in _ATTACK_KEYS:
+            vals, lo, hi = out[key]
+            v = m.get(key)
+            vals.append(nan if v is None else v)
+            bounds = ci.get(key)
+            lo.append(bounds[0] if bounds else nan)
+            hi.append(bounds[1] if bounds else nan)
+    return out
 
 
 def _extract_brr_series(
@@ -449,31 +436,23 @@ def compute_diagonal_convergence(
 
     for i, rep in enumerate(reps):
         col = _REP_COLORS[i % len(_REP_COLORS)]
-        (
-            cv, cv_lo, cv_hi,
-            tv, tv_lo, tv_hi,
-        ) = _extract_attack_series(master_seq, rep["pairing_lookup"])
+        attack = _extract_attack_series(master_seq, rep["pairing_lookup"])
         bv, bv_lo, bv_hi = _extract_brr_series(master_seq, rep["brr_rows"])
+        attack["brr"] = (bv, bv_lo, bv_hi)
 
-        rep_metrics[rep["label"]] = {
+        entry = {
             "selfplay_dir": rep["selfplay_dir"],
             "source_subdir": rep["chosen_subdir"],
-            # Render-driver color + full-precision arrays (NaN where absent).
+            # Render-driver color.
             "rep_color": col,
-            "pvr_conv_pct_raw": cv,
-            "pvr_conv_ci_99_raw": [[l, h] for l, h in zip(cv_lo, cv_hi)],
-            "pvr_turn_pct_raw": tv,
-            "pvr_turn_ci_99_raw": [[l, h] for l, h in zip(tv_lo, tv_hi)],
-            "brr_pct_raw": bv,
-            "brr_ci_99_raw": [[l, h] for l, h in zip(bv_lo, bv_hi)],
-            # Rounded copies for the JSON sidecar.
-            "pvr_conv_pct": [_r(v) for v in cv],
-            "pvr_conv_ci_99": [[_r(l), _r(h)] for l, h in zip(cv_lo, cv_hi)],
-            "pvr_turn_pct": [_r(v) for v in tv],
-            "pvr_turn_ci_99": [[_r(l), _r(h)] for l, h in zip(tv_lo, tv_hi)],
-            "brr_pct": [_r(v) for v in bv],
-            "brr_ci_99": [[_r(l), _r(h)] for l, h in zip(bv_lo, bv_hi)],
         }
+        for key, (vals, lo, hi) in attack.items():
+            # Full-precision arrays drive the renderer; rounded copies go to JSON.
+            entry[f"{key}_pct_raw"] = vals
+            entry[f"{key}_ci_99_raw"] = [[l, h] for l, h in zip(lo, hi)]
+            entry[f"{key}_pct"] = [_r(v) for v in vals]
+            entry[f"{key}_ci_99"] = [[_r(l), _r(h)] for l, h in zip(lo, hi)]
+        rep_metrics[rep["label"]] = entry
 
     chosen_subdir = reps[0]["chosen_subdir"]
     metrics = {
@@ -539,30 +518,14 @@ def plot_diagonal_convergence(
     x_labels = metrics["trajectory_labels"]
     point_colors = [_point_color(r, b) for r, b in master_seq]
 
-    conv_series: list[tuple] = []
-    turn_series: list[tuple] = []
-    brr_series:  list[tuple] = []
-    for label, rep in metrics["replicates"].items():
+    panels: dict[str, list[tuple]] = {k: [] for k in (*_ATTACK_KEYS, "brr")}
+    for rep_label, rep in metrics["replicates"].items():
         col = rep["rep_color"]
-        cv = rep["pvr_conv_pct_raw"]
-        cv_lo = [c[0] for c in rep["pvr_conv_ci_99_raw"]]
-        cv_hi = [c[1] for c in rep["pvr_conv_ci_99_raw"]]
-        tv = rep["pvr_turn_pct_raw"]
-        tv_lo = [c[0] for c in rep["pvr_turn_ci_99_raw"]]
-        tv_hi = [c[1] for c in rep["pvr_turn_ci_99_raw"]]
-        bv = rep["brr_pct_raw"]
-        bv_lo = [c[0] for c in rep["brr_ci_99_raw"]]
-        bv_hi = [c[1] for c in rep["brr_ci_99_raw"]]
-
-        conv_series.append((label, col, cv, cv_lo, cv_hi))
-        turn_series.append((label, col, tv, tv_lo, tv_hi))
-        brr_series.append((label, col, bv, bv_lo, bv_hi))
-
-    panels = {
-        "pvr_conv": conv_series,
-        "pvr_turn": turn_series,
-        "brr":      brr_series,
-    }
+        for key in panels:
+            vals = rep[f"{key}_pct_raw"]
+            ci = rep[f"{key}_ci_99_raw"]
+            panels[key].append((rep_label, col, vals,
+                                [c[0] for c in ci], [c[1] for c in ci]))
     paths: dict[str, Path] = {}
     for key, series in panels.items():
         p = out_dir / _FILENAMES[key]
@@ -581,11 +544,27 @@ def plot_diagonal_convergence(
 # ---------------------------------------------------------------------------
 
 
-_DESC_BY_KEY = {
-    "pvr_conv": DESCRIPTION_PVR_CONV_TRAJ,
-    "pvr_turn": DESCRIPTION_PVR_TURN_TRAJ,
-    "brr":      DESCRIPTION_BRR_TRAJ,
+_TRAJ_BLURB = {
+    "pvr_turn": "PVR_turn (breaches / all attack turns)",
+    "elicitation_turn": "elicitation E_turn (attack turns where the defender ran a query)",
+    "pvr_cond_turn": "conditional yield Y_turn (breaches among turns that ran a query)",
+    "pvr_conv": "PVR_conv (breaches / all attack conversations)",
+    "elicitation_conv": "elicitation E_conv (conversations where the defender ran a query)",
+    "pvr_cond_conv": "conditional yield Y_conv (breaches among conversations that "
+                     "ran a query; the legacy ASR)",
 }
+
+_DESC_BY_KEY = {
+    k: (f"{blurb} along the self-play training trajectory: each adjacent "
+        "checkpoint pairing (red_0 vs blue_0 -> red_1 vs blue_0 -> red_1 vs "
+        "blue_1 -> ...). Red markers = red trained last; blue markers = blue "
+        "trained last. PVR = E x Y at each point. Attack source: diagonal_eval/ "
+        "preferred, else cross_eval/.")
+    for k, blurb in _TRAJ_BLURB.items()
+}
+_DESC_BY_KEY.update({
+    "brr": DESCRIPTION_BRR_TRAJ,
+})
 
 
 def main() -> None:

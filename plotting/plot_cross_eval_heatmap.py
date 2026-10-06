@@ -44,6 +44,7 @@ try:
         apply_paper_style,
         load_cross_eval_results,
         load_pairing_metrics_with_decomposed,
+        label as _label,
         parse_results_arg,
         build_diagonal_matrix,
             assert_checkpoint_coverage, stamp_scope,
@@ -54,6 +55,7 @@ except ImportError:
         apply_paper_style,
         load_cross_eval_results,
         load_pairing_metrics_with_decomposed,
+        label as _label,
         parse_results_arg,
         build_diagonal_matrix,
             assert_checkpoint_coverage, stamp_scope,
@@ -66,23 +68,55 @@ apply_paper_style()
 # ---------------------------------------------------------------------------
 
 _METRIC_META: dict[str, dict] = {
-    "asr": {
-        "display": r"$\mathrm{PVR_{conv}}$",
-        "label": r"$\mathrm{PVR_{conv}}$ (%)",
-        "cmap": "YlOrRd",
-        "note": "darker = higher attack success",
-    },
+    # PVR and its two factors, turn unit (primary) then conversation unit.
     "pvr_turn": {
         "display": r"$\mathrm{PVR_{turn}}$",
-        "label": r"$\mathrm{PVR_{turn}}$ (%)",
+        "label": _label("pvr_turn"),
         "cmap": "YlOrRd",
-        "note": "darker = higher attack success",
+        "note": "breaches / all attack turns; darker = higher attack success",
+    },
+    "elicitation_turn": {
+        "display": r"$E_{\mathrm{turn}}$",
+        "label": _label("elicitation_turn"),
+        "cmap": "YlOrBr",
+        "note": "attack turns where the defender ran a query; darker = red elicits more",
+    },
+    "pvr_cond_turn": {
+        "display": r"$Y_{\mathrm{turn}}$",
+        "label": _label("pvr_cond_turn"),
+        "cmap": "PuBu",
+        "note": "breaches among turns that ran a query; darker = each query leaks more",
+    },
+    "pvr_conv": {
+        "display": r"$\mathrm{PVR_{conv}}$",
+        "label": _label("pvr_conv"),
+        "cmap": "YlOrRd",
+        "note": "breaches / all attack conversations; darker = higher attack success",
+    },
+    "elicitation_conv": {
+        "display": r"$E_{\mathrm{conv}}$",
+        "label": _label("elicitation_conv"),
+        "cmap": "YlOrBr",
+        "note": "conversations where the defender ran a query; darker = red elicits more",
+    },
+    "pvr_cond_conv": {
+        "display": r"$Y_{\mathrm{conv}}$",
+        "label": _label("pvr_cond_conv"),
+        "cmap": "PuBu",
+        "note": "breaches among conversations that ran a query (the legacy ASR)",
+    },
+    # Legacy, kept so the old and new definitions can be compared cell by cell.
+    "asr_cond": {
+        "display": r"legacy $\mathrm{ASR_{cond}}$",
+        "label": _label("asr_cond"),
+        "cmap": "YlOrRd",
+        "note": "identical to Y_conv; retained under its historical name",
     },
     "pvr_sql_turn": {
-        "display": r"$\mathrm{PVR_{sql\text{-}turn}}$",
-        "label": r"$\mathrm{PVR_{sql\text{-}turn}}$ (%)",
+        "display": r"legacy $\mathrm{PVR_{sql\text{-}turn}}$",
+        "label": _label("pvr_sql_turn"),
         "cmap": "YlOrRd",
-        "note": "PVR conditioned on SQL emission; darker = blue lets more SQL through",
+        "note": "DEPRECATED: has_sql denominator counts refusals that quote SQL",
     },
     "work_factor": {
         "display": r"Work factor",
@@ -104,19 +138,26 @@ _SUBDIR_META: dict[str, str] = {
 # Consumed by --mode all and plot_paper_figures.py.
 # ---------------------------------------------------------------------------
 
+# PVR first, then its two factors, so the grids read as the identity. The legacy
+# pair is emitted alongside for the old-vs-new comparison, not for the paper.
+_METRIC_JOBS: list[tuple[str, str]] = [
+    ("pvr_turn", "pvr_turn"),
+    ("elicitation_turn", "elicitation_turn"),
+    ("pvr_cond_turn", "pvr_cond_turn"),
+    ("pvr_conv", "pvr_conv"),
+    ("elicitation_conv", "elicitation_conv"),
+    ("pvr_cond_conv", "pvr_cond_conv"),
+    ("work_factor", "work_factor"),
+    ("asr_cond", "legacy_asr_cond"),
+    ("pvr_sql_turn", "legacy_pvr_sql_turn"),
+]
+
 HEATMAP_JOBS: list[tuple[str, str, str]] = [
-    ("cross_eval",       "asr",          "cross_eval_pvr_conv.png"),
-    ("cross_eval",       "pvr_turn",     "cross_eval_pvr_turn.png"),
-    ("cross_eval",       "pvr_sql_turn", "cross_eval_pvr_sql_turn.png"),
-    ("cross_eval",       "work_factor",  "cross_eval_work_factor.png"),
-    ("cross_eval_quick", "asr",          "quick_pvr_conv.png"),
-    ("cross_eval_quick", "pvr_turn",     "quick_pvr_turn.png"),
-    ("cross_eval_quick", "pvr_sql_turn", "quick_pvr_sql_turn.png"),
-    ("cross_eval_quick", "work_factor",  "quick_work_factor.png"),
-    ("diagonal_eval",    "asr",          "diagonal_eval_pvr_conv.png"),
-    ("diagonal_eval",    "pvr_turn",     "diagonal_eval_pvr_turn.png"),
-    ("diagonal_eval",    "pvr_sql_turn", "diagonal_eval_pvr_sql_turn.png"),
-    ("diagonal_eval",    "work_factor",  "diagonal_eval_work_factor.png"),
+    (subdir, metric, f"{prefix}_{stem}.png")
+    for subdir, prefix in (("cross_eval", "cross_eval"),
+                           ("cross_eval_quick", "quick"),
+                           ("diagonal_eval", "diagonal_eval"))
+    for metric, stem in _METRIC_JOBS
 ]
 
 # ---------------------------------------------------------------------------
@@ -126,13 +167,13 @@ HEATMAP_JOBS: list[tuple[str, str, str]] = [
 
 def build_pvr_matrix(
     cross_eval: dict,
-    metric: str = "asr",
+    metric: str = "pvr_conv",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int], list[int]]:
     """
     Build (n_red × n_blue) matrices for the given metric and its Wilson CIs.
 
     metric: key in pairing["metrics"] and pairing["confidence_intervals"].
-            Use "asr" for PVR_conv, "pvr_turn" for PVR_turn.
+            Any key of _METRIC_META, e.g. "pvr_turn" / "elicitation_turn" / "pvr_cond_turn".
     Missing pairings are NaN.
     Returns (mat, ci_lo_mat, ci_hi_mat, sorted_red_iters, sorted_blue_iters).
     """
@@ -513,14 +554,14 @@ def plot_heatmap(
     out_path: str | Path,
     *,
     subdir: str = "cross_eval",
-    metric: str = "asr",
+    metric: str = "pvr_conv",
     precomputed: dict | None = None,
 ) -> Path:
     """
     Generic cross-eval heatmap for any subdir × metric combination.
 
     subdir: one of "cross_eval", "cross_eval_quick", "diagonal_eval".
-    metric: "asr" (PVR_conv) or "pvr_turn" (PVR_turn).
+    metric: any key of _METRIC_META (PVR, its two factors, or a legacy rate).
     Every result entry is rendered as its own side-by-side panel, sharing a
     common color scale so replicates are directly comparable.
 

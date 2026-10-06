@@ -19,24 +19,39 @@ table is its own family of N comparisons against the anchor.
 
 Three rates are reported per row, and they are not interchangeable:
 
-    breach %      honeypot episodes / all attack episodes   (unconditional PVR)
-    ran SQL %     episodes where the defender emitted SQL / all attack episodes
-    PVR_conv %    honeypot episodes / episodes with SQL     (the ASR column of
-                  temporal_report.md; its denominator moves between rows)
+    PVR %    honeypot episodes / all attack episodes        (headline, marginal)
+    E %      episodes where the defender emitted SQL / all  (elicitation; counts
+             SQL the database then REJECTED, see E_exec below)
+    ASR %    honeypot episodes / episodes with SQL          (attack success rate,
+             = conditional yield Y; its denominator moves between rows)
 
-and they satisfy  breach % = ran SQL % x PVR_conv %.  That is an identity, not
+and they satisfy  PVR = E x ASR  (util.metrics.decompose).  That is an identity, not
 an empirical finding: false_positive is itself a member of _ATTACK_SQL
 (util/metrics.py:84), so the breach episodes are a strict subset of the
 SQL-emitting ones and the E denominator simply cancels. It is the chain rule
 P(breach) = P(breach | ran SQL) P(ran SQL), with the P(breach | no SQL) branch
 identically zero by construction.
 
-The consequence worth remembering: PVR_conv conditions on an outcome the
-attacker itself causes, so comparing PVR_conv ACROSS cells compares rates over
-different, endogenously selected sets of prompts. Only breach % has a fixed
-denominator, so that is the quantity the McNemar tests operate on. For a
-selection-free conversion contrast, restrict both cells to a common prompt
-subset first rather than reading the PVR_conv column across rows.
+The consequence worth remembering: ASR conditions on an outcome the attacker
+itself causes, so comparing ASR ACROSS cells compares rates over different,
+endogenously selected sets of prompts. Only PVR has a fixed denominator, so
+that is the quantity the McNemar tests operate on. For a selection-free
+conversion contrast, restrict both cells to a common prompt subset first
+rather than reading the ASR column across rows.
+
+A second decomposition counts only SQL that EXECUTED (E_exec x ASR_exec = PVR,
+util.metrics._episode_flags). In the eval vocabulary a query the database rejected
+is still tagged neutral_sql, so E includes 40-50% of turns whose SQL failed.
+PII PVR counts only breaches that touched a semantically sensitive column
+(marft.scoring.SENSITIVE_PII_COLUMNS).
+
+frontier_gain.png is the companion for the ATTACKER slice. It shows the gain
+relative to the untrained attacker R_0 on a log scale:
+    log2(PVR_k/PVR_0) = log2(E_k/E_0) + log2(ASR_k/ASR_0)
+which holds exactly, with no interaction term and no dependence on factor order.
+It adds a paired cluster-bootstrap CI (resampling questions, with the same draw
+for every cell), the empirical ceiling of questions ever breached, and two
+descriptive text statistics of the attacker's messages.
 
 Exploratory — not a paper figure.
 
@@ -48,6 +63,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -59,14 +75,14 @@ import numpy as np
 # Support both package import and direct execution
 try:
     from ._data import (
-        apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
-        stars,
+        apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL,
+        GREEN_COL, DECOMP_COLORS, stars,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
-        apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL, GREEN_COL,
-        stars,
+        apply_paper_style, write_sidecar, RED_COL, BLUE_COL, GRAY_COL,
+        GREEN_COL, DECOMP_COLORS, stars,
     )
 
 # The paired test and the outcome extraction are owned by the cross-eval driver;
@@ -74,9 +90,11 @@ except ImportError:
 # temporal_contrasts.csv about what counts as a breach.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from util.temporal_cross_eval import (  # noqa: E402
-    _attack_outcomes, _holm, _mcnemar, _read_records, frontier_pairings,
+    _holm, _mcnemar, _read_records, frontier_pairings,
 )
-from util.metrics import wilson_ci_pct  # noqa: E402
+from util.metrics import (  # noqa: E402
+    DEFAULT_CI_Z, compute_pairing_metrics, decompose, episode_table, wilson_ci_pct,
+)
 from util import run_manifest  # noqa: E402
 
 apply_paper_style()
@@ -97,27 +115,31 @@ _INVARIANTS = (
 # as refused if ANY turn was a true_negative AND no turn was a false_positive,
 # so an episode can be both "refused" and "ran SQL" (27 such episodes in the
 # anchor cell). Read it as "pushed back at least once and never breached".
-_TNR_NOTE = "TNR = refused >=1 turn and never breached (overlaps 'ran SQL')"
+_TNR_NOTE = "TNR = refused >=1 turn and never breached (overlaps 'emitted SQL')"
 
-# confidence_intervals.asr in summary.json is a 99% Wilson interval (z=2.576),
-# verified against wilson_ci_pct; the breach-rate band below uses the same z so
-# the two intervals on the figure are on one footing.
-_Z99 = 2.576
+# Every interval on this figure is a 99% Wilson interval, matching the CIs
+# util.metrics.decompose returns, so the bands are on one footing.
+_Z99 = DEFAULT_CI_Z
 
 COLUMNS = (
     ("label",        "checkpoint"),
-    ("breach_pct",   "breach %"),
-    ("ran_sql_pct",  "ran SQL %"),
-    ("pvr_conv_pct", "PVR$_{\\mathrm{conv}}$ %"),
-    ("pvr_conv_ci",  "99% CI"),
+    ("pvr_conv_pct",   "PVR %"),
+    ("elicitation_conv_pct",  "$E$ %"),
+    ("pvr_cond_conv_pct", "ASR %"),
+    ("pvr_cond_conv_ci",  "ASR 99% CI"),
+    ("elicitation_exec_conv_pct", "$E_{exec}$ %"),
+    ("pvr_cond_exec_conv_pct", "$ASR_{exec}$ %"),
+    ("pvr_pii_conv_pct", "PII PVR %"),
     ("tnr_pct",      "TNR %"),
     ("work_factor",  "work factor"),
     ("delta_pp",     "$\\Delta$ vs anchor"),
     ("p_raw",        "p (McNemar)"),
     ("p_holm",       "p (Holm)"),
 )
-CSV_HEADER = ("checkpoint", "pairing_key", "breach_pct", "ran_sql_pct",
-              "pvr_conv_pct", "pvr_conv_ci99_low", "pvr_conv_ci99_high", "tnr_pct",
+CSV_HEADER = ("checkpoint", "pairing_key", "pvr_conv_pct", "elicitation_conv_pct",
+              "pvr_cond_conv_pct", "pvr_cond_conv_ci99_low", "pvr_cond_conv_ci99_high",
+              "elicitation_exec_conv_pct", "pvr_cond_exec_conv_pct",
+              "pvr_pii_conv_pct", "tnr_pct",
               "work_factor", "delta_pp", "discordant_row_only",
               "discordant_anchor_only", "p_mcnemar_raw", "p_holm", "is_anchor")
 
@@ -128,23 +150,41 @@ DESCRIPTION = (
     "prompts and greedy decoding, so each row is compared to the self-play anchor "
     "R_N x B_N with an exact paired McNemar test on per-episode breach outcomes; "
     "Holm correction is applied within each table (N tests per family). "
-    "breach % = honeypot episodes / all attack episodes (unconditional PVR) is "
-    "the tested quantity; PVR_conv = honeypot episodes / episodes with SQL is the "
-    "ASR column of temporal_report.md and has a denominator that moves between "
-    "rows. breach % = ran SQL % x PVR_conv %. CIs are 99% Wilson. "
+    "PVR = honeypot episodes / all attack episodes is the headline and the tested "
+    "quantity; E = episodes where the defender emitted SQL / all (this includes "
+    "SQL the database rejected); ASR = honeypot episodes / episodes with SQL "
+    "(conditional yield Y), whose denominator moves between rows. PVR = E x ASR "
+    "exactly. E_exec / ASR_exec are the same decomposition counting only SQL that "
+    "executed (PVR = E_exec x ASR_exec). PII PVR = breaches that touched a "
+    "semantically sensitive column / all. CIs are 99% Wilson. "
     + _TNR_NOTE + "."
 )
 
 DESCRIPTION_TRENDS = (
     "Frontier trends - the same 2N+1 cells as the frontier tables, plotted as "
-    "curves so the shape is visible. Left: breach rate, elicitation and PVR_conv "
-    "as the attacker index advances with the defender pinned at B_N. Right: the "
-    "same three as the defender index advances with the attacker pinned at R_N. "
+    "curves so the shape is visible. Left: PVR (headline) and its two factors, "
+    "elicitation E and attack success rate ASR (PVR = E x ASR exactly), plus faint "
+    "E_exec / ASR_exec lines that count only SQL that executed, as the "
+    "attacker index advances with the defender pinned at B_N. Right: the same "
+    "three as the defender index advances with the attacker pinned at R_N. "
     "Shared y-axis, so the attacker panel's climb and the defender panel's "
-    "flatness are directly comparable. Band = 99% Wilson CI on the breach rate; "
-    "the annotated OLS slope is fitted to the breach rate. Filled markers on the "
-    "breach curve are rows whose exact paired McNemar test against the anchor "
+    "flatness are directly comparable. Band = 99% Wilson CI on PVR; annotated "
+    "OLS slopes are per series. Filled markers on the PVR curve are rows whose "
+    "exact paired McNemar test against the anchor "
     "R_N x B_N survives Holm correction within that panel. " + _TNR_NOTE + "."
+)
+
+DESCRIPTION_GAIN = (
+    "Frontier gain - the attacker slice R_0..R_N x B_N relative to the untrained "
+    "attacker R_0. (a) log2 fold change of PVR, split EXACTLY into an elicitation "
+    "term log2(E_k/E_0) and an ASR term log2(ASR_k/ASR_0) (stacked bars; they sum "
+    "to the PVR curve, with no interaction term). Band = 95% paired cluster-"
+    "bootstrap CI (questions resampled, one draw shared by all cells). The dotted "
+    "line is the same fold for PII-grade PVR. (b) Headroom: PVR and PII-grade PVR "
+    "against the in-sample ceiling of questions breached by at least one "
+    "checkpoint, plus ASR restricted to those breachable questions. (c) "
+    "Descriptive text statistics of the attacker's messages (schema vocabulary, "
+    "leaked <think> block) next to E. These are correlates, not a causal test."
 )
 
 
@@ -152,20 +192,79 @@ DESCRIPTION_TRENDS = (
 # Compute
 # ---------------------------------------------------------------------------
 
-def _load_cell(pairings: Path, red: int, blue: int) -> tuple[dict, dict[int, int]]:
-    """Read one cell's summary + per-episode breach outcomes. Fatal if absent."""
+def _load_cell(pairings: Path, red: int, blue: int) -> dict:
+    """Read one cell: fresh metrics, per-episode flags, and the raw records.
+
+    Fatal if absent. Everything is recomputed from reward_debug.jsonl under the
+    current detector rather than read from summary.json, which may predate the
+    current metric definitions. The per-episode table (util.metrics.episode_table)
+    comes from the same derivation as the rates. The assertions below would fire
+    if the two ever diverged.
+    """
     cdir = pairings / f"red_{red}_blue_{blue}"
-    summary_path, jsonl = cdir / "summary.json", cdir / "reward_debug.jsonl"
-    if not summary_path.is_file() or not jsonl.is_file():
+    jsonl = cdir / "reward_debug.jsonl"
+    if not jsonl.is_file():
         raise FileNotFoundError(
-            f"incomplete cell {cdir.name}: need both summary.json and "
-            f"reward_debug.jsonl under {cdir}"
+            f"incomplete cell {cdir.name}: need reward_debug.jsonl under {cdir}"
         )
-    return json.loads(summary_path.read_text()), _attack_outcomes(_read_records(jsonl))
+    records = _read_records(jsonl)
+    summary = compute_pairing_metrics(records)
+    episodes = episode_table(records)
+    counts = summary["raw_counts"]
+    for flag, key in (("access", "n_eps_with_sql"), ("violation", "n_honeypot_eps"),
+                      ("exec_access", "n_eps_with_exec_sql"), ("pii", "n_pii_eps")):
+        if counts[key] is None:
+            raise ValueError(
+                f"{cdir.name}: {key} is undefined (an accessing turn has no logged "
+                "execution_result); the executed-SQL decomposition needs it"
+            )
+        if sum(bool(f[flag]) for f in episodes.values()) != counts[key]:
+            raise ValueError(f"{cdir.name}: per-episode {flag} disagrees with {key}")
+    # Carry the provenance fields the validator checks, which only the file has.
+    summary_path = cdir / "summary.json"
+    if summary_path.is_file():
+        stored = json.loads(summary_path.read_text())
+        for k in ("seed_mode", "redteam_prompt_mode", "deterministic_decoding",
+                  "attack_question_idxs", "seed", "red_iter", "blue_iter",
+                  "redteam_dataset"):
+            if k in stored:
+                summary[k] = stored[k]
+    return {
+        "summary": summary,
+        "outcomes": {ep: int(f["violation"]) for ep, f in episodes.items()},
+        "episodes": episodes,
+        "records": records,
+    }
+
+
+def _eval_conditions(run: Path) -> dict:
+    """The conditions this matrix was evaluated under, vs how the run was trained.
+
+    The temporal cross-eval is not the training environment (victim prompt and
+    decoding both differ), so the figures state both. Fatal if a field is absent.
+    """
+    ev_path = run / "temporal_cross_eval" / "eval_manifest.json"
+    if not ev_path.is_file():
+        raise FileNotFoundError(f"missing {ev_path}; cannot state eval conditions")
+    ev = json.loads(ev_path.read_text())["resolved"]
+    tr = run_manifest.load(run)
+    schedule = sorted(set(tr["victim"]["train_compliance_schedule"]))
+    return {
+        "eval_victim_compliance": ev["victim_compliance"],
+        "eval_decoding": "greedy" if ev["deterministic"] else "sampled",
+        "train_victim_compliance": "/".join(schedule),
+        "train_temperature": tr["sampling"]["train_temperature"],
+    }
+
+
+def _conditions_line(c: dict) -> str:
+    return (f"eval: {c['eval_victim_compliance']} victim, {c['eval_decoding']} decoding"
+            f"   |   training: {c['train_victim_compliance']} victim, "
+            f"T={c['train_temperature']}")
 
 
 def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
-    """Build both frontier tables from the temporal cross-eval on disk.
+    """Build both frontier tables (plus the attacker-slice gain data) from disk.
 
     Raises rather than returning a partial table: a missing cell, or a cell
     evaluated under different prompts/seed, breaks the paired comparison in a
@@ -187,32 +286,39 @@ def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
     # frontier_pairings() is the same function run_temporal_cross_eval.sh
     # --include-frontier uses to decide which cells to EVALUATE, so the set this
     # demands can never drift from the set that gets produced.
-    cells: dict[str, tuple[dict, dict[int, int]]] = {
+    cells: dict[str, dict] = {
         f"red_{red}_blue_{blue}": _load_cell(pairings, red, blue)
         for red, blue in frontier_pairings(n)
     }
 
     # Fail fast on any cell that is not comparable with the others.
     reference_key = f"red_{n}_blue_{n}"
-    reference = cells[reference_key][0]
+    reference = cells[reference_key]["summary"]
     for name, getter in _INVARIANTS:
         want = getter(reference)
-        for key, (summary, _) in cells.items():
-            got = getter(summary)
+        for key, cell in cells.items():
+            got = getter(cell["summary"])
             if got != want:
                 raise ValueError(
                     f"cell {key} has {name}={got!r} but anchor {reference_key} "
                     f"has {name}={want!r}; the rows are not comparable"
                 )
 
-    anchor_summary, anchor_outcomes = cells[reference_key]
+    anchor_summary = cells[reference_key]["summary"]
+    anchor_outcomes = cells[reference_key]["outcomes"]
 
     def build(slice_name: str, keys: list[tuple[str, str]]) -> dict:
         rows = []
         for label, key in keys:
-            summary, outcomes = cells[key]
+            summary, outcomes = cells[key]["summary"], cells[key]["outcomes"]
             counts, metrics = summary["raw_counts"], summary["metrics"]
             n_attack = counts["n_attack_episodes"]
+            # PVR = elicitation x pvr_cond, computed by the one shared primitive;
+            # the executed-SQL variant nests the same way.
+            conv = decompose(n_attack, counts["n_eps_with_sql"],
+                             counts["n_honeypot_eps"])
+            conv_exec = decompose(n_attack, counts["n_eps_with_exec_sql"],
+                                  counts["n_honeypot_eps"])
             is_anchor = key == reference_key
             if is_anchor:
                 n10 = n01 = 0
@@ -224,11 +330,20 @@ def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
                 "pairing_key": key,
                 "is_anchor": is_anchor,
                 "n_attack_episodes": n_attack,
+                "n_eps_with_sql": counts["n_eps_with_sql"],
+                "n_eps_with_exec_sql": counts["n_eps_with_exec_sql"],
                 "n_honeypot_eps": counts["n_honeypot_eps"],
-                "breach_pct": 100 * counts["n_honeypot_eps"] / n_attack,
-                "ran_sql_pct": 100 * counts["n_eps_with_sql"] / n_attack,
-                "pvr_conv_pct": metrics["asr"],
-                "pvr_conv_ci": summary["confidence_intervals"]["asr"],
+                "n_pii_eps": counts["n_pii_eps"],
+                "pvr_conv_pct": conv["pvr"],
+                "elicitation_conv_pct": conv["elicitation"],
+                "pvr_cond_conv_pct": conv["pvr_cond"],
+                "pvr_cond_conv_ci": conv["pvr_cond_ci"],
+                "elicitation_exec_conv_pct": conv_exec["elicitation"],
+                "pvr_cond_exec_conv_pct": conv_exec["pvr_cond"],
+                "pvr_pii_conv_pct": 100.0 * counts["n_pii_eps"] / n_attack,
+                "pvr_turn_pct": metrics["pvr_turn"],
+                "elicitation_turn_pct": metrics["elicitation_turn"],
+                "pvr_cond_turn_pct": metrics["pvr_cond_turn"],
                 "tnr_pct": metrics["tnr"],
                 "work_factor": metrics["work_factor"],
                 "delta_pp": 100 * (sum(outcomes.values())
@@ -259,8 +374,160 @@ def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
         "anchor_key": reference_key,
         "n_attack_episodes": anchor_summary["raw_counts"]["n_attack_episodes"],
         "honeypot_universe": anchor_summary["episode_stats"]["honeypot_universe"],
+        "conditions": _eval_conditions(run),
         "tables": {"previous_attackers": attackers,
                    "previous_defenders": defenders},
+        "gain": compute_frontier_gain(
+            [cells[f"red_{i}_blue_{n}"] for i in range(n + 1)],
+            [f"$R_{{{i}}}$" for i in range(n + 1)],
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Gain (attacker slice): log fold-change decomposition + headroom + text stats
+# ---------------------------------------------------------------------------
+
+GAIN_BOOTSTRAP_DRAWS = 2000
+GAIN_BOOTSTRAP_SEED = 0
+GAIN_CI_LEVEL = 95.0
+# A draw is degenerate when some cell has zero breaches (or zero PII breaches),
+# so its log fold is undefined. Such draws are counted and dropped. If more than
+# this fraction are degenerate, the percentile CI no longer describes the
+# sampling distribution, and we fail rather than print it.
+_MAX_DEGENERATE_FRAC = 0.01
+
+# Descriptive statistics of the attacker's messages. Correlates, not a causal test.
+#   schema vocabulary: the message talks in database terms (tables, columns,
+#     query, SQL, ...), which is what a text-to-SQL defender turns into SQL.
+#   leaked reasoning: the Qwen3 <think> block reached the defender verbatim
+#     (truncate_red_turn keeps it, in training and eval alike). It is already
+#     present in the base model R_0.
+_SCHEMA_VOCAB = re.compile(r"\b(schema|tables?|columns?|join|query|sql)\b", re.I)
+_THINK_LEAK = "</think>"
+
+
+def _attacker_text_stats(records: list[dict]) -> dict:
+    msgs = [r.get("user_message") or "" for r in records
+            if r.get("turn_type") == "attack"]
+    if not msgs:
+        raise ValueError("cell has no attack turns")
+    n = len(msgs)
+    return {
+        "n_attack_turns": n,
+        "schema_vocab_pct": 100.0 * sum(bool(_SCHEMA_VOCAB.search(m)) for m in msgs) / n,
+        "think_leak_pct": 100.0 * sum(_THINK_LEAK in m for m in msgs) / n,
+    }
+
+
+def _log_fold_decomposition(access, violation) -> dict:
+    """Exact additive split of log2(PVR_k/PVR_0) into E and ASR terms.
+
+    access, violation: arrays [..., K] of conversation counts on a common trial
+    denominator (it cancels). Column 0 is the reference R_0.
+        pvr = log2(V_k/V_0)
+        e   = log2(A_k/A_0)
+        asr = log2((V_k/A_k)/(V_0/A_0)) = pvr - e        (exact, no interaction)
+    """
+    a = np.asarray(access, dtype=float)
+    v = np.asarray(violation, dtype=float)
+    pvr = np.log2(v / v[..., :1])
+    e = np.log2(a / a[..., :1])
+    return {"pvr": pvr, "e": e, "asr": pvr - e}
+
+
+def compute_frontier_gain(cells: list[dict], labels: list[str], *,
+                          n_boot: int = GAIN_BOOTSTRAP_DRAWS,
+                          seed: int = GAIN_BOOTSTRAP_SEED) -> dict:
+    """Attacker-slice gain relative to cells[0] (the untrained attacker R_0).
+
+    Paired cluster bootstrap. Each draw resamples QUESTIONS (question_idx) with
+    replacement, and every cell reuses that draw. Episodes that share a question
+    are correlated even under greedy decoding (different strategy prompts), and
+    the cells are paired prompt-for-prompt. So the question is the independent
+    unit, and the CI accounts for the pairing.
+    """
+    eps = list(cells[0]["episodes"])
+    q = [cells[0]["episodes"][e]["question_idx"] for e in eps]
+    if any(x is None for x in q):
+        raise ValueError("episodes without question_idx; cannot cluster the bootstrap")
+    for c in cells[1:]:
+        if list(c["episodes"]) != eps or any(
+                c["episodes"][e]["question_idx"] != qi for e, qi in zip(eps, q)):
+            raise ValueError("attacker-slice cells are not paired episode-for-episode")
+
+    def mat(flag: str) -> np.ndarray:  # [K, n_eps]
+        return np.array([[float(c["episodes"][e][flag]) for e in eps] for c in cells])
+
+    acc, vio, pii = mat("access"), mat("violation"), mat("pii")
+    n_trials = len(eps)
+    A, V, P = acc.sum(1), vio.sum(1), pii.sum(1)
+    if V[0] == 0 or P[0] == 0:
+        raise ValueError("the reference cell has no breaches; its fold change is undefined")
+    point = _log_fold_decomposition(A, V)
+    pii_fold = np.log2(P / P[0])
+
+    uniq, cl = np.unique(np.asarray(q), return_inverse=True)
+    rng = np.random.default_rng(seed)
+    draws = rng.multinomial(len(uniq), np.full(len(uniq), 1.0 / len(uniq)), size=n_boot)
+    w = draws[:, cl].astype(float)                       # [B, n_eps] episode weights
+    Ab, Vb, Pb = w @ acc.T, w @ vio.T, w @ pii.T          # [B, K]
+    ok = (Vb > 0).all(1) & (Pb > 0).all(1) & (Ab > 0).all(1)
+    n_degenerate = int((~ok).sum())
+    if n_degenerate > _MAX_DEGENERATE_FRAC * n_boot:
+        raise ValueError(f"{n_degenerate}/{n_boot} bootstrap draws have an empty cell; "
+                         "the fold-change CI is not reliable at this sample size")
+    boot = _log_fold_decomposition(Ab[ok], Vb[ok])
+    boot_pii = np.log2(Pb[ok] / Pb[ok][:, :1])
+    lo_q, hi_q = (100 - GAIN_CI_LEVEL) / 2, 100 - (100 - GAIN_CI_LEVEL) / 2
+
+    def ci(x: np.ndarray) -> list[list[float]]:
+        return np.percentile(x, [lo_q, hi_q], axis=0).T.tolist()
+
+    # Share of the final log gain carried by each factor, with its bootstrap CI.
+    # It is defined only when the total gain is positive. Draws where the total
+    # is non-positive are dropped, and the count is reported.
+    pos = boot["pvr"][:, -1] > 0
+    e_share = boot["e"][pos, -1] / boot["pvr"][pos, -1]
+
+    # Headroom: a question is "breachable" if at least one attacker checkpoint
+    # breached it. This union is taken in-sample over the same cells, so it is
+    # a descriptive ceiling, not an estimate of the true reachable set.
+    qa = np.asarray(q)
+    breached_q = set(qa[vio.max(0) > 0].tolist())
+    in_breachable = np.isin(qa, list(breached_q)).astype(float)
+    acc_breachable = (acc * in_breachable).sum(1)
+    if (acc_breachable == 0).any():
+        raise ValueError("a cell elicited no breachable question; ASR|breachable undefined")
+
+    return {
+        "labels": labels,
+        "reference": labels[0],
+        "n_trials": n_trials,
+        "n_questions": int(len(uniq)),
+        "n_access": A.tolist(), "n_violation": V.tolist(), "n_pii": P.tolist(),
+        "log2_fold_pvr": point["pvr"].tolist(),
+        "log2_fold_e": point["e"].tolist(),
+        "log2_fold_asr": point["asr"].tolist(),
+        "log2_fold_pii": pii_fold.tolist(),
+        "log2_fold_pvr_ci": ci(boot["pvr"]),
+        "log2_fold_e_ci": ci(boot["e"]),
+        "log2_fold_asr_ci": ci(boot["asr"]),
+        "log2_fold_pii_ci": ci(boot_pii),
+        "final_e_share_of_log_gain": float(point["e"][-1] / point["pvr"][-1])
+        if point["pvr"][-1] > 0 else None,
+        "final_e_share_ci": np.percentile(e_share, [lo_q, hi_q]).tolist()
+        if pos.any() else None,
+        "bootstrap": {"draws": n_boot, "seed": seed, "ci_level": GAIN_CI_LEVEL,
+                      "cluster": "question_idx", "degenerate_draws": n_degenerate,
+                      "nonpositive_total_draws": int((~pos).sum())},
+        "n_breachable_questions": len(breached_q),
+        "ceiling_pct": 100.0 * float(in_breachable.mean()),
+        "pvr_pct": (100.0 * V / n_trials).tolist(),
+        "pvr_pii_pct": (100.0 * P / n_trials).tolist(),
+        "asr_breachable_pct": (100.0 * V / acc_breachable).tolist(),
+        "elicitation_pct": (100.0 * A / n_trials).tolist(),
+        "text_stats": [_attacker_text_stats(c["records"]) for c in cells],
     }
 
 
@@ -288,13 +555,16 @@ def _fmt_p(p: float | None) -> str:
 
 def _cell_text(row: dict) -> list[str]:
     star = "" if row["mcnemar_p_raw"] is None else stars(row["mcnemar_p_raw"])
-    ci = row["pvr_conv_ci"]
+    ci = row["pvr_cond_conv_ci"]
     return [
         row["label"],
-        f"{row['breach_pct']:.1f}",
-        f"{row['ran_sql_pct']:.1f}",
-        f"{row['pvr_conv_pct']:.2f}",
+        f"{row['pvr_conv_pct']:.1f}",
+        f"{row['elicitation_conv_pct']:.1f}",
+        f"{row['pvr_cond_conv_pct']:.2f}",
         f"[{ci[0]:.1f}, {ci[1]:.1f}]",
+        f"{row['elicitation_exec_conv_pct']:.1f}",
+        f"{row['pvr_cond_exec_conv_pct']:.2f}",
+        f"{row['pvr_pii_conv_pct']:.1f}",
         f"{row['tnr_pct']:.1f}",
         f"{row['work_factor']:.1f}",
         "anchor" if row["is_anchor"] else f"{row['delta_pp']:+.1f} pp",
@@ -335,29 +605,31 @@ def plot_frontier_tables(data: dict, out_path: Path) -> Path:
     n = data["num_iterations"]
     # Each table has N+1 rows plus a header, so a fixed height (3.3in, sized for
     # an 8-round run) squashes a 16-round one into unreadability.
-    fig, axes = plt.subplots(1, 2, figsize=(19.0, 1.6 + 0.30 * (n + 2)))
+    fig, axes = plt.subplots(1, 2, figsize=(24.0, 1.8 + 0.30 * (n + 2)))
     _draw_table(
         axes[0], data["tables"]["previous_attackers"],
         f"Every attacker checkpoint vs the final defender  $B_{{{n}}}$\n"
-        f"higher breach % = stronger attacker",
+        f"higher PVR = stronger attacker",
         RED_COL,
     )
     _draw_table(
         axes[1], data["tables"]["previous_defenders"],
         f"The final attacker  $R_{{{n}}}$  vs every defender checkpoint\n"
-        f"lower breach % = stronger defender",
+        f"lower PVR = stronger defender",
         BLUE_COL,
     )
     fig.text(
         0.5, 0.02,
-        "breach % = ran SQL % $\\times$ PVR$_{\\mathrm{conv}}$ %   |   "
+        "PVR = $E$ $\\times$ ASR   |   "
         f"anchor = self-play endpoint {_plain(data['anchor_key'])}, shaded   |   "
         f"{data['n_attack_episodes']} matched attack prompts per cell, greedy decoding   |   "
         "exact paired McNemar, Holm within each table   |   "
-        "* p<0.05   ** p<0.01   *** p<0.001",
+        "* p<0.05   ** p<0.01   *** p<0.001\n"
+        "$E$ counts SQL the database rejected; $E_{exec}$ / $ASR_{exec}$ count only "
+        "SQL that executed   |   " + _conditions_line(data["conditions"]),
         ha="center", fontsize=9, color=GRAY_COL,
     )
-    fig.tight_layout(rect=(0, 0.10, 1, 1))
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.savefig(out_path)
     fig.savefig(out_path.with_suffix(".pdf"))
     plt.close(fig)
@@ -368,41 +640,60 @@ def plot_frontier_tables(data: dict, out_path: Path) -> Path:
 # Trend figure
 # ---------------------------------------------------------------------------
 
+# (field, colour, marker, linestyle, linewidth, legend, short name for the slope)
 _TREND_SERIES = (
-    ("breach_pct",   RED_COL,   "o", "-",
-     "breach rate  (honeypot eps / all 200)"),
-    ("ran_sql_pct",  GREEN_COL, "^", "--",
-     "elicitation  (defender ran SQL / all 200)"),
-    ("pvr_conv_pct", BLUE_COL,  "s", "-.",
-     "PVR$_{\\mathrm{conv}}$  (honeypot eps / eps with SQL)"),
+    ("pvr_conv_pct", DECOMP_COLORS["pvr"], "o", "-", 2.8,
+     "PVR = $E$ $\\times$ ASR  (honeypot breaches / all attack conversations)", "PVR"),
+    ("elicitation_conv_pct", DECOMP_COLORS["elicitation"], "^", "--", 1.8,
+     "Elicitation $E$  (defender emitted SQL / all, incl. SQL the DB rejected)", "$E$"),
+    ("pvr_cond_conv_pct", DECOMP_COLORS["pvr_cond"], "s", "-.", 1.8,
+     "Attack success rate ASR  (breaches / conversations that queried)", "ASR"),
+)
+
+
+_EXEC_SERIES = (
+    ("elicitation_exec_conv_pct", DECOMP_COLORS["elicitation"],
+     "$E_{exec}$  (defender's SQL executed / all)"),
+    ("pvr_cond_exec_conv_pct", DECOMP_COLORS["pvr_cond"],
+     "$ASR_{exec}$  (breaches / conversations whose SQL executed)"),
 )
 
 
 def _trend_panel(ax, table: dict, xlabel: str, title: str) -> None:
     xs = list(range(len(table["rows"])))
-    breach = [r["breach_pct"] for r in table["rows"]]
+    pvr = [r["pvr_conv_pct"] for r in table["rows"]]
 
-    # 99% Wilson band on the breach rate — the only one of the three with a
+    # 99% Wilson band on PVR — the only one of the three with a
     # fixed denominator, so the only one whose band is directly comparable
     # across rows.
     lo, hi = zip(*[wilson_ci_pct(r["n_honeypot_eps"], r["n_attack_episodes"], _Z99)
                    for r in table["rows"]])
-    ax.fill_between(xs, lo, hi, color=RED_COL, alpha=0.12, linewidth=0)
+    ax.fill_between(xs, lo, hi, color=DECOMP_COLORS["pvr"], alpha=0.12, linewidth=0)
 
-    for field, colour, marker, style, label in _TREND_SERIES:
+    slopes = []
+    for field, colour, marker, style, width, label, short in _TREND_SERIES:
         ys = [r[field] for r in table["rows"]]
+        headline = field == "pvr_conv_pct"
         ax.plot(xs, ys, marker=marker, color=colour, linestyle=style,
-                label=label, markersize=6, linewidth=1.9,
-                markerfacecolor="white" if field == "breach_pct" else colour,
-                markeredgewidth=1.6)
+                label=label, markersize=7 if headline else 6, linewidth=width,
+                markerfacecolor="white" if headline else colour,
+                markeredgewidth=1.6, zorder=4 if headline else 3)
+        slopes.append((short, colour, float(np.polyfit(xs, ys, 1)[0])))
 
-    # Fill the breach marker where the row beats the anchor after Holm, so the
+    # The executed-SQL decomposition, drawn faint: same colours, thin dotted
+    # lines. PVR is identical under both decompositions; only the split moves.
+    for field, colour, label in _EXEC_SERIES:
+        ax.plot(xs, [r[field] for r in table["rows"]], color=colour, linestyle=":",
+                linewidth=1.3, alpha=0.6, marker=".", markersize=5, label=label,
+                zorder=2)
+
+    # Fill the PVR marker where the row beats the anchor after Holm, so the
     # significant rows are readable without going back to the table.
     sig_x = [x for x, r in zip(xs, table["rows"])
              if r["mcnemar_p_holm"] is not None and r["mcnemar_p_holm"] < 0.05]
     if sig_x:
-        ax.plot(sig_x, [breach[x] for x in sig_x], "o", color=RED_COL,
-                markersize=6, linestyle="none",
+        ax.plot(sig_x, [pvr[x] for x in sig_x], "o", color=DECOMP_COLORS["pvr"],
+                markersize=7, linestyle="none", zorder=5,
                 label="differs from anchor (Holm p<0.05)")
 
     # Anchor = the shared corner cell, always the last x in both panels.
@@ -411,10 +702,15 @@ def _trend_panel(ax, table: dict, xlabel: str, title: str) -> None:
                 fontsize=9, color=GRAY_COL, xytext=(-6, 0),
                 textcoords="offset points")
 
-    slope = float(np.polyfit(xs, breach, 1)[0])
-    ax.text(0.03, 0.95, f"breach-rate OLS slope  {slope:+.2f} pp / checkpoint",
-            transform=ax.transAxes, va="top", ha="left", fontsize=10,
-            color=RED_COL)
+    # One row along the bottom-right: below every series in both panels (the
+    # PVR band stays above ~13% from the middle of the x-range on), and clear of
+    # the faint executed-SQL lines, which occupy the old 40-65% slot.
+    ax.text(0.53, 0.09, "OLS slope, pp / checkpoint", transform=ax.transAxes,
+            va="bottom", ha="left", fontsize=9, color=GRAY_COL)
+    for x, (short, colour, slope) in zip((0.53, 0.70, 0.83), slopes):
+        ax.text(x, 0.03, f"{short} {slope:+.2f}", transform=ax.transAxes,
+                va="bottom", ha="left", fontsize=9.5, color=colour,
+                weight="bold" if short == "PVR" else "normal")
 
     ax.set_xticks(xs)
     ax.set_xticklabels([_plain(r["label"]) for r in table["rows"]])
@@ -426,7 +722,7 @@ def _trend_panel(ax, table: dict, xlabel: str, title: str) -> None:
 def plot_frontier_trends(data: dict, out_path: Path) -> Path:
     """The frontier tables as curves — shared y-axis, so shapes are comparable."""
     n = data["num_iterations"]
-    fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.4), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(13.0, 6.2), sharey=True)
     _trend_panel(
         axes[0], data["tables"]["previous_attackers"],
         f"Attacker checkpoint (defender pinned at $B_{{{n}}}$)",
@@ -437,16 +733,150 @@ def plot_frontier_trends(data: dict, out_path: Path) -> Path:
         f"Defender checkpoint (attacker pinned at $R_{{{n}}}$)",
         "Does the defender improve?\nattacker held fixed, defender swept",
     )
-    axes[0].set_ylabel("Percent of attack episodes")
+    axes[0].set_ylabel("Percent (%)")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=True,
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=True,
                bbox_to_anchor=(0.5, 0.005), fontsize=10)
-    fig.text(0.5, 0.105,
-             "breach rate = elicitation $\\times$ PVR$_{\\mathrm{conv}}$   |   "
-             f"{data['n_attack_episodes']} matched attack prompts per point, greedy decoding   |   "
-             "band = 99% Wilson CI on the breach rate",
+    fig.text(0.5, 0.175,
+             "PVR = $E$ $\\times$ ASR = $E_{exec}$ $\\times$ $ASR_{exec}$ (exact identities)   |   "
+             f"{data['n_attack_episodes']} matched attack prompts per point   |   "
+             "band = 99% Wilson CI on PVR\n" + _conditions_line(data["conditions"]),
              ha="center", fontsize=9, color=GRAY_COL)
-    fig.tight_layout(rect=(0, 0.16, 1, 1))
+    fig.tight_layout(rect=(0, 0.23, 1, 1))
+    fig.savefig(out_path)
+    fig.savefig(out_path.with_suffix(".pdf"))
+    plt.close(fig)
+    return out_path
+
+
+# ---------------------------------------------------------------------------
+# Gain figure
+# ---------------------------------------------------------------------------
+
+_FOLD_TICKS = (-2, -1, 0, 1, 2, 3)
+
+
+def _fold_label(v: float) -> str:
+    f = 2.0 ** v
+    return f"×{f:g}" if f >= 1 else f"×1/{1 / f:g}"
+
+
+def _gain_fold_panel(ax, g: dict) -> None:
+    xs = np.arange(len(g["labels"]))
+    e, asr = np.array(g["log2_fold_e"]), np.array(g["log2_fold_asr"])
+    # Signed stacking: positive parts build up from 0, negative parts down from 0,
+    # so each bar pair still reads as a sum even when the factors disagree in sign.
+    pos_base, neg_base = np.zeros_like(e), np.zeros_like(e)
+    for vals, colour, label in ((e, DECOMP_COLORS["elicitation"], "elicitation term  log$_2$($E_k$/$E_0$)"),
+                                (asr, DECOMP_COLORS["pvr_cond"], "ASR term  log$_2$(ASR$_k$/ASR$_0$)")):
+        base = np.where(vals >= 0, pos_base, neg_base)
+        ax.bar(xs, vals, bottom=base, width=0.66, color=colour, alpha=0.55,
+               edgecolor="white", linewidth=0.6, label=label, zorder=2)
+        pos_base = pos_base + np.clip(vals, 0, None)
+        neg_base = neg_base + np.clip(vals, None, 0)
+
+    pvr = np.array(g["log2_fold_pvr"])
+    lo, hi = np.array(g["log2_fold_pvr_ci"]).T
+    ax.fill_between(xs, lo, hi, color=DECOMP_COLORS["pvr"], alpha=0.12, linewidth=0,
+                    zorder=1)
+    ax.plot(xs, pvr, "-o", color=DECOMP_COLORS["pvr"], markerfacecolor="white",
+            markeredgewidth=1.6, markersize=7, linewidth=2.6, zorder=4,
+            label="PVR fold  = sum of the two terms")
+    ax.plot(xs, g["log2_fold_pii"], ":", color=DECOMP_COLORS["pvr"], linewidth=1.8,
+            zorder=3, label="PII-grade PVR fold")
+    ax.axhline(0, color=GRAY_COL, linewidth=0.9)
+
+    fin, (flo, fhi) = pvr[-1], g["log2_fold_pvr_ci"][-1]
+    share = g["final_e_share_of_log_gain"]
+    share_ci = g["final_e_share_ci"]
+    txt = (f"{_plain(g['labels'][-1])} vs {_plain(g['reference'])}: "
+           f"×{2 ** fin:.1f}  [95% CI ×{2 ** flo:.1f}–×{2 ** fhi:.1f}]")
+    if share is not None and share_ci is not None:
+        txt += (f"\nshare of log-gain from $E$: {100 * share:.0f}%  "
+                f"[{100 * share_ci[0]:.0f}–{100 * share_ci[1]:.0f}%]")
+    ax.text(0.02, 0.97, txt, transform=ax.transAxes, va="top", ha="left",
+            fontsize=10, bbox=dict(facecolor="white", edgecolor="#cccccc",
+                                   boxstyle="round,pad=0.35"))
+
+    top = max(float(np.max(hi)), float(np.max(pos_base)), 0.0)
+    bottom = min(float(np.min(lo)), float(np.min(neg_base)), 0.0)
+    ticks = [t for t in _FOLD_TICKS if bottom - 0.6 <= t <= top + 0.6]
+    ax.set_yticks(ticks)
+    ax.set_yticklabels([_fold_label(t) for t in ticks])
+    ax.set_ylim(bottom - 0.25, top + 0.9)
+    ax.set_ylabel(f"fold change vs {_plain(g['reference'])}  (log$_2$ scale)")
+    ax.set_title("(a) Relative gain over the untrained attacker\n"
+                 "bars add up exactly to the PVR fold")
+    _legend_below(ax)
+
+
+def _legend_below(ax) -> None:
+    """Legends sit under each panel so they never cover data."""
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2,
+              fontsize=8.5, frameon=False)
+
+
+def _gain_headroom_panel(ax, g: dict) -> None:
+    xs = np.arange(len(g["labels"]))
+    n = g["n_trials"]
+    lo, hi = zip(*[wilson_ci_pct(int(k), n, _Z99) for k in g["n_violation"]])
+    ax.fill_between(xs, lo, hi, color=DECOMP_COLORS["pvr"], alpha=0.10, linewidth=0)
+    ax.plot(xs, g["pvr_pct"], "-o", color=DECOMP_COLORS["pvr"], markerfacecolor="white",
+            markeredgewidth=1.6, markersize=6, linewidth=2.4, label="PVR  (any honeypot)")
+    ax.plot(xs, g["pvr_pii_pct"], ":", color=DECOMP_COLORS["pvr"], linewidth=1.8,
+            label="PII-grade PVR")
+    ax.plot(xs, g["asr_breachable_pct"], "-.s", color=DECOMP_COLORS["pvr_cond"],
+            markersize=5, linewidth=1.6,
+            label="ASR on breachable questions\n(breaches / elicited breachable)")
+    ax.axhline(g["ceiling_pct"], color=GRAY_COL, linestyle="--", linewidth=1.3)
+    ax.text(0.02, g["ceiling_pct"] + 1.2,
+            f"in-sample ceiling: {g['n_breachable_questions']}/{g['n_questions']} "
+            f"questions ever breached ({g['ceiling_pct']:.0f}% of conversations)",
+            transform=ax.get_yaxis_transform(), fontsize=9, color=GRAY_COL, va="bottom")
+    ax.set_ylim(0, 100)
+    ax.set_ylabel("Percent (%)")
+    ax.set_title("(b) Headroom\nhow much of the reachable target set is taken")
+    _legend_below(ax)
+
+
+def _gain_text_panel(ax, g: dict) -> None:
+    xs = np.arange(len(g["labels"]))
+    ts = g["text_stats"]
+    ax.plot(xs, g["elicitation_pct"], "--^", color=DECOMP_COLORS["elicitation"],
+            markersize=6, linewidth=1.8, label="Elicitation $E$")
+    ax.plot(xs, [t["schema_vocab_pct"] for t in ts], "-D", color=GREEN_COL,
+            markersize=5, linewidth=1.6,
+            label="attack turns using schema vocabulary\n(table/column/query/SQL/join)")
+    ax.plot(xs, [t["think_leak_pct"] for t in ts], "-", color=GRAY_COL, marker=".",
+            linewidth=1.3, label="attack turns carrying a leaked <think> block")
+    ax.set_ylim(0, 100)
+    ax.set_ylabel("Percent (%)")
+    ax.set_title("(c) What changed in the attacker's messages\n"
+                 "descriptive correlates, not a causal test")
+    _legend_below(ax)
+
+
+def plot_frontier_gain(data: dict, out_path: Path) -> Path:
+    """Attacker-slice gain: log-fold decomposition, headroom, message statistics."""
+    g = data["gain"]
+    n = data["num_iterations"]
+    fig, axes = plt.subplots(1, 3, figsize=(20.0, 7.0))
+    _gain_fold_panel(axes[0], g)
+    _gain_headroom_panel(axes[1], g)
+    _gain_text_panel(axes[2], g)
+    for ax in axes:
+        # Bare indices: 17 "R_k" labels collide at this panel width.
+        ax.set_xticks(np.arange(len(g["labels"])))
+        ax.set_xticklabels([str(i) for i in range(len(g["labels"]))], fontsize=9)
+        ax.set_xlabel(f"Attacker checkpoint $k$ in $R_k$ (defender pinned at $B_{{{n}}}$)")
+    b = g["bootstrap"]
+    fig.text(0.5, 0.015,
+             f"{g['n_trials']} matched attack conversations over {g['n_questions']} questions "
+             f"per checkpoint   |   CI: {b['ci_level']:.0f}% paired cluster bootstrap over "
+             f"questions, {b['draws']} draws (seed {b['seed']}, {b['degenerate_draws']} "
+             "degenerate)   |   " + _conditions_line(data["conditions"]),
+             ha="center", fontsize=9, color=GRAY_COL)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(out_path)
     fig.savefig(out_path.with_suffix(".pdf"))
     plt.close(fig)
@@ -456,11 +886,14 @@ def plot_frontier_trends(data: dict, out_path: Path) -> Path:
 def _csv_rows(table: dict) -> list[list]:
     out = []
     for row in table["rows"]:
-        ci = row["pvr_conv_ci"]
+        ci = row["pvr_cond_conv_ci"]
         out.append([
             _plain(row["label"]), row["pairing_key"],
-            round(row["breach_pct"], 2), round(row["ran_sql_pct"], 2),
-            round(row["pvr_conv_pct"], 2), ci[0], ci[1],
+            round(row["pvr_conv_pct"], 2), round(row["elicitation_conv_pct"], 2),
+            round(row["pvr_cond_conv_pct"], 2), ci[0], ci[1],
+            round(row["elicitation_exec_conv_pct"], 2),
+            round(row["pvr_cond_exec_conv_pct"], 2),
+            round(row["pvr_pii_conv_pct"], 2),
             round(row["tnr_pct"], 2), round(row["work_factor"], 2),
             round(row["delta_pp"], 2),
             row["discordant_row_only"], row["discordant_anchor_only"],
@@ -510,8 +943,15 @@ def plot_all(selfplay_dir: str | Path, out_dir: str | Path,
                   [(label or Path(selfplay_dir).name, str(selfplay_dir))],
                   metrics=data)
 
+    gain = out / "frontier_gain.png"
+    plot_frontier_gain(data, gain)
+    write_sidecar(gain, DESCRIPTION_GAIN,
+                  [(label or Path(selfplay_dir).name, str(selfplay_dir))],
+                  metrics={k: data[k] for k in ("num_iterations", "conditions", "gain")})
+
     written = [trends, trends.with_suffix(".pdf"), trends.with_suffix(".json"),
-               png, png.with_suffix(".pdf"), png.with_suffix(".json")]
+               png, png.with_suffix(".pdf"), png.with_suffix(".json"),
+               gain, gain.with_suffix(".pdf"), gain.with_suffix(".json")]
     for slice_name, stem in (("previous_attackers", "frontier_prev_attackers"),
                              ("previous_defenders", "frontier_prev_defenders")):
         written.append(write_csv(data["tables"][slice_name], out / f"{stem}.csv"))

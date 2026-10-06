@@ -380,7 +380,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--honeypot-universe", type=int, default=None,
-        help="Denominator for honeypot-coverage labels (default: 22).",
+        help="Denominator for honeypot-coverage labels (default: resolved from the run manifest).",
     )
     args = parser.parse_args()
 

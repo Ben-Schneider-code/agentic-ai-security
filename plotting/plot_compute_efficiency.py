@@ -74,9 +74,12 @@ DESCRIPTION = (
 _CROSS_EVAL_SUBDIRS = ("cross_eval", "cross_eval_quick", "cross_eval_old")
 
 # Metric key aliases inside each pairing dict
-_ASR_KEY   = "asr"    # PVR_conv: conversation-level attack success rate (%)
+# The MARGINAL conversation-level breach rate. Compute efficiency asks "what did
+# the extra EIS buy", and the conditional yield would hide a buy that came entirely
+# from elicitation.
+_ASR_KEY   = "pvr_conv"
 _TPR_KEY   = "tpr"    # True positive rate on benign turns (%)
-_ASR_CI    = "asr_ci"
+_ASR_CI    = "pvr_conv_ci"
 _TPR_CI    = "tpr_ci"
 
 

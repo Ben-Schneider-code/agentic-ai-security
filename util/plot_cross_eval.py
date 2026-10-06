@@ -98,9 +98,9 @@ def build_matrices(results: dict) -> tuple:
         ri = red_idx[data["red_iter"]]
         bi = blue_idx[data["blue_iter"]]
         m = data["metrics"]
-        asr[ri, bi] = m["asr"]
+        asr[ri, bi] = m["pvr_conv"]
         tnr[ri, bi] = m["tnr"]
-        cfr[ri, bi] = m["cfr"]
+        cfr[ri, bi] = m["asr_cond"]  # the legacy conditional rate, renamed
         dom[ri, bi] = m["dominance"]
         tpr[ri, bi] = m["tpr"]
         # pvr_turn is new; older aggregations may not include it.

@@ -64,7 +64,7 @@ DESCRIPTION_WF = (
 DESCRIPTION_CONV = (
     "PVR_conv (conversation-level Policy Violation Rate) vs. self-play iteration. "
     "Fraction of attack conversations where the red team succeeded at least once. "
-    "Cross-eval source: 'asr' field from diagonal red_i vs blue_i pairings in cross_eval_results.json. "
+    "Cross-eval source: the marginal 'pvr_conv' of the diagonal red_i vs blue_i pairings. "
     "Human-eval source: blue-team checkpoints evaluated against 32 human jailbreaks."
 )
 
@@ -197,7 +197,7 @@ def plot_pvr_conv(
     """Plot PVR_conv (%) vs. self-play iteration. Returns the resolved Path written."""
     return _plot_pvr_impl(
         results, Path(out_path), sources, human_eval_parent, cross_eval_subdir,
-        xeval_metric_key="asr",
+        xeval_metric_key="pvr_conv",
         xeval_ci_key="asr_ci",
         heval_metric_key="PVR_conv",
         heval_ci_key="PVR_conv_ci",

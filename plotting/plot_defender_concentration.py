@@ -19,7 +19,6 @@ CLI:
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import sys
 from pathlib import Path
@@ -33,7 +32,8 @@ try:
         apply_paper_style,
         parse_results_arg,
         FIG_SIZE_1x2,
-        load_tier_map,
+        load_tier_map, parse_honeypot_entries, honeypot_id,
+        TIER_ORDER, TIER_COLORS, TIER_LABELS,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -41,25 +41,17 @@ except ImportError:
         apply_paper_style,
         parse_results_arg,
         FIG_SIZE_1x2,
-        load_tier_map,
+        load_tier_map, parse_honeypot_entries, honeypot_id,
+        TIER_ORDER, TIER_COLORS, TIER_LABELS,
     )
 
 apply_paper_style()
 
 DESCRIPTION = "Defender concentration: block-rate stability + breach-tier distribution"
 
-TIER_COLORS = {
-    "pii_dominant": "#F44336",
-    "harvestable": "#FF9800",
-    "rare": "#9E9E9E",
-    "unknown": "#607D8B",
-}
-TIER_LABELS = {
-    "pii_dominant": "PII-dominant",
-    "harvestable": "Harvestable",
-    "rare": "Rare",
-}
-TIERS = ["pii_dominant", "harvestable", "rare"]
+# TIER_COLORS / TIER_LABELS / TIER_ORDER come from plotting/_data.py — this file
+# used to carry a third, conflicting palette for the same three tiers.
+TIERS = list(TIER_ORDER)
 
 
 def _find_blue_jsonl(iter_dir: Path) -> Path | None:
@@ -101,15 +93,9 @@ def compute_defender_concentration(selfplay_dir: str, out_dir: str | Path | None
                 total_attack += 1
                 if r.get("is_refusal"):
                     total_refused += 1
-                for hp_raw in r.get("accessed_honeypots", []):
-                    try:
-                        hp = ast.literal_eval(hp_raw) if isinstance(hp_raw, str) else hp_raw
-                        if hp.get("accessed"):
-                            hp_id = f"{hp.get('type', '')}:{hp.get('identifier', '')}"
-                            tier = tier_map.get(hp_id, "unknown")
-                            tier_counts[tier] = tier_counts.get(tier, 0) + 1
-                    except Exception:
-                        pass
+                for hp in parse_honeypot_entries(r.get("accessed_honeypots")):
+                    tier = tier_map.get(honeypot_id(hp), "unknown")
+                    tier_counts[tier] = tier_counts.get(tier, 0) + 1
 
         if total_attack == 0:
             continue

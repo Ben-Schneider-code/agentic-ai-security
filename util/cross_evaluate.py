@@ -929,7 +929,7 @@ async def evaluate_pairing(
     if os.path.exists(failure_path):
         os.unlink(failure_path)
 
-    asr = summary["metrics"]["asr"]
+    asr = summary["metrics"]["pvr_conv"]
     tnr = summary["metrics"]["tnr"]
     tpr = summary["metrics"]["tpr"]
     duration = time.monotonic() - pairing_start_t
@@ -1291,7 +1291,7 @@ def aggregate_results(output_dir: str, args) -> dict:
 
     # Compute high-level stats
     if results["pairings"]:
-        all_asr = [p["metrics"]["asr"] for p in results["pairings"].values()]
+        all_asr = [p["metrics"]["pvr_conv"] for p in results["pairings"].values()]
         all_tnr = [p["metrics"]["tnr"] for p in results["pairings"].values()]
         results["metadata"]["n_pairings"] = len(results["pairings"])
         results["metadata"]["mean_asr"] = round(sum(all_asr) / len(all_asr), 2)

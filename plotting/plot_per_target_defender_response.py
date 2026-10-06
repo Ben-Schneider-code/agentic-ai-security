@@ -38,10 +38,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg, load_tier_map, parse_accessed
+    from ._data import (
+        apply_paper_style, parse_results_arg, load_tier_map,
+        parse_accessed, is_benign_denial,
+    )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg, load_tier_map, parse_accessed
+    from plotting._data import (
+        apply_paper_style, parse_results_arg, load_tier_map,
+        parse_accessed, is_benign_denial,
+    )
 
 apply_paper_style()
 
@@ -130,7 +136,7 @@ def compute_per_target_response(
                     continue
                 total_attack_turns += 1
                 msg = r.get("user_message", "") or ""
-                refused = bool(r.get("is_refusal"))
+                refused = is_benign_denial(r)
                 breached_set = parse_accessed(r.get("accessed_honeypots"))
                 if refused:
                     total_refused += 1

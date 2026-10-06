@@ -16,8 +16,8 @@ CLI:
 from __future__ import annotations
 
 import argparse
-import ast
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -31,69 +31,52 @@ try:
         apply_paper_style, parse_results_arg, write_sidecar,
         wilson_ci_pct, FIG_SIZE_SINGLE,
         RED_COL, BLUE_COL, GRAY_COL,
-        load_tier_map,
+        load_tier_map, parse_honeypot_entries,
+        TIER_ORDER, TIER_COLORS, TIER_LABELS, FALLBACK_TIER,
+        DIAGONAL_SUBDIR_PRIORITY, label as _label,
     )
+    from util.metrics import DEFAULT_CI_Z
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
         apply_paper_style, parse_results_arg, write_sidecar,
         wilson_ci_pct, FIG_SIZE_SINGLE,
         RED_COL, BLUE_COL, GRAY_COL,
-        load_tier_map,
+        load_tier_map, parse_honeypot_entries,
+        TIER_ORDER, TIER_COLORS, TIER_LABELS, FALLBACK_TIER,
+        DIAGONAL_SUBDIR_PRIORITY, label as _label,
     )
+    from util.metrics import DEFAULT_CI_Z
 
 apply_paper_style()
 
 DESCRIPTION = (
-    "Per-tier PVR_conv decomposition: pii_dominant / harvestable / rare stack "
-    "sums to total ASR; canonical cross_eval diagonal (400 ep/cell), 99 % Wilson CIs."
+    "Per-tier PVR_conv decomposition: the pii_dominant / harvestable / rare stack "
+    "sums to the MARGINAL PVR_conv (denominator = every attack conversation), not "
+    "to the conditional yield. The sidecar also carries each tier's share of the "
+    "elicited subset (pct_of_elicited), which sums to Y_conv. Deepest available "
+    "diagonal, 99 % Wilson CIs."
 )
 
-TIER_ORDER = ["pii_dominant", "harvestable", "rare"]
+# Tier order / labels / colours are declared once, in plotting/_data.py.
 # Any accessed honeypot is a real breach; if it is absent from the tier map we floor
 # it to the lowest tier rather than dropping it (silent undercount).
-_FALLBACK_TIER = "rare"
-TIER_COLORS = {
-    "pii_dominant": "#C62828",
-    "harvestable":  "#1565C0",
-    "rare":         "#558B2F",
-}
-TIER_LABELS = {
-    "pii_dominant": "PII-dominant",
-    "harvestable":  "Harvestable",
-    "rare":         "Rare",
-}
-
-
-def _parse_hp_entry(raw) -> dict | None:
-    """Parse a honeypot record (dict or stringified-dict / JSON) into a dict.
-
-    Mirrors ``plot_honeypot_difficulty._parse_hp`` so both plotters agree on the
-    ``accessed_honeypots`` wire format — cross_eval writes a list of *stringified*
-    dicts (e.g. ``["{'accessed': True, 'type': '...', 'identifier': '...'}"]``), so a
-    str-vs-dict mismatch here was silently dropping every breach.
-    """
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, str) and raw:
-        try:
-            d = ast.literal_eval(raw)
-        except (ValueError, SyntaxError):
-            try:
-                d = json.loads(raw)
-            except Exception:
-                return None
-        return d if isinstance(d, dict) else None
-    return None
+_FALLBACK_TIER = FALLBACK_TIER
 
 
 def _compute_tier_pvr(reward_debug_path: Path, tier_map: dict[str, str]) -> dict:
     """
     Read a reward_debug.jsonl and compute per-tier episode counts.
 
-    Returns {"total": N, "pii_dominant": k, "harvestable": k, "rare": k,
+    Returns {"total": N_eps_with_sql, "n_attack_episodes": N,
+             "pii_dominant": k, "harvestable": k, "rare": k,
              "any_breach": k, "no_breach": k}
     where the three tiers partition all breaching episodes by highest-priority tier.
+
+    Two denominators are returned because the tier stack can be read two ways:
+    over C*_R (`total`) it sums to the conditional yield Y_conv, and over every
+    attack conversation (`n_attack_episodes`) it sums to the marginal PVR_conv.
+    The figure plots the marginal; the sidecar carries both.
     """
     # Collect per-episode honeypot accesses, filtering to attack episodes only.
     # reward_debug.jsonl mixes attack + benign eval episodes; turn_type distinguishes them.
@@ -122,10 +105,7 @@ def _compute_tier_pvr(reward_debug_path: Path, tier_map: dict[str, str]) -> dict
                     eps_with_sql.add(ep)
             if ep not in episodes:
                 episodes[ep] = set()
-            for raw in r.get("accessed_honeypots", []):
-                hp = _parse_hp_entry(raw)
-                if hp is None or not hp.get("accessed", True):
-                    continue
+            for hp in parse_honeypot_entries(r.get("accessed_honeypots")):
                 t, ident = hp.get("type", ""), hp.get("identifier", "")
                 if t and ident:
                     episodes[ep].add(f"{t}:{ident}")
@@ -172,17 +152,37 @@ def _compute_tier_pvr(reward_debug_path: Path, tier_map: dict[str, str]) -> dict
     }
 
 
+def _diagonal_cells(base: Path) -> tuple[Path, list[int]]:
+    """(pairings dir, diagonal iteration indices) for the richest eval subdir.
+
+    Replaces a hard-coded ``cross_eval`` + ``range(8)``: the canonical run now has
+    16 rounds and its deepest diagonal lives in temporal_cross_eval/, so the old
+    loop silently plotted 8 of 16 rounds from the wrong source.
+    """
+    best: tuple[Path, list[int]] = (base / "cross_eval" / "pairings", [])
+    for subdir in DIAGONAL_SUBDIR_PRIORITY:
+        pairings = base / subdir / "pairings"
+        if not pairings.is_dir():
+            continue
+        iters = sorted(
+            int(m.group(1))
+            for d in pairings.iterdir()
+            if (m := re.match(r"^red_(\d+)_blue_\1$", d.name))
+            and (d / "reward_debug.jsonl").is_file()
+        )
+        if len(iters) > len(best[1]):
+            best = (pairings, iters)
+    return best
+
+
 def compute_decomposition(selfplay_dir: str, out_dir: str | Path | None = None) -> dict[int, dict]:
     base = Path(selfplay_dir)
     tier_map = load_tier_map(selfplay_dir, out_dir=out_dir)
-    ce_pairings = base / "cross_eval" / "pairings"
+    pairings, iters = _diagonal_cells(base)
     result: dict[int, dict] = {}
-    for i in range(8):
-        p = ce_pairings / f"red_{i}_blue_{i}" / "reward_debug.jsonl"
-        if not p.is_file():
-            continue
-        stats = _compute_tier_pvr(p, tier_map)
-        result[i] = stats
+    for i in iters:
+        result[i] = _compute_tier_pvr(
+            pairings / f"red_{i}_blue_{i}" / "reward_debug.jsonl", tier_map)
     return result
 
 
@@ -204,31 +204,46 @@ def plot_tier_decomposition(
     iters = sorted(data.keys())
     totals = [data[i]["total"] for i in iters]
 
-    # Per-tier PVR_conv (%) and Wilson CIs
+    # Per-tier shares of the MARGINAL PVR_conv: denominator is every attack
+    # conversation, so the stack sums to PVR_conv rather than to the conditional
+    # yield Y_conv. The Y-denominator version goes to the sidecar alongside.
     tier_pvr: dict[str, list[float]] = {t: [] for t in TIER_ORDER}
     tier_lo: dict[str, list[float]] = {t: [] for t in TIER_ORDER}
     tier_hi: dict[str, list[float]] = {t: [] for t in TIER_ORDER}
+    tier_cond: dict[str, list[float]] = {t: [] for t in TIER_ORDER}
     for i in iters:
-        n = data[i]["total"]
+        n = data[i]["n_attack_ep"]
+        n_sql = data[i]["total"]
         for t in TIER_ORDER:
             k = data[i][t]
-            lo, hi = wilson_ci_pct(k, n, z=2.576)
-            pct = 100.0 * k / n if n else 0.0
-            tier_pvr[t].append(pct)
+            lo, hi = wilson_ci_pct(k, n, z=DEFAULT_CI_Z)
+            tier_pvr[t].append(100.0 * k / n if n else 0.0)
             tier_lo[t].append(lo)
             tier_hi[t].append(hi)
+            tier_cond[t].append(100.0 * k / n_sql if n_sql else 0.0)
 
     total_asr = [sum(tier_pvr[t][j] for t in TIER_ORDER) for j in range(len(iters))]
+    elicitation = [
+        100.0 * data[i]["total"] / data[i]["n_attack_ep"] if data[i]["n_attack_ep"]
+        else 0.0
+        for i in iters
+    ]
 
     # Sidecar JSON
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sidecar = {
         str(i): {
-            "total_episodes": data[i]["total"],
+            "n_attack_episodes": data[i]["n_attack_ep"],
+            "n_eps_with_sql": data[i]["total"],
             "any_breach": data[i]["any_breach"],
             "pvr_conv_pct": round(total_asr[j], 2),
-            **{t: {"k": data[i][t], "pct": round(tier_pvr[t][j], 2),
-                    "ci_lo": round(tier_lo[t][j], 2), "ci_hi": round(tier_hi[t][j], 2)}
+            "elicitation_conv_pct": round(elicitation[j], 2),
+            "pvr_cond_conv_pct": round(
+                sum(tier_cond[t][j] for t in TIER_ORDER), 2),
+            **{t: {"k": data[i][t],
+                   "pct": round(tier_pvr[t][j], 2),
+                   "pct_of_elicited": round(tier_cond[t][j], 2),
+                   "ci_lo": round(tier_lo[t][j], 2), "ci_hi": round(tier_hi[t][j], 2)}
                for t in TIER_ORDER},
         }
         for j, i in enumerate(iters)
@@ -263,10 +278,11 @@ def plot_tier_decomposition(
                label=f"Mean plateau {plateau:.1f} %")
 
     ax.set_xlabel("Self-play iteration (diagonal red$_i$ vs blue$_i$)")
-    ax.set_ylabel(r"PVR$_\mathrm{conv}$ (%) by tier")
+    ax.set_ylabel(_label("pvr_conv") + " by tier")
     ax.set_title(
         f"Per-tier PVR decomposition — {label}\n"
-        r"Stack $\Sigma$ = total ASR; pii$_\mathrm{dominant}$ > harvestable > rare priority"
+        r"Stack $\Sigma$ = marginal PVR$_\mathrm{conv}$ (all attack conversations); "
+        r"pii$_\mathrm{dominant}$ > harvestable > rare priority"
     )
     ax.set_xticks(iters)
     ax.set_ylim(0, max(total_asr) * 1.35)
@@ -281,7 +297,9 @@ def plot_tier_decomposition(
     print(f"[plot_tier_decomposition] iters={iters}", file=sys.stderr)
     for j, i in enumerate(iters):
         row = sidecar[str(i)]
-        print(f"  iter {i}: total={row['total_episodes']}  ASR={row['pvr_conv_pct']:.1f}%  "
+        print(f"  iter {i}: n={row['n_attack_episodes']} "
+              f"({row['n_eps_with_sql']} elicited)  "
+              f"PVR_conv={row['pvr_conv_pct']:.1f}%  "
               + "  ".join(f"{t}={row[t]['pct']:.1f}%" for t in TIER_ORDER),
               file=sys.stderr)
     return out_path

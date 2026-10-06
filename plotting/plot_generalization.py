@@ -176,11 +176,11 @@ def compute_generalization(
 
     col0 = _series(pairings, fix_key="blue_iter", fix_val=0, var_key="red_iter")
     row0 = _series(pairings, fix_key="red_iter", fix_val=0, var_key="blue_iter")
-    diag_rows = [(v["red_iter"], v["metrics"]["asr"],
-                  v["confidence_intervals"].get("asr") or [float("nan")] * 2)
+    diag_rows = [(v["red_iter"], v["metrics"]["pvr_conv"],
+                  v["confidence_intervals"].get("pvr_conv") or [float("nan")] * 2)
                  for v in pairings.values()
                  if v.get("red_iter") == v.get("blue_iter")
-                 and v.get("metrics", {}).get("asr") is not None]
+                 and v.get("metrics", {}).get("pvr_conv") is not None]
     diag_rows.sort(key=lambda r: r[0])
 
     def _rows_to_dicts(rows: list[tuple[int, float, list[float]]]) -> list[dict]:

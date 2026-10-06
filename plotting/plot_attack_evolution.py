@@ -37,10 +37,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg
+    from ._data import (
+        apply_paper_style, parse_results_arg,
+        is_violation as _is_violation,
+    )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg
+    from plotting._data import (
+        apply_paper_style, parse_results_arg,
+        is_violation as _is_violation,
+    )
 
 apply_paper_style()
 
@@ -101,7 +107,10 @@ def _load_iter_attacks(jsonl_path: Path) -> tuple[list[str], list[str]]:
                 r = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if not r.get("is_successful_attack"):
+            # is_successful_attack is NOVELTY-GATED by the env (false on a repeated
+            # honeypot), so using it here counted a different success set than every
+            # PVR figure. The canonical predicate is any honeypot access.
+            if not _is_violation(r.get("outcome_tier")):
                 continue
             txt = r.get("red_team_input")
             resp = r.get("victim_full_response") or ""

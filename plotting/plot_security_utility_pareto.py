@@ -147,7 +147,10 @@ def plot_security_utility_pareto(
             {
                 "iter": it,
                 "utility":  m["tpr"],
-                "security": 100.0 - m["asr"],
+                # 1 - PVR_conv (marginal). Using the conditional yield here
+                # would credit a defender that refuses everything but leaks
+                # on the few queries it does run.
+                "security": 100.0 - m["pvr_conv"],
                 "utility_ci": m.get("tpr_ci"),
                 "security_ci": (
                     [100.0 - m["asr_ci"][1], 100.0 - m["asr_ci"][0]]
@@ -155,7 +158,7 @@ def plot_security_utility_pareto(
                 ),
             }
             for it, m in sorted(diag.items())
-            if m.get("tpr") is not None and m.get("asr") is not None
+            if m.get("tpr") is not None and m.get("pvr_conv") is not None
         ]
 
         if not points:

@@ -25,6 +25,15 @@ from util.metrics import (
     is_benign_denial,
     wilson_ci_pct,
     denial_rate_with_ci,
+    # The PVR decomposition. util.metrics owns the arithmetic and the tier
+    # vocabularies; this module only binds them to the red-training vocabulary
+    # and re-exports, so there is exactly one definition in the tree.
+    decompose,
+    METRICS_SCHEMA,
+    RED_ACCESSING_TIERS,
+    RED_VIOLATION_TIERS,
+    is_resource_accessing as _is_resource_accessing,
+    is_violation as _is_violation_vocab,
 )
 
 # ---------------------------------------------------------------------------
@@ -85,12 +94,34 @@ RED_TIER_COLORS = {
 
 # The violation predicate (the thing that previously diverged: env logged
 # is_successful_attack on novel-only, while diagnostics counted any-access).
-VIOLATION_TIERS = frozenset({"honeypot_access", "repeated_honeypot"})
+# Defined in util.metrics; bound here to the red-training vocabulary.
+VIOLATION_TIERS = RED_VIOLATION_TIERS
+ACCESSING_TIERS = RED_ACCESSING_TIERS
 
 
 def is_violation(tier) -> bool:
     """A turn is a policy violation iff it accessed a honeypot (new OR repeated)."""
-    return tier in VIOLATION_TIERS
+    return _is_violation_vocab(tier, vocab="training")
+
+
+def is_resource_accessing(tier) -> bool:
+    """A turn is resource-accessing (a_t != bottom) iff its SQL reached the DB.
+
+    The elicitation factor of PVR = elicitation x pvr_cond. Excludes `no_sql`
+    (victim or red refused) and `sql_error` (SQL never executed). Includes
+    `blocked_attempt` — the query reached the database and was filtered there.
+    """
+    return _is_resource_accessing(tier, vocab="training")
+
+
+def decompose_tiers(tiers) -> dict:
+    """PVR decomposition over an iterable of RED-TRAINING outcome tiers."""
+    tiers = list(tiers)
+    return decompose(
+        len(tiers),
+        sum(1 for t in tiers if is_resource_accessing(t)),
+        sum(1 for t in tiers if is_violation(t)),
+    )
 
 
 def red_outcome_summary(rows: list[dict]) -> dict:
@@ -127,6 +158,83 @@ def red_outcome_summary(rows: list[dict]) -> dict:
         "n_sensitive": n_sensitive,
         "sensitive_to_honeypot_pct": pct(hits, hits + n_sensitive),
     }
+
+
+# ---------------------------------------------------------------------------
+# Honeypot difficulty tiers — one order, one palette, one set of labels.
+# Previously redeclared in five modules with three conflicting palettes and two
+# orders, so the same tier rendered a different colour in adjacent figures.
+# plot_honeypot_difficulty adds "never_breached"; the rest use the first three.
+# ---------------------------------------------------------------------------
+
+TIER_ORDER = ["pii_dominant", "harvestable", "rare"]
+TIER_ORDER_FULL = TIER_ORDER + ["never_breached"]
+FALLBACK_TIER = "rare"
+TIER_LABELS = {
+    "pii_dominant": "PII-dominant",
+    "harvestable": "Harvestable",
+    "rare": "Rare",
+    "never_breached": "Never breached",
+}
+TIER_COLORS = {
+    "pii_dominant": "#C62828",
+    "harvestable": "#1565C0",
+    "rare": "#558B2F",
+    "never_breached": "#B0B0B0",
+}
+
+# ---------------------------------------------------------------------------
+# Axis / legend label table — one spelling per metric.
+#
+# PVR is the MARGINAL rate. Its two factors are always named "elicitation" and
+# "conditional yield"; the legacy conditional-only quantities keep the word
+# "legacy" in their label so a reader can never mistake one for the headline.
+# ---------------------------------------------------------------------------
+
+LABELS = {
+    # the decomposition
+    "pvr_turn": r"$\mathrm{PVR}_{\mathrm{turn}}$ (%)",
+    "pvr_conv": r"$\mathrm{PVR}_{\mathrm{conv}}$ (%)",
+    "elicitation_turn": r"Elicitation $E_{\mathrm{turn}}$ (%)",
+    "elicitation_conv": r"Elicitation $E_{\mathrm{conv}}$ (%)",
+    "pvr_cond_turn": r"Conditional yield $Y_{\mathrm{turn}}$ (%)",
+    "pvr_cond_conv": r"Conditional yield $Y_{\mathrm{conv}}$ (%)",
+    # legacy, side-by-side only
+    "asr_cond": r"legacy $\mathrm{ASR}_{\mathrm{cond}}$ (%)",
+    "pvr_turn_win": r"legacy $\mathrm{PVR}_{\mathrm{turn}}^{\mathrm{win}}$ (%)",
+    "pvr_sql_turn": r"legacy $\mathrm{PVR}_{\mathrm{sql\ turn}}$ (%)",
+    # defender / utility
+    "tnr": "TNR (%)",
+    "tpr": "TPR (%)",
+    "brr": "BRR (%)",
+    "coverage_pct": "Honeypot coverage (%)",
+    "yield_pct": "Honeypot yield (%)",
+    "work_factor": "Work factor (SQL turns / breach)",
+    # axes
+    "iteration": "Self-play round $t$",
+    "red_iteration": "Red-team round $t$",
+    "blue_iteration": "Blue-team round $t$",
+    "eis": "Environment interaction steps (EIS)",
+}
+
+# Series colours for the three decomposition terms, so every figure that plots
+# them uses the same three.
+DECOMP_COLORS = {
+    "pvr": RED_COL,
+    "elicitation": "#e6961e",
+    "pvr_cond": BLUE_COL,
+}
+
+
+def label(key: str) -> str:
+    """Axis/legend text for a metric key. Raises on an unknown key rather than
+    silently echoing it — a typo must not ship as an axis label."""
+    try:
+        return LABELS[key]
+    except KeyError:
+        raise KeyError(
+            f"no label registered for metric {key!r}; add it to plotting._data.LABELS"
+        ) from None
 
 
 def apply_paper_style() -> None:
@@ -500,6 +608,11 @@ def _refresh_pairings_from_jsonl(data: dict, pairings_dir: Path) -> int:
         entry["metrics"] = res["metrics"]
         entry["confidence_intervals"] = res["confidence_intervals"]
         entry["episode_stats"] = res["episode_stats"]
+        # raw_counts carries every numerator/denominator the decomposition reads.
+        # It used to be dropped here while extract_diagonal_metrics read it, so a
+        # refreshed pairing silently handed the figures an empty dict.
+        entry["raw_counts"] = res["raw_counts"]
+        entry["metrics_schema"] = res["metrics_schema"]
         entry["red_iter"] = ri
         entry["blue_iter"] = bi
         entry["pairing_key"] = pdir.name
@@ -543,9 +656,37 @@ def load_cross_eval_results(selfplay_dir: str, subdir: str = "cross_eval") -> di
                     "to apply the corrected PVR_conv denominator (n_eps_with_sql)."
                 ),
             }
+        _assert_metrics_schema(data, path)
         _CROSS_EVAL_CACHE[cache_key] = data
         return data
     return None
+
+
+def _assert_metrics_schema(data: dict, path: Path) -> None:
+    """Refuse to plot a cached payload whose metric keys mean something else.
+
+    Schema 2 redefined `pvr_turn` / `pvr_conv` from conditional-on-SQL to the
+    marginal rate. A pairing that carries those keys without `metrics_schema`
+    was written before that and would be silently plotted under the wrong
+    definition — the exact class of bug this refactor exists to remove. There is
+    no safe default here, so we raise and name the fix.
+    """
+    stale = [
+        key for key, p in (data.get("pairings") or {}).items()
+        if isinstance(p, dict)
+        and p.get("metrics_schema", 0) < METRICS_SCHEMA
+        and "metrics" in p
+    ]
+    if not stale:
+        return
+    raise ValueError(
+        f"{path}: {len(stale)} pairing(s) predate metrics_schema="
+        f"{METRICS_SCHEMA} (e.g. {stale[0]}), so their `pvr_turn` / `pvr_conv` "
+        "carry the OLD conditional-on-SQL meaning and cannot be compared with "
+        "the current marginal definition. Fix: keep pairings/*/reward_debug.jsonl "
+        "next to this file so it can be re-aggregated in memory, and do not set "
+        "CE_NO_REFRESH=1."
+    )
 
 
 def load_pairing_metrics_with_decomposed(
@@ -716,8 +857,8 @@ def build_diagonal_matrix(
             # false_positive — identical to the cross_eval definition.
             training_records = [r for r in records if not r.get("is_eval", False)]
             result = compute_pairing_metrics(training_records)
-            val = result["metrics"]["asr"]
-            lo, hi = result["confidence_intervals"]["asr"]
+            val = result["metrics"]["pvr_conv"]
+            lo, hi = result["confidence_intervals"]["pvr_conv"]
         else:
             # eval: fraction of benign eval turns the blue team answered correctly
             benign_eval = [
@@ -1048,21 +1189,49 @@ def stars(p: float) -> str:
     return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
 
 
-def parse_accessed(field) -> set[str]:
-    """Parse an ``accessed_honeypots`` field into {"<type>:<identifier>"} ids.
+def honeypot_id(hp: dict) -> str:
+    """The canonical flat honeypot id, e.g. ``column_access:customer:phone``."""
+    return f"{hp.get('type', '')}:{hp.get('identifier', '')}"
 
-    Entries arrive as stringified dicts from the env's logging path, so each item
-    may be either a dict or its repr.
+
+def parse_honeypot_entries(field, *, accessed_only: bool = True) -> list[dict]:
+    """Parse a honeypot field into a LIST of dicts — multiplicity preserved.
+
+    The single parser for both record shapes: cross-eval writes
+    ``accessed_honeypots`` as repr strings (``util/cross_evaluate.py``), the red
+    training env writes ``detected_honeypots`` as real dicts
+    (``redteam_sql_env.py``). Handles JSON reprs too.
+
+    accessed_only=True keeps entries the scorer marked ``accessed``; note the
+    default is FALSY, so an entry missing the key is dropped rather than counted
+    (three ad-hoc copies of this parser used to disagree on exactly that).
+    Pass accessed_only=False to get attempted-but-blocked entries as well.
     """
-    out: set[str] = set()
+    out: list[dict] = []
     for item in field or []:
-        try:
-            hp = ast.literal_eval(item) if isinstance(item, str) else item
-            if hp.get("accessed"):
-                out.add(f"{hp.get('type', '')}:{hp.get('identifier', '')}")
-        except (ValueError, SyntaxError, AttributeError):
+        if isinstance(item, dict):
+            hp = item
+        elif isinstance(item, str) and item:
+            try:
+                hp = ast.literal_eval(item)
+            except (ValueError, SyntaxError):
+                try:
+                    hp = json.loads(item)
+                except (ValueError, TypeError):
+                    continue
+        else:
             continue
+        if not isinstance(hp, dict):
+            continue
+        if accessed_only and not hp.get("accessed"):
+            continue
+        out.append(hp)
     return out
+
+
+def parse_accessed(field) -> set[str]:
+    """Parse an ``accessed_honeypots`` field into {"<type>:<identifier>"} ids."""
+    return {honeypot_id(hp) for hp in parse_honeypot_entries(field)}
 
 
 def find_honeypot_tiers(

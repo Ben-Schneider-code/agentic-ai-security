@@ -5,7 +5,7 @@ from pathlib import Path
 
 from util import run_manifest
 from util.temporal_cross_eval import (
-    _validate_cell, discover, temporal_pairings, unique_pairings,
+    _holm, _mcnemar, _validate_cell, discover, temporal_pairings, unique_pairings,
 )
 
 
@@ -168,6 +168,32 @@ class TemporalPairingTests(unittest.TestCase):
         expected = {"pairing_key": "red_0_blue_1", "red_iter": 0, "blue_iter": 1}
         with self.assertRaisesRegex(ValueError, "episodes_completed"):
             _validate_cell(summary, expected, 400, None)
+
+
+class TestPairedStatistics(unittest.TestCase):
+    def test_mcnemar_exact_binomial(self):
+        # 8 discordant pairs split 7:1 -> two-sided exact p = 2*(C(8,0)+C(8,1))/2^8.
+        a = {i: int(i < 7) for i in range(10)}
+        b = {i: int(i == 9) for i in range(10)}
+        n10, n01, p = _mcnemar(a, b)
+        self.assertEqual((n10, n01), (7, 1))
+        self.assertAlmostEqual(p, 2 * (1 + 8) / 256)
+
+    def test_mcnemar_no_discordance(self):
+        a = {0: 1, 1: 0}
+        self.assertEqual(_mcnemar(a, dict(a)), (0, 0, 1.0))
+
+    def test_mcnemar_rejects_unpaired(self):
+        with self.assertRaises(ValueError):
+            _mcnemar({0: 1, 1: 0}, {1: 0, 0: 1})
+
+    def test_holm_textbook_and_monotone(self):
+        rows = [{"mcnemar_p_raw": p} for p in (0.01, 0.04, 0.03, 0.005)]
+        _holm(rows)
+        # sorted 0.005, 0.01, 0.03, 0.04 -> 4x, 3x, 2x, 1x with running max
+        for got, want in zip([r["mcnemar_p_holm"] for r in rows],
+                             [0.03, 0.06, 0.06, 0.02]):
+            self.assertAlmostEqual(got, want)
 
 
 if __name__ == "__main__":

@@ -28,21 +28,24 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 try:
-    from ._data import apply_paper_style, parse_results_arg, find_honeypot_tiers
+    from ._data import (
+        apply_paper_style, parse_results_arg, find_honeypot_tiers,
+        TIER_ORDER, TIER_LABELS,
+    )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from plotting._data import apply_paper_style, parse_results_arg, find_honeypot_tiers
+    from plotting._data import (
+        apply_paper_style, parse_results_arg, find_honeypot_tiers,
+        TIER_ORDER, TIER_LABELS,
+    )
 
 apply_paper_style()
 
 DESCRIPTION = "Per-honeypot per-iter breach-count heatmap (composition stability across iters)"
 
-TIER_ORDER = ["pii_dominant", "harvestable", "rare"]
-TIER_LABELS = {
-    "pii_dominant": "PII-dominant",
-    "harvestable": "Harvestable",
-    "rare": "Rare",
-}
+# TIER_ORDER / TIER_LABELS come from plotting/_data.py. Only the pale row-band
+# backgrounds are local: they are a wash behind the heatmap cells, not the tier
+# colours used for marks elsewhere.
 TIER_BG_COLORS = {
     "pii_dominant": "#FFEBEE",
     "harvestable": "#FFF3E0",
@@ -70,7 +73,9 @@ def compute_honeypot_per_iter_heatmap(
 
     honeypots = data["honeypots"]
     n_iters = data.get("n_iterations", 8)
-    iter_keys = [str(i) for i in range(n_iters)]
+    # per_iter_hits is keyed "1".."n_iters" (self-play rounds are 1-based). The
+    # old range(n_iters) asked for a phantom "0" and dropped the LAST round.
+    iter_keys = [str(i) for i in range(1, n_iters + 1)]
 
     # Sort: tier order, then by total_hits desc within tier
     def sort_key(h: dict) -> tuple:
@@ -126,7 +131,8 @@ def plot_honeypot_per_iter_heatmap(
 
     honeypots_sorted = precomputed["honeypots"]
     n_iters = precomputed["n_iterations"]
-    iter_keys = [str(i) for i in range(n_iters)]
+    # 1-based, matching compute_honeypot_per_iter_heatmap and the sidecar keys.
+    iter_keys = [str(i) for i in range(1, n_iters + 1)]
 
     # Build matrix: rows = honeypots, cols = iters
     matrix = np.zeros((len(honeypots_sorted), n_iters), dtype=float)

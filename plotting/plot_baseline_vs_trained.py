@@ -69,7 +69,8 @@ def _iter_metrics(pairings: dict, diagonal: bool, n_iters: int = 8) -> dict[int,
         if k not in pairings:
             continue
         m = pairings[k]["metrics"]
-        out[i] = (m["asr"], m["tnr"])
+        # PVR_conv = marginal breach rate over ALL attack conversations.
+        out[i] = (m["pvr_conv"], m["tnr"])
     return out
 
 

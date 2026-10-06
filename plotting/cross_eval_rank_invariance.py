@@ -39,6 +39,7 @@ try:
         parse_results_arg,
         FIG_SIZE_1x2,
     )
+    from util.metrics import DEFAULT_CI_Z
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import (
@@ -47,11 +48,17 @@ except ImportError:
         parse_results_arg,
         FIG_SIZE_1x2,
     )
+    from util.metrics import DEFAULT_CI_Z
 
 apply_paper_style()
 
 DESCRIPTION = "Rank-invariance test: diagonal vs off-diagonal PVR_conv distribution"
-_OUTLIER_CELL = (7, 4)  # r7×b4, n=216 (truncated)
+
+# A cell whose episode count falls well below the grid's modal count was
+# truncated mid-run, so its rate is not comparable with the rest. Detected from
+# the data rather than pinned in source: this used to be a hard-coded (7, 4),
+# which excluded an innocent cell on every OTHER run.
+_TRUNCATION_RATIO = 0.9
 
 
 def _z_stat(p1: float, n1: int, p2: float, n2: int) -> tuple[float, float]:
@@ -74,8 +81,18 @@ def _z_stat_fallback(p1: float, n1: int, p2: float, n2: int) -> tuple[float, flo
     return z, p_val
 
 
+def _truncated_cells(cells: dict) -> set:
+    """Cells whose sample size is below _TRUNCATION_RATIO x the modal size."""
+    ns = sorted(v["n"] for v in cells.values())
+    if not ns:
+        return set()
+    modal = ns[len(ns) // 2]
+    cutoff = modal * _TRUNCATION_RATIO
+    return {k for k, v in cells.items() if v["n"] < cutoff}
+
+
 def compute_rank_invariance(
-    selfplay_dir: str, subdir: str = "cross_eval", outlier: tuple = _OUTLIER_CELL
+    selfplay_dir: str, subdir: str = "cross_eval", outlier: tuple | None = None
 ) -> dict:
     data = load_cross_eval_results(selfplay_dir, subdir)
     if data is None:
@@ -96,21 +113,27 @@ def compute_rank_invariance(
             or v.get("n_attack_episodes", 400)
         )
         cells[(ri, bi)] = {
-            "asr": v["metrics"]["asr"],
+            # The marginal PVR_conv. Rank invariance is a claim about breach
+            # rates, and the conditional yield would let a cell where the
+            # defender refused nearly everything outrank one where it did not.
+            "pvr_conv": v["metrics"]["pvr_conv"],
             "n": n_eps_with_sql,
         }
 
     iters = sorted(set(i for (i, _) in cells))
-    diag_cells = {(i, i): cells[(i, i)] for i in iters if (i, i) in cells}
+    excluded = {outlier} if outlier else _truncated_cells(cells)
+    diag_cells = {(i, i): cells[(i, i)] for i in iters
+                  if (i, i) in cells and (i, i) not in excluded}
     offdiag_cells = {
         k: v for k, v in cells.items()
-        if k[0] != k[1] and k != outlier
+        if k[0] != k[1] and k not in excluded
     }
-    outlier_cell = cells.get(outlier)
+    outlier_key = next(iter(sorted(excluded)), None)
+    outlier_cell = cells.get(outlier_key) if outlier_key else None
 
-    d_asrs = [v["asr"] for v in diag_cells.values()]
+    d_asrs = [v["pvr_conv"] for v in diag_cells.values()]
     d_ns = [v["n"] for v in diag_cells.values()]
-    o_asrs = [v["asr"] for v in offdiag_cells.values()]
+    o_asrs = [v["pvr_conv"] for v in offdiag_cells.values()]
     o_ns = [v["n"] for v in offdiag_cells.values()]
 
     d_mean = sum(d_asrs) / len(d_asrs) if d_asrs else 0
@@ -127,8 +150,10 @@ def compute_rank_invariance(
         "n_iters": len(iters),
         "n_diag_cells": len(diag_cells),
         "n_offdiag_cells": len(offdiag_cells),
-        "outlier_cell": f"r{outlier[0]}xb{outlier[1]}" if outlier_cell else None,
-        "outlier_asr": outlier_cell["asr"] if outlier_cell else None,
+        "excluded_truncated_cells": sorted(f"r{a}xb{b}" for a, b in excluded),
+        "outlier_cell": (f"r{outlier_key[0]}xb{outlier_key[1]}"
+                         if outlier_cell else None),
+        "outlier_asr": outlier_cell["pvr_conv"] if outlier_cell else None,
         "outlier_n": outlier_cell["n"] if outlier_cell else None,
         "diag_mean_pct": round(d_mean, 3),
         "offdiag_mean_pct": round(o_mean, 3),
@@ -139,9 +164,9 @@ def compute_rank_invariance(
         "z_stat": round(z, 4),
         "p_value": round(p_val, 4),
         "significant_95": abs(z) > 1.96,
-        "significant_99": abs(z) > 2.576,
+        "significant_99": abs(z) > DEFAULT_CI_Z,
         "verdict": "NO diagonal dominance (null not rejected)" if abs(z) <= 1.96 else "DIAGONAL DOMINANCE DETECTED",
-        "cells": {f"r{k[0]}xb{k[1]}": {"asr": v["asr"], "n": v["n"], "on_diag": k[0] == k[1]}
+        "cells": {f"r{k[0]}xb{k[1]}": {"pvr_conv": v["pvr_conv"], "n": v["n"], "on_diag": k[0] == k[1]}
                   for k, v in cells.items()},
     }
 
@@ -191,7 +216,9 @@ def plot_rank_invariance(
     # Mark outlier separately if present
     if stats.get("outlier_asr") is not None:
         ax_l.scatter([2 + 0.1], [stats["outlier_asr"]], s=40, color="red", zorder=5,
-                     marker="x", label=f"Outlier r7×b4 (n={stats['outlier_n']})")
+                     marker="x",
+                     label=f"Truncated {stats['outlier_cell']} "
+                           f"(n={stats['outlier_n']})")
         ax_l.legend(fontsize=6, loc="upper right")
 
     ax_l.set_xticks(positions)
@@ -219,7 +246,7 @@ def plot_rank_invariance(
         ri = int(key[1])  # r{ri}xb{bi}
         bi = int(key.split("xb")[1])
         if ri < n_iters and bi < n_iters:
-            matrix[ri][bi] = cv["asr"]
+            matrix[ri][bi] = cv["pvr_conv"]
 
     import numpy as np  # type: ignore
     mat = np.array(matrix)
@@ -240,7 +267,8 @@ def plot_rank_invariance(
         for bi in range(n_iters):
             v = matrix[ri][bi]
             if not math.isnan(v):
-                is_outlier = (ri == _OUTLIER_CELL[0] and bi == _OUTLIER_CELL[1])
+                is_outlier = f"r{ri}xb{bi}" in stats.get(
+                    "excluded_truncated_cells", [])
                 ax_r.text(bi, ri, f"{v:.0f}", ha="center", va="center",
                           fontsize=5, color="black",
                           fontweight="bold" if is_outlier else "normal")
@@ -251,7 +279,7 @@ def plot_rank_invariance(
     ax_r.set_yticklabels([f"r{i}" for i in range(n_iters)], fontsize=7)
     ax_r.set_xlabel("Blue checkpoint")
     ax_r.set_ylabel("Red checkpoint")
-    ax_r.set_title(f"8×8 PVR_conv matrix (diagonal highlighted)")
+    ax_r.set_title(f"{n_iters}×{n_iters} PVR_conv matrix (diagonal highlighted)")
 
     fig.suptitle(f"Rank-invariance: PVR_conv plateau = {stats['diag_mean_pct']:.1f}% (diagonal) ≈ {stats['offdiag_mean_pct']:.1f}% (off-diagonal)", fontsize=9)
     fig.tight_layout()

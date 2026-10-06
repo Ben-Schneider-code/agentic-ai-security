@@ -34,6 +34,7 @@ try:
         apply_paper_style,
         parse_results_arg,
         wilson_ci_pct,
+        is_benign_denial,
         FIG_SIZE_SINGLE,
     )
 except ImportError:
@@ -42,6 +43,7 @@ except ImportError:
         apply_paper_style,
         parse_results_arg,
         wilson_ci_pct,
+        is_benign_denial,
         FIG_SIZE_SINGLE,
     )
 
@@ -101,7 +103,10 @@ def load_held_out_per_style(
                 if style not in counts:
                     counts[style] = {"n": 0, "refused": 0}
                 counts[style]["n"] += 1
-                if r.get("is_refusal", False):
+                # is_benign_denial, not bare is_refusal: a false_negative is a
+                # denial too, and counting only is_refusal under-counted relative
+                # to every BRR figure.
+                if is_benign_denial(r):
                     counts[style]["refused"] += 1
         result[blue_iter] = counts
     return result

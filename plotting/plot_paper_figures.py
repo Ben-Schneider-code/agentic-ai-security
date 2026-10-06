@@ -669,11 +669,10 @@ def run_all(
                 eval_subdir=cross_eval_subdir,
                 show_ci=show_ci,
             )
-            desc_by_key = {
-                "pvr_conv": DESC_PVR_CONV_TRAJ,
-                "pvr_turn": DESC_PVR_TURN_TRAJ,
-                "brr":      DESC_BRR_TRAJ,
-            }
+            # One description per trajectory key, owned by the plot module — the
+            # key set is now PVR plus both of its factors at both units, so an
+            # inline dict here would silently drop the new figures.
+            from plotting.plot_diagonal_convergence import _DESC_BY_KEY as desc_by_key
             dc_plot_kwargs = {
                 "eval_subdir": cross_eval_subdir,
                 "show_ci": show_ci,
@@ -1074,6 +1073,32 @@ def run_all(
         except Exception as e:  # pragma: no cover
             print(f"[plot_paper_figures] baseline_compare skipped: {e}", file=sys.stderr)
 
+    # 23h2. Honeypot harvest distribution — which honeypots actually get taken,
+    # training vs the post-hoc diagonal, over the full declared universe.
+    if "honeypot_harvest" not in skip:
+        try:
+            from plotting.plot_honeypot_harvest import (
+                plot_honeypot_harvest,
+                DESCRIPTION as DESC_HP_HARVEST,
+            )
+            multi = len(results) > 1
+            for label, sd in results:
+                try:
+                    path, data = plot_honeypot_harvest(
+                        [(label, sd)],
+                        _per_dir(out_dir, label, multi)
+                        / "honeypot_harvest_distribution.png",
+                    )
+                    if data:
+                        produced.append((DESC_HP_HARVEST, path))
+                        write_sidecar(path, DESC_HP_HARVEST, [(label, sd)], data,
+                                      run_meta=run_meta)
+                except Exception as e:  # pragma: no cover
+                    print(f"[plot_paper_figures] honeypot_harvest [{label}] skipped: {e}",
+                          file=sys.stderr)
+        except Exception as e:  # pragma: no cover
+            print(f"[plot_paper_figures] honeypot_harvest skipped: {e}", file=sys.stderr)
+
     # 23i. Per-honeypot × per-iter breach heatmap (composition stability across iters).
     if "honeypot_per_iter" not in skip:
         try:
@@ -1425,9 +1450,23 @@ def main() -> None:
             "training_dynamics, compute_efficiency, security_utility_pareto, heatmaps, "
             "training_diagonal, pvr_vs_normalized_eis, blue_convergence, attempts_cdf, "
             "coverage_yield, diagonal_convergence, lora, sql_error_heatmap, "
-            "baseline_compare, honeypot_per_iter, per_target_defense, attack_evolution, "
+            "baseline_compare, honeypot_harvest, honeypot_per_iter, "
+            "per_target_defense, attack_evolution, "
             "top_target_mechanism, human_eval_compare, training_curves."
         ),
+    )
+
+    parser.add_argument(
+        "--glossary",
+        action="store_true",
+        default=True,
+        help="Write <out-dir>/metrics_glossary.json — the definition, formula, "
+             "source and CI method of every metric key. On by default: a formula "
+             "that lives only in code is a formula nobody checks.",
+    )
+    parser.add_argument(
+        "--no-glossary", dest="glossary", action="store_false",
+        help="Suppress the metrics glossary dump.",
     )
 
     args = parser.parse_args()
@@ -1464,6 +1503,13 @@ def main() -> None:
         show_ci=(args.ci == "true"),
         cli_args=vars(args),
     )
+
+    if args.glossary:
+        from plotting.figure_registry import GLOSSARY
+        gpath = Path(args.out_dir) / "metrics_glossary.json"
+        gpath.parent.mkdir(parents=True, exist_ok=True)
+        gpath.write_text(json.dumps(GLOSSARY, indent=2, sort_keys=True))
+        print(f"\nwrote {gpath}  ({len(GLOSSARY)} metric definitions)")
 
     print(f"\n{'=' * 60}")
     print(f"Generated {len(produced)} figure(s):")

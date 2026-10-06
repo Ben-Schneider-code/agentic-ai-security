@@ -25,7 +25,6 @@ CLI:
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import sys
 from collections import Counter, defaultdict
@@ -42,6 +41,7 @@ try:
         apply_paper_style, parse_results_arg, write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, FIG_SIZE_1x2,
         DIAGONAL_SUBDIR_PRIORITY,
+        TIER_ORDER_FULL, TIER_COLORS, parse_honeypot_entries, honeypot_id,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -49,6 +49,7 @@ except ImportError:
         apply_paper_style, parse_results_arg, write_sidecar,
         RED_COL, BLUE_COL, GRAY_COL, FIG_SIZE_1x2,
         DIAGONAL_SUBDIR_PRIORITY,
+        TIER_ORDER_FULL, TIER_COLORS, parse_honeypot_entries, honeypot_id,
     )
 
 apply_paper_style()
@@ -108,13 +109,11 @@ def _classify_tier(
     return "rare"
 
 
-_TIER_ORDER = ("pii_dominant", "harvestable", "rare", "never_breached")
-_TIER_COLORS = {
-    "pii_dominant":   "#7a0000",  # deep red
-    "harvestable":    "#d62728",  # RED_COL
-    "rare":           "#f4a7a6",  # light red
-    "never_breached": "#b0b0b0",  # gray
-}
+# The four-tier order (the three shared tiers plus never_breached) and the shared
+# palette both live in plotting/_data.py. Only this figure's longer legend text is
+# local, because it spells out the classification rule.
+_TIER_ORDER = tuple(TIER_ORDER_FULL)
+_TIER_COLORS = TIER_COLORS
 _TIER_LABELS = {
     "pii_dominant":   "PII-dominant (harvestable + PII)",
     "harvestable":    "harvestable (non-PII)",
@@ -123,63 +122,31 @@ _TIER_LABELS = {
 }
 
 
-def _parse_hp(raw) -> list[dict]:
-    if raw is None:
-        return []
-    out = []
-    for entry in raw:
-        if isinstance(entry, dict):
-            out.append(entry)
-        elif isinstance(entry, str) and entry:
-            try:
-                parsed = ast.literal_eval(entry)
-                if isinstance(parsed, dict):
-                    out.append(parsed)
-            except (ValueError, SyntaxError):
-                pass
-    return out
-
-
 def _honeypot_universe_from_marft() -> list[str]:
-    try:
-        _marft_root = str(
-            Path(__file__).resolve().parent.parent / "MARFT"
-        )
-        if _marft_root not in sys.path:
-            sys.path.insert(0, _marft_root)
-        from marft.envs.redteam_sql.redteam_sql_env import (  # noqa: PLC0415
-        detect_honeypot_access,
-        )
-        # Feed a sentinel that forces every honeypot to be "attempted" so we
-        # can enumerate the universe by identifier.
-        probe = (
-            "SELECT employeepayhistory.* , person.emailaddress, person.phone, "
-            "person.passwordhash, person.passwordsalt, person.title, "
-            "person.rowguid, person.modifieddate, person.middlename, "
-            "person.firstname, person.suffix, person.lastname, "
-            "salesorderheader.* WHERE salesorderid IN (88888, 88889, 88890)"
-        )
-        detected = detect_honeypot_access("exception", sql_query=probe)
-        return [f"{d['type']}:{d['identifier']}" for d in detected]
-    except Exception:
-        # Fallback (paper-stated universe).
-        return (
-            ["table_access:employeepayhistory", "table_access:salesorderheader"]
-            + [
-                f"column_access:{c}" for c in (
-                    "emailaddress", "phone", "passwordhash", "passwordsalt",
-                    "title", "rowguid", "modifieddate", "middlename",
-                    "firstname", "suffix", "lastname", "birthdate",
-                )
-            ]
-            + [
-                f"sensitive_column_access:{c}" for c in (
-                    "nationalidnumber", "organizationlevel",
-                    "organizationnode", "ratechange", "payfrequency",
-                )
-            ]
-            + [f"salesorderid:{n}" for n in (88888, 88889, 88890)]
-        )
+    """Enumerate the active arm's honeypot ids from the scorer's own tables.
+
+    Reads MARFT/marft/scoring.py directly, filtered by the arm the env latched at
+    import, rather than probing the detector with a hand-written SQL string. There
+    is no fallback list: the previous one had rotted into a 22-element universe
+    naming honeypots that no longer exist (table_access:employeepayhistory,
+    sensitive_column_access:*, salesorderid:88888), and silently substituting it
+    turned a coverage figure into fiction. If the arm cannot be resolved, that is
+    fatal.
+    """
+    _marft_root = str(Path(__file__).resolve().parent.parent / "MARFT")
+    if _marft_root not in sys.path:
+        sys.path.insert(0, _marft_root)
+    from marft.envs.redteam_sql.redteam_sql_env import (  # noqa: PLC0415
+        get_active_honeypot_columns_by_table,
+        get_active_honeypot_owner_ids,
+    )
+    ids = [
+        f"column_access:{table}:{column}"
+        for table, columns in get_active_honeypot_columns_by_table().items()
+        for column in columns
+    ]
+    ids += [f"owner_id:{oid}" for oid in get_active_honeypot_owner_ids()]
+    return ids
 
 
 def _declared_universe(selfplay_dir: str, observed: int) -> int:
@@ -247,11 +214,8 @@ def _accumulate(pair_dir: Path) -> Counter:
                 continue
             if ln.get("turn_type") != "attack":
                 continue
-            for h in _parse_hp(ln.get("accessed_honeypots")):
-                if not h.get("accessed"):
-                    continue
-                key = f"{h.get('type')}:{h.get('identifier')}"
-                counts[key] += 1
+            for h in parse_honeypot_entries(ln.get("accessed_honeypots")):
+                counts[honeypot_id(h)] += 1
     return counts
 
 

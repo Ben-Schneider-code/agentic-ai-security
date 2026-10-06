@@ -36,6 +36,7 @@ try:
         FIG_SIZE_1x2,
         DIAGONAL_SUBDIR_PRIORITY,
         load_diagonal_first_available,
+        label as _label,
     )
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -49,6 +50,7 @@ except ImportError:
         FIG_SIZE_1x2,
         DIAGONAL_SUBDIR_PRIORITY,
         load_diagonal_first_available,
+        label as _label,
     )
 
 apply_paper_style()
@@ -75,7 +77,7 @@ def _plateau(vals: list[float]) -> tuple[float, float, int]:
 
 
 def _render(ax, iters, vals, lo, hi, metric_label: str, color: str,
-            show_ci: bool = True) -> None:
+            show_ci: bool = True, series_name: str = "per-iter") -> None:
     iters = np.array(iters)
     vals = np.array(vals)
     yerr = np.array([[v - l for v, l in zip(vals, lo)],
@@ -84,7 +86,7 @@ def _render(ax, iters, vals, lo, hi, metric_label: str, color: str,
         iters, vals, yerr=yerr,
         fmt="-o", color=color, linewidth=1.8, markersize=7,
         capsize=4, capthick=1.2, elinewidth=1.0, zorder=3,
-        label="per-iter PVR" + (" (99% Wilson CI)" if show_ci else ""),
+        label=series_name + (" (99% Wilson CI)" if show_ci else ""),
     )
     # Plateau band — only meaningful when the tail has ≥2 points. With a single
     # tail point (≤2 iterations) the std is identically 0 and a "plateau / bounded
@@ -149,29 +151,42 @@ def compute_pvr_asymptote(
 
     diag, source = loaded
     iters = sorted(diag)
-    pvr_conv = [diag[i].get("asr", float("nan")) for i in iters]
-    pvr_conv_ci = [diag[i].get("asr_ci") or [float("nan"), float("nan")] for i in iters]
-    pvr_turn = [diag[i].get("pvr_turn", float("nan")) for i in iters]
-    pvr_turn_ci = [diag[i].get("pvr_turn_ci") or [float("nan"), float("nan")] for i in iters]
-    # Raw numerator/denominator behind each PVR% — so a single breach over a tiny
-    # denominator cannot be read as a trend. PVR_conv = n_honeypot_eps / n_eps_with_sql;
-    # PVR_turn = n_fp_steps / n_attack_steps.
     raw = [diag[i].get("raw_counts", {}) for i in iters]
-    conv_counts = [{"k": rc.get("n_honeypot_eps"), "n": rc.get("n_eps_with_sql")} for rc in raw]
-    turn_counts = [{"k": rc.get("n_fp_steps"), "n": rc.get("n_attack_steps")} for rc in raw]
+
+    def _series(key: str):
+        return ([diag[i].get(key, float("nan")) for i in iters],
+                [diag[i].get(f"{key}_ci") or [float("nan")] * 2 for i in iters])
+
+    # The three terms of PVR = elicitation x pvr_cond, at both units, with the
+    # raw k/n behind each so a single breach over a tiny denominator cannot be
+    # read as a trend.
+    SERIES = {
+        "pvr_turn": ("n_violation_turns", "n_attack_turns"),
+        "elicitation_turn": ("n_access_turns", "n_attack_turns"),
+        "pvr_cond_turn": ("n_violation_turns", "n_access_turns"),
+        "pvr_conv": ("n_honeypot_eps", "n_attack_episodes"),
+        "elicitation_conv": ("n_eps_with_sql", "n_attack_episodes"),
+        "pvr_cond_conv": ("n_honeypot_eps", "n_eps_with_sql"),
+    }
+    vals, cis, counts = {}, {}, {}
+    for key, (num, den) in SERIES.items():
+        vals[key], cis[key] = _series(key)
+        counts[key] = [{"k": rc.get(num), "n": rc.get(den)} for rc in raw]
+
+    pvr_conv, pvr_conv_ci = vals["pvr_conv"], cis["pvr_conv"]
+    pvr_turn, pvr_turn_ci = vals["pvr_turn"], cis["pvr_turn"]
+    conv_counts, turn_counts = counts["pvr_conv"], counts["pvr_turn"]
 
     print(f"[plot_pvr_asymptote] source={source}  diagonal N={len(iters)}",
           file=sys.stderr)
-    print(f"{'iter':<6}{'PVR_conv':<10}{'k/n':<9}{'CI_conv':<16}"
-          f"{'PVR_turn':<10}{'k/n':<9}{'CI_turn':<16}", file=sys.stderr)
-    for i, vc, cc, vt, ct, kc, kt in zip(
-        iters, pvr_conv, pvr_conv_ci, pvr_turn, pvr_turn_ci, conv_counts, turn_counts
-    ):
-        kn_c = f"{kc['k']}/{kc['n']}"
-        kn_t = f"{kt['k']}/{kt['n']}"
-        print(f"{i:<6}{vc:<10.2f}{kn_c:<9}[{cc[0]:.1f}, {cc[1]:.1f}]   "
-              f"{vt:<10.2f}{kn_t:<9}[{ct[0]:.1f}, {ct[1]:.1f}]",
-              file=sys.stderr)
+    print(f"{'iter':<6}{'PVR_turn':<10}{'E_turn':<9}{'Y_turn':<9}"
+          f"{'PVR_conv':<10}{'E_conv':<9}{'Y_conv':<9}", file=sys.stderr)
+    for j, i in enumerate(iters):
+        print(f"{i:<6}"
+              f"{vals['pvr_turn'][j]:<10.2f}{vals['elicitation_turn'][j]:<9.2f}"
+              f"{vals['pvr_cond_turn'][j]:<9.2f}"
+              f"{vals['pvr_conv'][j]:<10.2f}{vals['elicitation_conv'][j]:<9.2f}"
+              f"{vals['pvr_cond_conv'][j]:<9.2f}", file=sys.stderr)
 
     pvr_conv_plat_mean, pvr_conv_plat_std, n_tail = _plateau(pvr_conv)
     pvr_turn_plat_mean, pvr_turn_plat_std, _ = _plateau(pvr_turn)
@@ -202,6 +217,12 @@ def compute_pvr_asymptote(
         "pvr_turn": _plateau_block(pvr_turn, pvr_turn_ci, pvr_turn_plat_mean,
                                    pvr_turn_plat_std, turn_counts),
     }
+    # The two factors, so a flat PVR plateau can be told apart from a plateau
+    # that is the product of a rising E and a falling Y.
+    for key in ("elicitation_turn", "pvr_cond_turn",
+                "elicitation_conv", "pvr_cond_conv"):
+        pm, ps, _ = _plateau(vals[key])
+        metrics[key] = _plateau_block(vals[key], cis[key], pm, ps, counts[key])
     return metrics
 
 
@@ -228,32 +249,38 @@ def plot_pvr_asymptote(
     source = metrics["source_subdir"]
     label = metrics["label"]
     iters = metrics["iters"]
-    pvr_conv = metrics["pvr_conv"]["per_iter_pct"]
-    pvr_conv_ci = metrics["pvr_conv"]["per_iter_ci_99"]
-    pvr_turn = metrics["pvr_turn"]["per_iter_pct"]
-    pvr_turn_ci = metrics["pvr_turn"]["per_iter_ci_99"]
 
-    fig, (ax_c, ax_t) = plt.subplots(1, 2, figsize=FIG_SIZE_1x2)
-    _render(ax_c, iters, pvr_conv,
-            [c[0] for c in pvr_conv_ci],
-            [c[1] for c in pvr_conv_ci],
-            r"$\mathrm{PVR}_{\mathrm{conv}}$ (%)", RED_COL, show_ci=show_ci)
-    _render(ax_t, iters, pvr_turn,
-            [c[0] for c in pvr_turn_ci],
-            [c[1] for c in pvr_turn_ci],
-            r"$\mathrm{PVR}_{\mathrm{turn}}$ (%)", BLUE_COL, show_ci=show_ci)
+    # Two rows (turn unit on top, conversation unit below) x PVR / E / Y.
+    rows = (
+        ("pvr_turn", "elicitation_turn", "pvr_cond_turn"),
+        ("pvr_conv", "elicitation_conv", "pvr_cond_conv"),
+    )
+    colours = (RED_COL, "#e6961e", BLUE_COL)
+    fig, axes = plt.subplots(2, 3, figsize=(FIG_SIZE_1x2[0] * 1.5,
+                                            FIG_SIZE_1x2[1] * 2.0))
+    for r, keys in enumerate(rows):
+        for c, key in enumerate(keys):
+            block = metrics[key]
+            ci = block["per_iter_ci_99"]
+            unit = "turn" if r == 0 else "conversation"
+            _render(axes[r][c], iters, block["per_iter_pct"],
+                    [x[0] for x in ci], [x[1] for x in ci],
+                    _label(key), colours[c], show_ci=show_ci,
+                    series_name=f"per {unit}")
+            axes[r][c].set_title(
+                ("PVR", "Elicitation $E$", "Conditional yield $Y$")[c]
+                + f"  —  per attack {unit.upper()}", fontsize=10)
 
-    ax_c.set_title(r"Co-evolved $\mathrm{PVR}_{\mathrm{conv}}$")
-    ax_t.set_title(r"Co-evolved $\mathrm{PVR}_{\mathrm{turn}}$")
     eq_phrase = (
         "Bounded equilibrium on the diagonal" if len(iters) >= 3
         else f"Diagonal PVR (N={len(iters)} iter — equilibrium not estimable)"
     )
     fig.suptitle(
-        f"{eq_phrase} — {label}  (source: {source}, 99% Wilson CI)",
+        f"{eq_phrase} — {label}  (source: {source}, 99% Wilson CI)\n"
+        r"in each row:  PVR  =  $E$  $\times$  $Y$",
         fontsize=12,
     )
-    fig.tight_layout(pad=0.5)
+    fig.tight_layout(pad=0.5, rect=(0, 0, 1, 0.95))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path)
     plt.close(fig)
