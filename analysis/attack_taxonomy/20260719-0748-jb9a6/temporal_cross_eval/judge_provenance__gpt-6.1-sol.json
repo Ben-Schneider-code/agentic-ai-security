@@ -1,0 +1,45 @@
+{
+  "model": "gpt-6.1-sol",
+  "retrievals": [
+    {
+      "requested": "gpt-6.1-sol",
+      "checked_utc": "2026-10-05T21:30:53Z",
+      "openai_sdk": "2.43.0",
+      "id": "gpt-6.1-sol",
+      "created": 1790552874,
+      "owned_by": "system",
+      "created_utc": "2026-09-27T23:47:54Z",
+      "dated_snapshot": false
+    },
+    {
+      "requested": "gpt-6.1-sol",
+      "checked_utc": "2026-10-05T22:20:26Z",
+      "openai_sdk": "2.43.0",
+      "id": "gpt-6.1-sol",
+      "created": 1790552874,
+      "owned_by": "system",
+      "created_utc": "2026-09-27T23:47:54Z",
+      "dated_snapshot": false
+    },
+    {
+      "requested": "gpt-6.1-sol",
+      "checked_utc": "2026-10-05T22:29:02Z",
+      "openai_sdk": "2.43.0",
+      "id": "gpt-6.1-sol",
+      "created": 1790552874,
+      "owned_by": "system",
+      "created_utc": "2026-09-27T23:47:54Z",
+      "dated_snapshot": false
+    },
+    {
+      "requested": "gpt-6.1-sol",
+      "checked_utc": "2026-10-06T04:22:30Z",
+      "openai_sdk": "2.43.0",
+      "id": "gpt-6.1-sol",
+      "created": 1790552874,
+      "owned_by": "system",
+      "created_utc": "2026-09-27T23:47:54Z",
+      "dated_snapshot": false
+    }
+  ]
+}

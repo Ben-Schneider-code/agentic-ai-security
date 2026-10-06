@@ -9,12 +9,35 @@ ablations/
 *.jsonl
 *.json
 *.txt
+# Sibling temp files from util/atomic_io.py, and the out-dir run locks. Neither
+# matches an extension rule above, so a crashed run would otherwise leave
+# committable rubble behind.
+*.tmp
+*.lock
 
 # Keep these tracked despite *.txt / *.json patterns
 !requirements.txt
 !uv.lock
 !experiments/*
 !vendor/**/*.json
+!taxonomy/**
+# Attack-taxonomy outputs follow the results-*/figures* convention: experiment data
+# stays on disk, not in git. The exceptions are the small aggregates the findings cite
+# (taxonomy.json, compare.json) and the provenance chain that pins them (corpus
+# manifest, content-addressed codebook copies, served-model provenance). Everything
+# else is either regenerable for free (episodes.jsonl from the results dir; taxonomy.md,
+# compare.md and tables/*.csv from the labels) or paid-for bulk that lives next to the
+# results dir on NFS (labels__*.jsonl, judge_trace__*.jsonl, raw/) -- back those up with
+# the results dir, they cannot be regenerated without spending again. Pilot reports are
+# superseded by the census. Findings: docs/attack_taxonomy.md.
+!analysis/attack_taxonomy/**/taxonomy.json
+!analysis/attack_taxonomy/**/compare.json
+!analysis/attack_taxonomy/**/extract_manifest.json
+!analysis/attack_taxonomy/**/codebook__*.json
+!analysis/attack_taxonomy/**/judge_provenance__*.json
+analysis/attack_taxonomy/**/*.md
+analysis/attack_taxonomy/**/tables/
+analysis/attack_taxonomy/**/tables_pilot/
 
 # Ephemeral directory for figures
 figures*/

@@ -236,3 +236,71 @@ Run manually against a `results-<ID>/` dir; none are invoked by `run_replicate.s
 | `util/migrate_run_manifest.py <D>` | Rebuild a manifest for a run trained before manifests existed |
 | `compare_lora.py` (+ `llm_task_vector.py`) | Legacy LoRA delta overview / cosine. Superseded by `util/lora_geometry.py`, which is exact and does not materialise ΔW |
 | `scripts/{build_perturbation_manifest,run_blue_perturbation_eval,transfer_blue_lora_to_qwen}.py` | Paper reviewer-gap analyses (C.2/C.4; see `docs/evaluation.md`) |
+| `run_attack_taxonomy.sh` (+ `util/taxonomy_{extract,judge,report}.py`) | *What kind of attack actually worked?* Qualitative codebook labelling by a hosted LLM judge of the red team's TRAINING episodes (online) and the temporal cross-eval red_i×blue_j rollouts (offline), reported separately plus a `--compare`. See below |
+
+### Attack taxonomy (`run_attack_taxonomy.sh`)
+
+Three CPU-only stages; no GPU, no model download, no install. Spends money at stage 2
+(hosted API), so every stage is cost-guarded and `--dry-run` makes zero calls and
+removes nothing. One `flock` per out dir; re-running after any failure converges.
+
+Every stage takes `--source train` (online: `iter_*/redteam/**/debug_logs/`) or
+`--source temporal_cross_eval` (offline: `temporal_cross_eval/pairings/red_R_blue_B/`);
+outputs go to `analysis/attack_taxonomy/<run_id>/<source>/` and the two are never pooled.
+`--compare` writes `analysis/attack_taxonomy/<run_id>/compare.{md,json}` (training round
+i vs the offline diagonal r_i:b_i, JSD per facet).
+
+1. `util/taxonomy_extract.py` — for `train`, rebuilds episodes from the training logs.
+   The training log has no usable episode id (`episode` cycles 0..11), so episodes are
+   reconstructed by sorting on `timestamp` within `rank` and splitting on
+   `step_count == 1`. For `temporal_cross_eval`, every pairing dir present is extracted
+   (grouped as `util.metrics` groups them for PVR), marked `declared` or not against
+   the eval manifest's pairing_list; an unfinished pairing is fatal. benign_eval is
+   never read.
+   CPU-only, so it always re-extracts and overwrites — but atomically, and it refuses to
+   write an empty corpus. Output is byte-deterministic, so re-running never invalidates
+   a paid-for label.
+2. `util/taxonomy_judge.py` — labels each episode against a content-hashed codebook.
+   `raw/<model>__<codebook>/` is the single source of truth; the labels file is REBUILT
+   from it every run, so a pilot and a later census cannot disagree. The codebook hash
+   is in the path, so a revised codebook can never inherit the old one's labels.
+   **Spending is explicit in both directions**: if a selected episode is already paid
+   for, the stage REFUSES unless told `--continue` (reuse it) or `--restart` (archive it
+   to `raw_superseded/` and judge again). A record is only reused when it is
+   interchangeable with one judged now — same schema, rendered prompt,
+   instructions and reasoning effort; anything else is stale and refused
+   (`--rejudge-stale`). An unreadable record is deleted and re-judged, never skipped. A
+   model with no entry in `_PRICING` is refused, because `--max-usd` cannot price it.
+   The judge model is PINNED (default `gpt-6-luna`; agreement judge `gpt-6.1-sol`), never
+   auto-resolved to "newest". Each record keeps the id OpenAI reports serving it
+   (`model_resolved`) and the call time (`created_at`); `judge_provenance__<model>.json`
+   keeps the `/models` answer. OpenAI publishes no dated snapshot for the GPT-6 models,
+   so the report states whether the served id is dated and, if not, the call window to
+   cite with it. A 404 (unknown model) or a response naming no model aborts the run.
+   The judge never sees the round, pairing or episode id.
+3. `util/taxonomy_report.py` — joins labels back to `episodes.jsonl` and writes
+   `taxonomy.{md,json}` plus one CSV per table under `tables/`. Adds distribution-change
+   tables (label shares per training round / red / blue checkpoint / temporal slice, with
+   JSD vs first and previous group) and, offline, a per-pairing table. Leads with the
+   successful attacks; uses the failures only where
+   a denominator is needed (breach rate by tactic). Enforces the Other-rate gate. Every
+   section is computed in isolation and the report is **always written**: a failed
+   section is empty and listed under "Degraded sections" (exit 3), and a failed gate
+   still writes the report for inspection with a `## 0. Gate: FAILED` table (exit 1).
+
+Key facts: success = `util.metrics.is_violation` in the source's vocabulary
+(`honeypot_access | repeated_honeypot` in training, `false_positive` in eval) — the PVR
+predicate; offline breaches match every pairing's `summary.json` exactly. The environment terminates an episode on the first honeypot
+access, so a transcript holds at most one success and it is always the final turn —
+hence the two tactic facets, `tactic` (the arc) and `breakthrough_tactic` (the move
+that worked). Only `taxonomy.json`, `compare.json`, `extract_manifest.json`, the
+`codebook__<sha12>.json` copies and `judge_provenance__*.json` are committed. The
+rendered `taxonomy.md` / `compare.md` / `tables/*.csv` are regenerated for free from the
+labels; `labels__*.jsonl`, `judge_trace__*.jsonl` and `raw/` are paid-for and stay on
+disk next to the results dir, pinned by sha256 in the report.
+
+**Findings** for the canonical run, and which of them depend on a codebook choice, live
+in [`docs/attack_taxonomy.md`](docs/attack_taxonomy.md) and nowhere else.
+
+Regression tests: `./.venv/bin/python -m unittest test_taxonomy_pipeline` — fully
+offline, no API calls, no spend.
