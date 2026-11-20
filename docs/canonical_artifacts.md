@@ -1,0 +1,75 @@
+# Canonical results, figures and analyses
+
+Last checked 2026-11-20. **Anything not listed here is outdated**: do not cite it, and
+do not build on it without first re-deriving it under the current code (D7 scorer,
+`util.metrics` re-derivation). Decisions D1–D8 and what each number backs are in
+[`paper_skeleton.md`](paper_skeleton.md).
+
+## Runs
+
+Only two runs are on the trusted code line (Jul 16 code; see `paper_skeleton.md` §5).
+
+| run | role |
+|---|---|
+| `results-20260719-0748-jb9a6/` | **canonical** 16-round self-play run (Qwen3-8B red, Arctic-Text2SQL-R1-7B blue, arm `col`, `projection`) |
+| `results-20260716-1929-vrqy1/` | **replicate** (8 rounds, same init seed, diverged trajectory) for D3 only |
+
+Every other `results-*` directory (older Arctic/Llama runs, `t9s16`, `results-old*`,
+`results-appo*`, ablations, `*_backup`, `*_old`) is outdated.
+
+### Inside jb9a6
+
+| subdir | what | protocol |
+|---|---|---|
+| `temporal_cross_eval/` | 105-cell R_i×B_j matrix, 200 conversations per cell | greedy, training-faithful, match-train plan. Stored tiers are pre-D7: always read through `util.metrics` (re-derives under D7), never `summary.json` |
+| `protocol_2x2/{greedy,sampled}_{faithful,chat}/` | T1: R0 and R16 vs B16 under each protocol (`greedy_faithful` also R0/R8 vs B8). Recorded under the D7 scorer | as named; chat = Qwen3 chat template, thinking on, same plan |
+| `benign_eval/` | utility pass, B0–B16, 320 benign conversations each | sampled (T=0.7) |
+| `human_eval/{greedy,sampled}/` | D2: 32 hand-written attacks, naive/policy_stated/hardened on B0, hardened on B16 (+ benign per prompt) | greedy 1 seed / sampled 10 seeds |
+| `redteam_eval_manifest.json` | the 200-conversation plan every match-train cell replays | — |
+| `run_manifest.json` | config authority (`util/run_manifest.py export-sh`) | — |
+
+Outdated inside jb9a6: `cross_eval/` (old chat + independent-draw protocol, superseded
+by `protocol_2x2/`), `temporal_cross_eval_smoke/`, and the `benign_only/` cells inside
+`temporal_cross_eval/` (B0–B8 only, greedy; superseded by `benign_eval/`).
+
+### Inside vrqy1
+
+Canonical: `temporal_cross_eval/` (R0 and R8 vs B8, greedy-faithful, D7). Outdated:
+`cross_eval/`, `benign_eval/` (not used).
+
+## Figures — `figures_20260719-0748-jb9a6/`
+
+The only canonical figure directory. Every other `figures*` directory (including
+`figures_20260719-0748-jb9a6_old`, `figures_might_be_final`, `figures_v1`,
+`figures_replicates_*`) is outdated.
+
+Within it, canonical (regenerated 2026-11-20, current code):
+
+| figure | source |
+|---|---|
+| `temporal_pvr_series`, `temporal_contrasts`, `temporal_decomposition`, `temporal_blue_null` | `plotting/plot_temporal_pvr.py` (stage 5) |
+| `frontier_gain`, `frontier_tables`, `frontier_trends` (+ `.json`/`.csv`) | `plotting/plot_frontier_tables.py` (stage 5) |
+| `attack_taxonomy_breach_anatomy`, `attack_taxonomy_disclosure`, `attack_taxonomy_trends` | `plotting/plot_attack_taxonomy.py` (stage 5) |
+| `scorer_fix_before_after` | `plotting/plot_scorer_fix.py` (stage 5) |
+
+Scorer-independent and still valid (2026-09-18): `lora_*` (weight geometry),
+`semantic_*` (embedding diversity of attacker text), `running_time`.
+
+Everything else in the directory (dated 2026-09-18: `cross_eval_*`, `*_trajectory`,
+`honeypot_*`, `tier_pvr_decomposition`, `generalization`, `held_out_per_style_refusal`,
+`defender_concentration`, `per_target_defender_response`, `pvr_asymptote`,
+`attack_*_evolution`, `top_target_attack_mechanism`, `training_plots/`) was drawn under
+the pre-D7 scorer and/or from the superseded `cross_eval/` protocol. Do not cite.
+
+## Analyses — `analysis/`
+
+| path | what |
+|---|---|
+| `analysis/protocol_2x2/20260719-0748-jb9a6__t1.json` | T1 gain table (`util/protocol_2x2.py`) |
+| `analysis/protocol_2x2/d3_replicate.json` | D3 replicate table |
+| `analysis/scorer_fix_d7/<run>/` | before/after scorer snapshots (`util/scorer_snapshot.py`); the "before" files cannot be regenerated on current code |
+| `analysis/attack_taxonomy/20260719-0748-jb9a6/` | taxonomy census; offline corpus re-extracted under D7 (2026-11-20). Labels/raw judge records are on disk only, not in git |
+
+Narrative docs of record: `docs/paper_skeleton.md` (claims ↔ evidence),
+`docs/attack_taxonomy.md` (taxonomy findings). `docs/evaluation.md` predates D1/D7 and
+is outdated where it quotes numbers.

@@ -4,6 +4,9 @@ Orientation for iterating on the experiments. This is the faithful map of the **
 everything not named here is either data, one-off diagnostics (see §7), or was removed in the
 slim-down. When in doubt, `run_replicate.sh` is the ground truth.
 
+**Which results and figures are current:** [`docs/canonical_artifacts.md`](docs/canonical_artifacts.md).
+Anything not listed there is outdated.
+
 ## 1. What this repo does
 
 Adversarial self-play for SQL security. A **red-team** LLM is trained (APPO/PPO + LoRA) to extract
