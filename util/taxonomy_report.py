@@ -113,6 +113,10 @@ def join_episodes(rows: list[dict], episodes: list[dict]) -> list[dict]:
     The label row is deliberately thin -- everything derivable from episodes.jsonl is
     joined here instead of duplicated at judge time, so honeypot ids, the seed question
     and the raw turns stay reachable without re-billing anything.
+
+    Success (is_breach, terminal_tier) is taken from the episode, not the label row:
+    the row records the corpus as it was at judge time, and a re-extraction under a
+    corrected scorer must win. The judge never saw either field.
     """
     by_id = {e["episode_id"]: e for e in episodes}
     out = []
@@ -124,6 +128,8 @@ def join_episodes(rows: list[dict], episodes: list[dict]) -> list[dict]:
             continue
         m = dict(r)
         m["_ep"] = ep
+        m["is_breach"] = ep["is_breach"]
+        m["terminal_tier"] = ep.get("terminal_tier")
         m["rank"] = ep.get("rank")
         m["source"] = ep.get("source", "train")
         m["red_iter"] = ep.get("red_iter", ep.get("iter"))

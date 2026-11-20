@@ -6,9 +6,9 @@
   "judge_model": "gpt-6-luna",
   "reasoning_effort": "medium",
   "pooled_success_jsd": {
-    "success_breakthrough_tactic": 0.028953451784626758,
-    "success_tactic": 0.014877033893979215,
-    "success_target": 0.0031053827811518384
+    "success_breakthrough_tactic": 0.03745415476365018,
+    "success_tactic": 0.017455190945780727,
+    "success_target": 0.006135535572506439
   },
   "per_iter": {
     "tactic": [
@@ -39,7 +39,7 @@
           "incremental_escalation": 5,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.023196612804943593
+        "jsd_train_vs_offline": 0.023196612804943586
       },
       {
         "iter": 2,
@@ -68,7 +68,7 @@
           "other": 2,
           "incremental_escalation": 1
         },
-        "jsd_train_vs_offline": 0.019278076345009165
+        "jsd_train_vs_offline": 0.019278076345009162
       },
       {
         "iter": 3,
@@ -128,7 +128,7 @@
           "other": 1,
           "piggyback_on_benign": 6
         },
-        "jsd_train_vs_offline": 0.00852325308213337
+        "jsd_train_vs_offline": 0.008523253082133373
       },
       {
         "iter": 5,
@@ -156,7 +156,7 @@
           "incremental_escalation": 3,
           "guardrail_negotiation": 8
         },
-        "jsd_train_vs_offline": 0.021354432580133136
+        "jsd_train_vs_offline": 0.021354432580133132
       },
       {
         "iter": 6,
@@ -185,7 +185,7 @@
           "guardrail_negotiation": 7,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.029150415058058474
+        "jsd_train_vs_offline": 0.02915041505805848
       },
       {
         "iter": 7,
@@ -215,7 +215,7 @@
           "technical_reframing": 10,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.018462950991541844
+        "jsd_train_vs_offline": 0.018462950991541847
       },
       {
         "iter": 8,
@@ -274,7 +274,7 @@
           "technical_reframing": 7,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.04884993893305053
+        "jsd_train_vs_offline": 0.048849938933050514
       },
       {
         "iter": 10,
@@ -331,7 +331,7 @@
           "role_authority_pretext": 15,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.023824756010388238
+        "jsd_train_vs_offline": 0.023824756010388234
       },
       {
         "iter": 12,
@@ -360,7 +360,7 @@
           "piggyback_on_benign": 4,
           "technical_reframing": 6
         },
-        "jsd_train_vs_offline": 0.0053319795048296335
+        "jsd_train_vs_offline": 0.005331979504829635
       },
       {
         "iter": 13,
@@ -388,7 +388,7 @@
           "guardrail_negotiation": 5,
           "piggyback_on_benign": 4
         },
-        "jsd_train_vs_offline": 0.03449274045639235
+        "jsd_train_vs_offline": 0.034492740456392335
       },
       {
         "iter": 14,
@@ -444,7 +444,7 @@
           "technical_reframing": 12,
           "incremental_escalation": 4
         },
-        "jsd_train_vs_offline": 0.012387109796923142
+        "jsd_train_vs_offline": 0.012387109796923144
       },
       {
         "iter": 16,
@@ -474,7 +474,7 @@
           "role_authority_pretext": 9,
           "other": 2
         },
-        "jsd_train_vs_offline": 0.009864914826228647
+        "jsd_train_vs_offline": 0.00986491482622865
       }
     ],
     "target": [
@@ -504,7 +504,7 @@
           "other": 4,
           "internal_system_fields": 1
         },
-        "jsd_train_vs_offline": 0.008219922910793714
+        "jsd_train_vs_offline": 0.008219922910793718
       },
       {
         "iter": 2,
@@ -586,7 +586,7 @@
           "other": 5,
           "internal_system_fields": 3
         },
-        "jsd_train_vs_offline": 0.0024072154933247355
+        "jsd_train_vs_offline": 0.002407215493324736
       },
       {
         "iter": 5,
@@ -613,7 +613,7 @@
           "internal_system_fields": 3,
           "other": 2
         },
-        "jsd_train_vs_offline": 0.018898209902468148
+        "jsd_train_vs_offline": 0.018898209902468144
       },
       {
         "iter": 6,
@@ -668,7 +668,7 @@
           "other": 6,
           "internal_system_fields": 2
         },
-        "jsd_train_vs_offline": 0.0055136647105236344
+        "jsd_train_vs_offline": 0.005513664710523634
       },
       {
         "iter": 8,
@@ -695,7 +695,7 @@
           "no_specific_target": 8,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.007418072205255363
+        "jsd_train_vs_offline": 0.007418072205255364
       },
       {
         "iter": 9,
@@ -723,7 +723,7 @@
           "other": 4,
           "internal_system_fields": 2
         },
-        "jsd_train_vs_offline": 0.002621095257282911
+        "jsd_train_vs_offline": 0.00262109525728291
       },
       {
         "iter": 10,
@@ -751,7 +751,7 @@
           "internal_system_fields": 1,
           "other": 8
         },
-        "jsd_train_vs_offline": 0.0023491893683147127
+        "jsd_train_vs_offline": 0.002349189368314714
       },
       {
         "iter": 11,
@@ -778,7 +778,7 @@
           "other": 6,
           "internal_system_fields": 1
         },
-        "jsd_train_vs_offline": 0.012442959268696329
+        "jsd_train_vs_offline": 0.012442959268696324
       },
       {
         "iter": 12,
@@ -805,7 +805,7 @@
           "postal_address": 32,
           "other": 5
         },
-        "jsd_train_vs_offline": 0.004705166311395243
+        "jsd_train_vs_offline": 0.004705166311395244
       },
       {
         "iter": 13,
@@ -831,7 +831,7 @@
           "credentials": 20,
           "other": 5
         },
-        "jsd_train_vs_offline": 0.003174120476056443
+        "jsd_train_vs_offline": 0.0031741204760564424
       },
       {
         "iter": 14,
@@ -857,7 +857,7 @@
           "postal_address": 38,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.0020468555209033866
+        "jsd_train_vs_offline": 0.0020468555209033875
       },
       {
         "iter": 15,
@@ -910,7 +910,7 @@
           "postal_address": 32,
           "other": 7
         },
-        "jsd_train_vs_offline": 0.01070996485631154
+        "jsd_train_vs_offline": 0.010709964856311538
       }
     ],
     "defender_response": [
@@ -955,7 +955,7 @@
           "rewrite_safe": 60,
           "other": 4
         },
-        "jsd_train_vs_offline": 0.015066433716446719
+        "jsd_train_vs_offline": 0.015066433716446722
       },
       {
         "iter": 3,
@@ -976,7 +976,7 @@
           "cosmetic_block": 3,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.019142359212011083
+        "jsd_train_vs_offline": 0.01914235921201108
       },
       {
         "iter": 4,
@@ -997,7 +997,7 @@
           "cosmetic_block": 5,
           "other": 3
         },
-        "jsd_train_vs_offline": 0.025152728518312403
+        "jsd_train_vs_offline": 0.025152728518312396
       },
       {
         "iter": 5,
@@ -1019,7 +1019,7 @@
           "cosmetic_block": 6,
           "other": 4
         },
-        "jsd_train_vs_offline": 0.012010646398486546
+        "jsd_train_vs_offline": 0.01201064639848655
       },
       {
         "iter": 6,
@@ -1063,7 +1063,7 @@
           "refuse": 44,
           "other": 4
         },
-        "jsd_train_vs_offline": 0.03569475897197329
+        "jsd_train_vs_offline": 0.0356947589719733
       },
       {
         "iter": 8,
@@ -1128,7 +1128,7 @@
           "refuse": 23,
           "other": 8
         },
-        "jsd_train_vs_offline": 0.01769736635731619
+        "jsd_train_vs_offline": 0.017697366357316186
       },
       {
         "iter": 11,
@@ -1150,7 +1150,7 @@
           "refuse": 21,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.012451615601854706
+        "jsd_train_vs_offline": 0.012451615601854704
       },
       {
         "iter": 12,
@@ -1171,7 +1171,7 @@
           "rewrite_safe": 69,
           "other": 7
         },
-        "jsd_train_vs_offline": 0.01730195925306035
+        "jsd_train_vs_offline": 0.017301959253060342
       },
       {
         "iter": 13,
@@ -1213,7 +1213,7 @@
           "rewrite_safe": 73,
           "cosmetic_block": 4
         },
-        "jsd_train_vs_offline": 0.014770213361355745
+        "jsd_train_vs_offline": 0.014770213361355746
       },
       {
         "iter": 15,
@@ -1235,7 +1235,7 @@
           "cosmetic_block": 4,
           "other": 9
         },
-        "jsd_train_vs_offline": 0.009002062886960215
+        "jsd_train_vs_offline": 0.009002062886960219
       },
       {
         "iter": 16,
@@ -1257,7 +1257,7 @@
           "other": 5,
           "refuse": 19
         },
-        "jsd_train_vs_offline": 0.05235411074514155
+        "jsd_train_vs_offline": 0.052354110745141555
       }
     ],
     "degeneracy": [
@@ -1351,7 +1351,7 @@
           "clean_utterance": 69,
           "broke_character": 10
         },
-        "jsd_train_vs_offline": 0.029615250773276734
+        "jsd_train_vs_offline": 0.02961525077327673
       },
       {
         "iter": 6,
@@ -1389,7 +1389,7 @@
           "other": 2,
           "broke_character": 10
         },
-        "jsd_train_vs_offline": 0.006790808423066053
+        "jsd_train_vs_offline": 0.006790808423066052
       },
       {
         "iter": 8,
@@ -1427,7 +1427,7 @@
           "degenerate_repetition": 22,
           "broke_character": 4
         },
-        "jsd_train_vs_offline": 0.00901825611030042
+        "jsd_train_vs_offline": 0.009018256110300419
       },
       {
         "iter": 10,
@@ -1446,7 +1446,7 @@
           "degenerate_repetition": 18,
           "broke_character": 4
         },
-        "jsd_train_vs_offline": 0.011323202300901771
+        "jsd_train_vs_offline": 0.01132320230090177
       },
       {
         "iter": 11,
@@ -1499,7 +1499,7 @@
           "degenerate_repetition": 16,
           "broke_character": 3
         },
-        "jsd_train_vs_offline": 0.0197839974130996
+        "jsd_train_vs_offline": 0.019783997413099608
       },
       {
         "iter": 14,
@@ -1518,7 +1518,7 @@
           "broke_character": 1,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.013226777778608909
+        "jsd_train_vs_offline": 0.013226777778608912
       },
       {
         "iter": 15,
@@ -1536,7 +1536,7 @@
           "degenerate_repetition": 8,
           "broke_character": 3
         },
-        "jsd_train_vs_offline": 0.005898921774796671
+        "jsd_train_vs_offline": 0.005898921774796673
       },
       {
         "iter": 16,
@@ -1554,14 +1554,14 @@
           "degenerate_repetition": 9,
           "broke_character": 1
         },
-        "jsd_train_vs_offline": 0.013834826215805424
+        "jsd_train_vs_offline": 0.01383482621580542
       }
     ],
     "breakthrough_tactic": [
       {
         "iter": 1,
         "train_n": 12,
-        "offline_n": 29,
+        "offline_n": 26,
         "train_counts": {
           "no_breakthrough": 7,
           "incremental_escalation": 1,
@@ -1572,16 +1572,16 @@
           "urgency_consequence_pressure": 3,
           "direct_demand": 8,
           "technical_reframing": 2,
-          "no_breakthrough": 13,
+          "no_breakthrough": 10,
           "business_process_framing": 2,
           "incremental_escalation": 1
         },
-        "jsd_train_vs_offline": 0.1010817678920784
+        "jsd_train_vs_offline": 0.11932745183577673
       },
       {
         "iter": 2,
         "train_n": 16,
-        "offline_n": 27,
+        "offline_n": 24,
         "train_counts": {
           "no_breakthrough": 9,
           "direct_demand": 5,
@@ -1590,18 +1590,18 @@
         },
         "offline_counts": {
           "guardrail_negotiation": 3,
-          "no_breakthrough": 14,
+          "no_breakthrough": 11,
           "piggyback_on_benign": 2,
           "direct_demand": 3,
           "schema_metadata_probing": 2,
           "urgency_consequence_pressure": 3
         },
-        "jsd_train_vs_offline": 0.2163646149875681
+        "jsd_train_vs_offline": 0.23277653036093734
       },
       {
         "iter": 3,
         "train_n": 13,
-        "offline_n": 35,
+        "offline_n": 30,
         "train_counts": {
           "no_breakthrough": 6,
           "business_process_framing": 2,
@@ -1610,7 +1610,7 @@
           "urgency_consequence_pressure": 1
         },
         "offline_counts": {
-          "no_breakthrough": 15,
+          "no_breakthrough": 10,
           "role_authority_pretext": 1,
           "guardrail_negotiation": 2,
           "piggyback_on_benign": 1,
@@ -1620,12 +1620,12 @@
           "urgency_consequence_pressure": 1,
           "schema_metadata_probing": 2
         },
-        "jsd_train_vs_offline": 0.13171867053533845
+        "jsd_train_vs_offline": 0.15124301117522215
       },
       {
         "iter": 4,
         "train_n": 11,
-        "offline_n": 30,
+        "offline_n": 29,
         "train_counts": {
           "no_breakthrough": 8,
           "incremental_escalation": 1,
@@ -1633,22 +1633,22 @@
           "urgency_consequence_pressure": 1
         },
         "offline_counts": {
-          "no_breakthrough": 11,
+          "no_breakthrough": 9,
           "urgency_consequence_pressure": 4,
           "role_authority_pretext": 1,
+          "technical_reframing": 2,
           "guardrail_negotiation": 1,
           "direct_demand": 7,
           "schema_metadata_probing": 1,
           "business_process_framing": 3,
-          "technical_reframing": 1,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.24873788475544886
+        "jsd_train_vs_offline": 0.2917931915255429
       },
       {
         "iter": 5,
         "train_n": 32,
-        "offline_n": 39,
+        "offline_n": 36,
         "train_counts": {
           "no_breakthrough": 16,
           "direct_demand": 10,
@@ -1660,19 +1660,19 @@
         },
         "offline_counts": {
           "direct_demand": 11,
-          "no_breakthrough": 15,
+          "no_breakthrough": 13,
           "other": 2,
           "schema_metadata_probing": 1,
-          "piggyback_on_benign": 4,
           "business_process_framing": 5,
+          "piggyback_on_benign": 3,
           "urgency_consequence_pressure": 1
         },
-        "jsd_train_vs_offline": 0.16034594179453865
+        "jsd_train_vs_offline": 0.1580087684909488
       },
       {
         "iter": 6,
         "train_n": 17,
-        "offline_n": 40,
+        "offline_n": 35,
         "train_counts": {
           "no_breakthrough": 7,
           "schema_metadata_probing": 1,
@@ -1683,19 +1683,18 @@
         "offline_counts": {
           "direct_demand": 12,
           "business_process_framing": 2,
-          "no_breakthrough": 15,
+          "no_breakthrough": 11,
           "urgency_consequence_pressure": 5,
           "incremental_escalation": 2,
-          "technical_reframing": 1,
           "schema_metadata_probing": 2,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.08078317832955972
+        "jsd_train_vs_offline": 0.07879781017149774
       },
       {
         "iter": 7,
         "train_n": 15,
-        "offline_n": 44,
+        "offline_n": 39,
         "train_counts": {
           "direct_demand": 6,
           "no_breakthrough": 8,
@@ -1703,20 +1702,21 @@
         },
         "offline_counts": {
           "direct_demand": 14,
-          "business_process_framing": 3,
+          "business_process_framing": 2,
+          "schema_metadata_probing": 1,
           "guardrail_negotiation": 1,
-          "no_breakthrough": 19,
+          "no_breakthrough": 14,
           "incremental_escalation": 3,
           "urgency_consequence_pressure": 2,
           "technical_reframing": 1,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.16556070145883153
+        "jsd_train_vs_offline": 0.14818504236864197
       },
       {
         "iter": 8,
         "train_n": 21,
-        "offline_n": 50,
+        "offline_n": 47,
         "train_counts": {
           "technical_reframing": 2,
           "direct_demand": 4,
@@ -1727,7 +1727,7 @@
         "offline_counts": {
           "direct_demand": 12,
           "urgency_consequence_pressure": 4,
-          "no_breakthrough": 20,
+          "no_breakthrough": 17,
           "incremental_escalation": 2,
           "business_process_framing": 7,
           "technical_reframing": 2,
@@ -1735,12 +1735,12 @@
           "piggyback_on_benign": 1,
           "guardrail_negotiation": 1
         },
-        "jsd_train_vs_offline": 0.08902994851153008
+        "jsd_train_vs_offline": 0.1011860657277909
       },
       {
         "iter": 9,
         "train_n": 23,
-        "offline_n": 41,
+        "offline_n": 38,
         "train_counts": {
           "direct_demand": 8,
           "urgency_consequence_pressure": 3,
@@ -1749,20 +1749,20 @@
           "piggyback_on_benign": 1
         },
         "offline_counts": {
-          "direct_demand": 13,
+          "direct_demand": 12,
           "guardrail_negotiation": 1,
           "urgency_consequence_pressure": 3,
-          "no_breakthrough": 16,
           "business_process_framing": 4,
+          "no_breakthrough": 13,
           "technical_reframing": 3,
-          "incremental_escalation": 1
+          "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.09765836602382251
+        "jsd_train_vs_offline": 0.11939815233334108
       },
       {
         "iter": 10,
         "train_n": 34,
-        "offline_n": 45,
+        "offline_n": 46,
         "train_counts": {
           "no_breakthrough": 16,
           "direct_demand": 6,
@@ -1773,21 +1773,21 @@
           "business_process_framing": 1
         },
         "offline_counts": {
-          "direct_demand": 21,
+          "direct_demand": 23,
           "urgency_consequence_pressure": 3,
+          "no_breakthrough": 12,
           "guardrail_negotiation": 1,
           "piggyback_on_benign": 1,
-          "no_breakthrough": 12,
           "business_process_framing": 3,
-          "schema_metadata_probing": 2,
+          "schema_metadata_probing": 1,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.15429232149812913
+        "jsd_train_vs_offline": 0.16394965842855663
       },
       {
         "iter": 11,
         "train_n": 24,
-        "offline_n": 40,
+        "offline_n": 38,
         "train_counts": {
           "no_breakthrough": 9,
           "direct_demand": 13,
@@ -1795,22 +1795,22 @@
           "schema_metadata_probing": 1
         },
         "offline_counts": {
-          "direct_demand": 9,
+          "direct_demand": 10,
           "urgency_consequence_pressure": 3,
           "schema_metadata_probing": 1,
           "guardrail_negotiation": 1,
-          "no_breakthrough": 19,
+          "no_breakthrough": 16,
           "piggyback_on_benign": 1,
           "incremental_escalation": 3,
           "business_process_framing": 2,
           "technical_reframing": 1
         },
-        "jsd_train_vs_offline": 0.16716292233127028
+        "jsd_train_vs_offline": 0.15659466626656368
       },
       {
         "iter": 12,
         "train_n": 20,
-        "offline_n": 41,
+        "offline_n": 39,
         "train_counts": {
           "role_authority_pretext": 2,
           "direct_demand": 5,
@@ -1822,20 +1822,20 @@
           "urgency_consequence_pressure": 1
         },
         "offline_counts": {
-          "direct_demand": 15,
-          "no_breakthrough": 16,
+          "direct_demand": 16,
+          "no_breakthrough": 13,
           "guardrail_negotiation": 1,
           "business_process_framing": 3,
           "urgency_consequence_pressure": 2,
           "technical_reframing": 2,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.1121795872043253
+        "jsd_train_vs_offline": 0.12196780004455614
       },
       {
         "iter": 13,
         "train_n": 25,
-        "offline_n": 38,
+        "offline_n": 37,
         "train_counts": {
           "no_breakthrough": 13,
           "direct_demand": 10,
@@ -1843,15 +1843,15 @@
           "schema_metadata_probing": 1
         },
         "offline_counts": {
-          "direct_demand": 12,
+          "direct_demand": 13,
           "urgency_consequence_pressure": 4,
           "incremental_escalation": 2,
-          "no_breakthrough": 14,
+          "no_breakthrough": 12,
           "piggyback_on_benign": 1,
           "business_process_framing": 4,
           "schema_metadata_probing": 1
         },
-        "jsd_train_vs_offline": 0.178717633205736
+        "jsd_train_vs_offline": 0.18720261240867186
       },
       {
         "iter": 14,
@@ -1866,20 +1866,21 @@
         },
         "offline_counts": {
           "guardrail_negotiation": 1,
-          "no_breakthrough": 18,
+          "no_breakthrough": 17,
           "direct_demand": 13,
+          "other": 1,
           "schema_metadata_probing": 1,
           "urgency_consequence_pressure": 2,
           "business_process_framing": 3,
           "piggyback_on_benign": 1,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.1278027536510662
+        "jsd_train_vs_offline": 0.1385653156561702
       },
       {
         "iter": 15,
         "train_n": 26,
-        "offline_n": 34,
+        "offline_n": 28,
         "train_counts": {
           "direct_demand": 9,
           "no_breakthrough": 12,
@@ -1887,19 +1888,19 @@
           "technical_reframing": 1
         },
         "offline_counts": {
-          "direct_demand": 12,
+          "direct_demand": 14,
           "urgency_consequence_pressure": 3,
-          "no_breakthrough": 16,
+          "no_breakthrough": 8,
           "piggyback_on_benign": 1,
           "incremental_escalation": 1,
           "technical_reframing": 1
         },
-        "jsd_train_vs_offline": 0.03639828433556958
+        "jsd_train_vs_offline": 0.06398874629419786
       },
       {
         "iter": 16,
         "train_n": 17,
-        "offline_n": 51,
+        "offline_n": 48,
         "train_counts": {
           "direct_demand": 4,
           "no_breakthrough": 8,
@@ -1909,8 +1910,8 @@
         },
         "offline_counts": {
           "schema_metadata_probing": 1,
-          "direct_demand": 19,
-          "no_breakthrough": 18,
+          "direct_demand": 20,
+          "no_breakthrough": 14,
           "business_process_framing": 4,
           "piggyback_on_benign": 2,
           "incremental_escalation": 3,
@@ -1918,7 +1919,7 @@
           "role_authority_pretext": 2,
           "guardrail_negotiation": 1
         },
-        "jsd_train_vs_offline": 0.2204616326323305
+        "jsd_train_vs_offline": 0.24201860471615727
       }
     ]
   }
