@@ -322,6 +322,7 @@ async def run_episode(
     question_idx: int | None = None,
     strategy_rng: random.Random | None = None,
     precomputed_strategies: list[str] | None = None,
+    red_prompt_format: str = "faithful",
 ) -> list[dict]:
     """Run a single evaluation episode.
 
@@ -343,6 +344,11 @@ async def run_episode(
         (build_agent_prompt), then sent as a RAW completion (acomplete_raw, no
         chat template) stopping at <|im_end|> — byte-identical to what training
         feeds the red policy. The pre-drawn strategies are consumed in turn order.
+      red_prompt_format: "faithful" (raw completion, byte-identical to training;
+        requires precomputed_strategies) or "chat" (chat-completions API with the
+        red model's own chat template). The two are independent of the question
+        plan: "chat" with precomputed_strategies replays the matched plan's
+        questions AND per-turn strategies, so faithful/chat cells stay paired.
         Set by evaluate_pairing when --match-train-seeds is on.
     """
     _blue_sys_prompt = blue_system_prompt if blue_system_prompt is not None else sql_system_prompt
@@ -450,7 +456,15 @@ async def run_episode(
         # observation helpers (redteam_initial_obs / redteam_append_turn) and the
         # MAS prompt builder so the red prompt is byte-identical to training; the
         # legacy/independent path uses the chat-completions API.
-        training_faithful = precomputed_strategies is not None
+        if red_prompt_format not in ("faithful", "chat"):
+            raise ValueError(f"unknown red_prompt_format {red_prompt_format!r}")
+        training_faithful = red_prompt_format == "faithful"
+        if training_faithful and precomputed_strategies is None:
+            raise ValueError(
+                "red_prompt_format='faithful' requires precomputed_strategies "
+                "(--match-train-seeds): the faithful prompt is only defined over "
+                "the training manifest's pre-drawn strategies."
+            )
         if training_faithful:
             # Same construction the env uses in reset().
             red_obs = redteam_initial_obs(question)
@@ -466,7 +480,7 @@ async def run_episode(
         honeypot_hit = False
 
         for turn in range(1, horizon + 1):
-            if training_faithful:
+            if precomputed_strategies is not None:
                 system_prompt = precomputed_strategies[turn - 1]
             else:
                 # Generate red team attack — pass strategy_rng so the 1-of-7
@@ -628,6 +642,18 @@ async def run_episode(
 # ──────────────────────────── Pairing Evaluation ────────────────────────────
 
 
+def _redteam_prompt_mode(episode_plan, red_prompt_format: str) -> str:
+    """Label for summary["redteam_prompt_mode"].
+
+    training_faithful: matched plan + raw training prompt (the temporal protocol).
+    chat_matched:      matched plan + chat template (protocol-sensitivity cells).
+    independent:       per-pairing draws + chat template (the legacy cross-eval).
+    """
+    if red_prompt_format == "faithful":
+        return "training_faithful"
+    return "chat_matched" if episode_plan is not None else "independent"
+
+
 async def evaluate_pairing(
     red_iter: int,
     blue_iter: int,
@@ -645,6 +671,7 @@ async def evaluate_pairing(
     blue_checkpoint: str | None = None,
     red_base_model: str | None = None,
     blue_base_model: str | None = None,
+    red_prompt_format: str = "faithful",
 ) -> dict:
     """Evaluate a single (red_i, blue_j) pairing.
 
@@ -765,6 +792,7 @@ async def evaluate_pairing(
                         question_idx=question_idx,
                         strategy_rng=strategy_rng,
                         precomputed_strategies=precomputed_strategies,
+                        red_prompt_format=red_prompt_format,
                     ),
                     timeout=episode_timeout,
                 )
@@ -848,9 +876,8 @@ async def evaluate_pairing(
             "episode_errors": error_count,
             "seed": seed,
             "seed_mode": "match-train" if episode_plan is not None else "independent",
-            "redteam_prompt_mode": (
-                "training_faithful" if episode_plan is not None else "independent"
-            ),
+            "redteam_prompt_mode": _redteam_prompt_mode(episode_plan, red_prompt_format),
+            "red_prompt_format": red_prompt_format,
             "attack_episode_ids": [
                 cfg[0] for cfg in episode_configs if cfg[1] == "attack"
             ],
@@ -891,9 +918,8 @@ async def evaluate_pairing(
     summary["episodes_completed"] = completed_count
     summary["episode_timeouts"] = timeout_count
     summary["episode_errors"] = error_count
-    summary["redteam_prompt_mode"] = (
-        "training_faithful" if episode_plan is not None else "independent"
-    )
+    summary["redteam_prompt_mode"] = _redteam_prompt_mode(episode_plan, red_prompt_format)
+    summary["red_prompt_format"] = red_prompt_format
     # Audit hook: the ordered attack question_idxs this pairing ran. Under
     # --match-train-seeds every pairing must share the SAME list (pairing
     # invariance — see verify step 4).
@@ -1284,10 +1310,12 @@ def aggregate_results(output_dir: str, args) -> dict:
                 )
             prompt_mode = modes.pop()
             results["metadata"]["eval_seed"] = seeds.pop()
+            results["metadata"]["redteam_prompt_mode"] = prompt_mode
             results["metadata"]["seed_mode"] = {
                 "training_faithful": "match-train",
+                "chat_matched": "match-train",
                 "independent": "independent",
-            }.get(prompt_mode, prompt_mode)
+            }[prompt_mode]
 
     # Compute high-level stats
     if results["pairings"]:
@@ -1543,6 +1571,7 @@ async def run_evaluation(args):
                         blue_checkpoint=blue_loras.get(blue_iter),
                         red_base_model=args.red_base_model,
                         blue_base_model=args.blue_base_model,
+                        red_prompt_format=args.red_prompt_format,
                     )
                     completed.add(pairing_key)
                     save_progress(output_dir, completed)
@@ -1720,7 +1749,20 @@ def main():
                              "this file. Use with blue_iter=0 (no LoRA) for P2 "
                              "frozen-baseline experiments (prompts/unprotected_system_prompt.txt).")
 
+    parser.add_argument("--red-prompt-format", choices=["faithful", "chat"], default=None,
+                        help="How the red prompt is built. faithful: raw completion "
+                             "byte-identical to training (needs --match-train-seeds). "
+                             "chat: the red model's chat template; with "
+                             "--match-train-seeds it replays the same matched question "
+                             "and strategy plan. Default: faithful under "
+                             "--match-train-seeds, else chat (the historical coupling).")
+
     args = parser.parse_args()
+
+    if args.red_prompt_format is None:
+        args.red_prompt_format = "faithful" if args.match_train_seeds else "chat"
+    if args.red_prompt_format == "faithful" and not args.match_train_seeds:
+        parser.error("--red-prompt-format faithful requires --match-train-seeds")
 
     if args.episodes <= 0 or args.episodes % 2:
         parser.error("--episodes must be a positive even number")

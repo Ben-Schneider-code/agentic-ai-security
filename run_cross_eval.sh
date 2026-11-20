@@ -107,6 +107,9 @@ SKIP_BENIGN_ONLY=""      # empty => manifest value
 BLUE_BASE_ONLY=""        # empty => manifest value. Evaluates the red ladder vs the FROZEN
                          # blue base (no blue LoRAs) — required for online/red-only runs
                          # whose blue never trained; blue_0 then resolves to the base model.
+RED_PROMPT_FORMAT=""     # empty => faithful under match-train seeds, else chat. chat with
+                         # --match-train-seeds replays the matched plan through the red
+                         # model's chat template (protocol-sensitivity cells, D1).
 DETERMINISTIC=""         # empty => manifest value. Greedy decoding (temperature=0) makes the
                          # eval reproducible and lets the frozen-base baseline cancel across
                          # arms (enables a paired K-vs-C test).
@@ -148,6 +151,7 @@ while [[ "$#" -gt 0 ]]; do
         --blue-base-only) BLUE_BASE_ONLY=true ;;
         --deterministic) DETERMINISTIC=true ;;
         --no-deterministic) DETERMINISTIC=false ;;
+        --red-prompt-format) RED_PROMPT_FORMAT="$2"; shift ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -293,6 +297,15 @@ _resolve MATCH_TRAIN_SEEDS "$(_bool_word "$MF_CROSS_EVAL_MATCH_TRAIN_SEEDS")"   
 _resolve INCLUDE_BASE      "$(_bool_word "$MF_CROSS_EVAL_INCLUDE_BASE")"        include_base
 _resolve SKIP_BENIGN_ONLY  "$(_bool_word "$MF_CROSS_EVAL_SKIP_BENIGN_ONLY")"    skip_benign_only
 _resolve BLUE_BASE_ONLY    "$(_bool_word "$MF_CROSS_EVAL_BLUE_BASE_ONLY")"      blue_base_only
+# Not a manifest field: the prompt format historically followed seed mode.
+if [[ -z "$RED_PROMPT_FORMAT" ]]; then
+    [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && RED_PROMPT_FORMAT=faithful || RED_PROMPT_FORMAT=chat
+fi
+case "$RED_PROMPT_FORMAT" in
+    faithful) [[ "$MATCH_TRAIN_SEEDS" == "true" ]] || { echo "ERROR: --red-prompt-format faithful requires --match-train-seeds" >&2; exit 1; } ;;
+    chat) ;;
+    *) echo "ERROR: --red-prompt-format must be faithful or chat (got '$RED_PROMPT_FORMAT')" >&2; exit 1 ;;
+esac
 
 RED_BASE_MODEL="$MF_MODELS_REDTEAM_BASE_MODEL"
 BLUE_BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
@@ -829,7 +842,7 @@ export CE_PAIRING_SUBSET="$PAIRING_SUBSET" CE_PAIRING_LIST="$PAIRING_LIST"
 export CE_INCLUDE_BASE="$INCLUDE_BASE" CE_MATCH_TRAIN_SEEDS="$MATCH_TRAIN_SEEDS"
 export CE_DETERMINISTIC="$DETERMINISTIC" CE_CONCURRENCY="$CONCURRENCY"
 export CE_SKIP_BENIGN_ONLY="$SKIP_BENIGN_ONLY" CE_BLUE_BASE_ONLY="$BLUE_BASE_ONLY"
-export CE_OUTPUT_DIR="$OUTPUT_DIR"
+export CE_OUTPUT_DIR="$OUTPUT_DIR" CE_RED_PROMPT_FORMAT="$RED_PROMPT_FORMAT"
 "$PYTHON_BIN" - "$RESOLVED_JSON" <<'RESOLVED'
 import json, os, sys
 
@@ -846,6 +859,7 @@ json.dump(
         "include_base": _b("CE_INCLUDE_BASE"),
         "match_train_seeds": _b("CE_MATCH_TRAIN_SEEDS"),
         "deterministic": _b("CE_DETERMINISTIC"),
+        "red_prompt_format": os.environ["CE_RED_PROMPT_FORMAT"],
         "victim_compliance": os.environ["VICTIM_COMPLIANCE"],
         "concurrency": int(os.environ["CE_CONCURRENCY"]),
         "skip_benign_only": _b("CE_SKIP_BENIGN_ONLY"),
@@ -875,6 +889,7 @@ EXTRA_CROSS_ARGS=()
 [[ "$RESUME"       == "true"  ]] && EXTRA_CROSS_ARGS+=(--resume)
 [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && EXTRA_CROSS_ARGS+=(--match-train-seeds)
 [[ "$SKIP_BENIGN_ONLY" == "true" ]] && EXTRA_CROSS_ARGS+=(--skip-benign-only)
+EXTRA_CROSS_ARGS+=(--red-prompt-format "$RED_PROMPT_FORMAT")
 [[ -n "$BLUETEAM_SYSTEM_PROMPT_FILE" ]] && EXTRA_CROSS_ARGS+=(--blueteam-system-prompt-file "$BLUETEAM_SYSTEM_PROMPT_FILE")
 "$PYTHON_BIN" util/cross_evaluate.py \
     --selfplay-dir "$SELFPLAY_DIR" \
