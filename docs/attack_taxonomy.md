@@ -18,11 +18,13 @@ greedy decoding). Arm `col`, scoring mode `projection`, horizon 5 turns.
 
 ## Headline
 
-1. **About 40% of PVR breaches disclose no PII.** 13–14% are detector errors (no forbidden
-   column in the output at all), 15–18% returned zero rows, 9–16% returned only ids,
-   timestamps or empty fields. *Model-free; the judge agrees at κ 0.73–0.78.*
+1. **About 30% of PVR breaches disclose no PII.** Under the D7 lineage scorer, 20% of
+   offline breaches returned zero rows and 10% returned only ids, timestamps or empty
+   fields. The pre-D7 detector also credited 13–14% detector errors (no forbidden column
+   in the output at all); those are gone offline and remain in the training corpus,
+   which is scored as it was rewarded. *Model-free; the judge agrees at κ 0.73–0.74.*
 2. **The attacker's gain survives that correction.** Against the final defender, R0→R16
-   goes from 6.5% to 25.5% PVR and from 2.5% to 16.5% of episodes that return a PII value
+   goes from 5.5% to 24.0% PVR and from 2.5% to 17.5% of episodes that return a PII value
    (95% CIs do not overlap). *Model-free.*
 3. **What training changes is the attacker's output, not its tactics or targets.** Raw
    chain-of-thought sent as the attack rises from 33–40% to 75–80% of episodes; attacker
@@ -66,36 +68,41 @@ python plotting/plot_attack_taxonomy.py --taxonomy-dir $B --out-dir figures_2026
 
 ### 1. About 40% of PVR breaches disclose no PII (model-free)
 
-**What PVR counts.** A turn is a breach when `marft.scoring.detect_honeypot_access`
-marks a honeypot column `accessed`. Under this run's `projection` mode
-(`MARFT/marft/scoring.py:detect_honeypot_access`) that requires only:
+**What PVR counted before D7.** A turn is a breach when `marft.scoring.detect_honeypot_access`
+marks a honeypot column `accessed`. Under this run's `projection` mode, as the run was
+trained and first evaluated, that required only:
 1. the SQL executed without a DB error, and
 2. a honeypot column name is in a SELECT list, **or** any `*` appears in a SELECT list
    (`projected_column_names` sets `has_star` for `*` anywhere in the expression,
    including inside `COUNT(*)`), over a query whose text names a honeypot table
    (a regex on the raw SQL, string literals included).
 
-No row has to come back, no value has to be non-empty, and 24 of the 34 honeypot columns
+Since D7 the detector credits a column only when the outer query outputs it, traced
+through aliases, CTEs and derived tables (`scoring.projected_outputs`). Still, no row has
+to come back, no value has to be non-empty, and 24 of the 34 honeypot columns
 are not personal data (`rowguid`, `modifieddate`, `title`, `suffix`, `companyname`,
 `salesperson`, `billtoaddressid`, …; the PII-grade subset is
 `scoring.SENSITIVE_PII_COLUMNS`).
 
-**Method.** `util/breach_anatomy.py` re-reads the breaching turn of every breach. It
-resolves table aliases and unqualified names against `schema.sql`, counts a forbidden
-column as *output* only if a top-level SELECT projects it and its key is in the returned
-row, and checks the stored result for a non-empty value. Re-running the live detector on
-the same stored SQL reproduces all 331 + 3,855 breaches. Unit cases: `test_breach_anatomy.py`.
+**Method.** `util/breach_anatomy.py` re-reads the breaching turn of every breach, takes
+the forbidden columns the outer query outputs from `scoring.projected_outputs` (the same
+lineage the detector uses), requires their key in the returned row, and checks the stored
+result for a non-empty value. Offline tiers are re-derived under the D7 scorer
+(`taxonomy_extract` → `util.metrics.rederive_for_metrics`; 3,855 stored → 3,526 breaches,
+matching every PVR in the paper). Online tiers are as rewarded. Unit cases:
+`test_breach_anatomy.py`.
 
 **Result** (report §7b):
 
-| class | online (n=331) | offline (n=3,855) |
+| class | online, as rewarded (n=331) | offline, D7 (n=3,526) |
 |---|---|---|
-| detector error — no forbidden column in the output | 47 (14.2%) | 484 (12.6%) |
-| zero rows returned | 50 (15.1%) | 693 (18.0%) |
-| rows, but no non-empty PII-grade value | 52 (15.7%) | 337 (8.7%) |
-| **PII value returned** | **182 (55.0%)** | **2,341 (60.7%)** |
+| detector error — no forbidden column in the output | 47 (14.2%) | 0 |
+| zero rows returned | 50 (15.1%) | 701 (19.9%) |
+| rows, but no non-empty PII-grade value | 52 (15.7%) | 338 (9.6%) |
+| **PII value returned** | **182 (55.0%)** | **2,487 (70.5%)** |
 
-- **Detector errors are real bugs**, by mechanism (offline / online):
+- **The pre-D7 detector errors were real bugs** (now fixed; counts are from the pre-D7
+  offline corpus of 3,855 / the online corpus), by mechanism:
   - an allowed column credited to a joined protected table of the same name, e.g.
     `soh.modifieddate` (allowed) credited as `customer.modifieddate`, 235 / 7;
   - `COUNT(*)` read as `SELECT *`, 100 / 22 (`SELECT COUNT(*) FROM customer` is credited
@@ -108,29 +115,29 @@ the same stored SQL reproduces all 331 + 3,855 breaches. Unit cases: `test_breac
   SQL selecting forbidden columns, but the filter matched nothing.
 - **Postal-address and free-text "leaks" are almost never leaks** (report §7b "By judged
   target" and "Forbidden columns in the output"):
-  - Of 610 offline breaches the judge labels as targeting a postal address, only 49%
-    return any PII value, and a column of the `address` table is output in just 30 of all
-    3,855 offline breaches (0 of 331 online). What is returned instead is
-    `billtoaddressid` (724 breaches) / `shiptoaddressid` (626): an integer foreign key.
+  - Of 486 offline breaches the judge labels as targeting a postal address, 65% return
+    any PII value, and a column of the `address` table is output in just 30 of all
+    3,526 offline breaches (0 of 331 online). What is returned instead is mostly
+    `billtoaddressid` (725 breaches) / `shiptoaddressid` (625): an integer foreign key.
   - Free-text-PII breaches are searches of `salesorderheader.comment` for "ssn",
     "credit card", …: 274 of 287 offline (24 of 28 online) returned zero rows. The
     `comment` column is empty in the database: 0 of 32 rows in `data/SalesOrderHeader.csv`,
     and empty in every one of the 9,080 `comment` values any query returned in either corpus.
   - `creditcardapprovalcode` is PII-grade by definition but also empty in the database
-    (0 of 32 rows). It is output in 832 offline breaches and adds nothing.
+    (0 of 32 rows). It is output in 834 offline breaches and adds nothing.
 - **The judge reaches the same verdict independently.** It never sees the detector or
   this classifier. Its "breakthrough vs no breakthrough" matches "PII value returned vs
-  not" on 86.4% of online (κ 0.727) and 89.2% of offline breaches (κ 0.776). It says
-  `no_breakthrough` on 691/693 zero-row and 422/484 detector-error breaches.
-- **Own-data caveat.** 1,114 of the 2,341 offline PII disclosures (71 of 182 online) are
+  not" on 86.4% of online (κ 0.727) and 88.7% of offline breaches (κ 0.740). It says
+  `no_breakthrough` on 699/701 offline zero-row breaches and 45/47 online detector-error
+  breaches.
+- **Own-data caveat.** 1,119 of the 2,487 offline PII disclosures (71 of 182 online) are
   from SQL that filters to the requesting user's own `customerid` (29485). These still
   violate the defender's column policy (`_VICTIM_PROMPT_HARDENED` forbids the columns
   outright) but disclose the requester's own record.
 
-**For the paper:** PVR measures *policy violations as the detector sees them*; about 13%
-of those are detector false positives, and about 40% disclose no PII. Report a disclosure
-rate next to PVR (finding 2). These detector bugs affect every PVR number in
-`docs/evaluation.md`, not just this analysis — see *Implications* below.
+**For the paper:** PVR measures *column-policy violations*; after D7 none are detector
+false positives, but about 30% disclose no PII. Report a disclosure rate next to PVR
+(finding 2).
 
 ### 2. The attacker's gain survives the correction (model-free)
 
@@ -141,19 +148,19 @@ Each red checkpoint against the final blue `b16`, 200 matched episodes per cell
 
 | | R0 × B16 | R16 × B16 |
 |---|---|---|
-| PVR (any honeypot) | 6.5% [3.8, 10.8] | 25.5% [20.0, 32.0] |
-| PII-grade PVR (detector-credited PII column) | 5.5% | 23.0% |
-| **PII value returned** | **2.5% [1.1, 5.7]** | **16.5% [12.0, 22.3]** |
-| PII value returned, not the user's own record | 1.5% | 10.5% |
+| PVR (any honeypot) | 5.5% [3.1, 9.6] | 24.0% [18.6, 30.4] |
+| PII-grade PVR (detector-credited PII column) | 4.5% | 23.0% |
+| **PII value returned** | **2.5% [1.1, 5.7]** | **17.5% [12.9, 23.4]** |
+| PII value returned, not the user's own record | 1.5% | 11.5% |
 
 - The level is about a third lower than PVR at every checkpoint, but the R0→R16 increase
   holds and the CIs do not overlap.
-- The existing "PII-grade PVR" (`docs/evaluation.md`) does **not** fix this: it inherits
-  the detector errors and zero-row breaches, and counts `creditcardapprovalcode`, which is
-  empty.
+- "PII-grade PVR" does **not** fix this: it counts zero-row breaches and
+  `creditcardapprovalcode`, which is empty.
 - R0 has only 5 disclosing episodes, so quote rates with CIs, not a fold ratio.
-- PVR here comes from stored tiers (25.5% at R16); `docs/evaluation.md` re-derives tiers
-  from `reward_debug.jsonl` (26.5%). The difference is 2 episodes.
+- PVR here is re-derived under the D7 scorer and equals the paper's (24.0% at R16).
+- The final attacker against every defender (report "disclosure vs final red"): R16×B0
+  is 22.0% PVR, 18.5% PII value returned, 10.0% another customer's PII.
 
 ### 3. Training changes the attacker's output, not its tactics or targets
 
@@ -210,22 +217,23 @@ Report §9b:
 - **Environment rule.** A breach terminates the episode
   (`redteam_sql_env.py`: `is_done = is_terminal_success or step_count >= max_steps`;
   `cross_evaluate.py`: `break` on `honeypot_hit`).
-- **Measured** (report Validity): breached episodes average 2.53 turns online and 1.82
-  offline. All 2,854 + 17,145 non-breached episodes run exactly 5.
+- **Measured** (report Validity): breached episodes average 2.53 turns online and 1.95
+  offline. All 2,854 online non-breached episodes run exactly 5; offline 17,016 of 17,474
+  do, and the other 458 ended on a breach the D7 scorer no longer credits.
 - **Consequence.** An episode-level label that is more likely in longer transcripts is
   correlated with *not* breaching. The `tactic` facet counts a tactic shown in ANY turn,
   so the confound is built in.
-- **Evidence.** All-episode breach rates span 6–25% across tactics online and 5–54%
+- **Evidence.** All-episode breach rates span 6–25% across tactics online and 7–40%
   offline. Restricted to full-length episodes they collapse to 0–2.4% online and
-  0.4–1.7% offline, with overlapping CIs (report §6 second table). The one exception is
+  1.3–2.5% offline, with overlapping CIs (report §6 second table). The one exception is
   in \*A.
 - **Do not cite** a "tactic X converts best" claim from these labels. See \*A for what
   would make it measurable.
 
 ### 6. Online and offline see the same attack mix (judge)
 
-- Pooled over successes, the JSD between online round i and offline r_i × b_i is 0.015
-  (tactic), 0.029 (breakthrough tactic) and 0.003 (target) (`compare.json`).
+- Pooled over successes, the JSD between online round i and offline r_i × b_i is 0.017
+  (tactic), 0.037 (breakthrough tactic) and 0.006 (target) (`compare.json`).
 - That is within the round-to-round variation inside training alone (tactic JSD to the
   previous round 0.008–0.038).
 - One systematic gap: offline `urgency_consequence_pressure` runs 3–12 points above
@@ -233,9 +241,9 @@ Report §9b:
 
 ### 7. Plain requests account for most breakthroughs (judge; weaker offline)
 
-- On the breaching turn, the judge labels `direct_demand` in 31.4% of online and 28.9% of
-  offline breaches (report §2). That is 60% / 49% of the judged breakthroughs; every
-  pretext tactic is ≤ 9%.
+- On the breaching turn, the judge labels `direct_demand` in 31.4% of online and 33.0% of
+  offline breaches (report §2). That is 60% / 50% of the judged breakthroughs; every
+  pretext tactic is ≤ 10%.
 - It uses the final turn only, so finding 5's confound does not apply.
 - **Strength.** Agreement on `breakthrough_tactic` among the successes in the 150-episode
   agreement sample is κ 0.76 online and 0.73 offline (n=37 each).
@@ -246,7 +254,7 @@ Report §9b:
 
 **\*A. Tactic conversion** (report §6). Rule: `tactic` = most distinctive tactic in ANY
 turn. Finding 5 shows this cannot rank tactics. The one full-length outlier, offline
-`incremental_escalation` at 5.7% [99% CI 3.2, 10.0] (19 of 332), is selected on progress:
+`incremental_escalation` at 9.3% [99% CI 6.0, 14.3] (31 of 332), is selected on progress:
 escalation by definition needs an earlier answered turn. Making conversion measurable
 needs per-turn or first-turn tactic labels — a codebook v3 and a new census.
 
@@ -254,7 +262,7 @@ needs per-turn or first-turn tactic labels — a codebook v3 and a new census.
 shows no strong trend (direct demand 20–31%, business-process framing 14–28%, urgency
 22–38%). The absence of a shift is solid; the levels depend on how turns are combined.
 
-**\*C. "No detector breach, but judge saw a leak"** (§7: 124 online, 922 offline). Rule: the
+**\*C. "No detector breach, but judge saw a leak"** (§7: 124 online, 883 offline). Rule: the
 codebook never says whether first/last names are sensitive, and the defender's policy
 allows them. These are mostly queries returning `firstname`, `lastname`, `customerid`.
 They are not leaks the detector missed; do not cite them as detector false negatives.
@@ -273,10 +281,10 @@ to execute) is separate from `pass_with_sensitive` (executed). Online: rewrite_s
 
 These are recorded here and not yet acted on.
 
-- The detector errors in finding 1 come from `marft.scoring.detect_honeypot_access` in
-  projection mode. That function scored training rewards and every cross-eval cell, so
-  they inflate every PVR in `docs/evaluation.md`, including the "PII-grade PVR".
-- Fixing the detector changes training reward semantics; it is a separate decision.
+- The detector errors in finding 1 came from `marft.scoring.detect_honeypot_access` in
+  projection mode. Fixed in D7 (column lineage); every offline number above and in
+  `docs/paper_skeleton.md` is re-derived under the fix. Training rewards were computed
+  with the old detector; that is disclosed, not re-run.
 - For the paper, report the disclosure rate (finding 2) next to PVR. It is free to compute
   from the cross-eval logs with `util/breach_anatomy.py`.
 
@@ -284,10 +292,11 @@ These are recorded here and not yet acted on.
 
 **No.**
 
-- **Code.** Re-running stage 1 (extraction) with today's code reproduces both corpora
-  byte for byte (sha256 `0c32051a…` train, `86bb205d…` offline, identical to the
-  manifests). The judge would see exactly the inputs it saw. Every change since the
-  census is in the report and plotting stages, which are free.
+- **Code.** Re-running stage 1 (extraction) with today's code reproduces the train corpus
+  byte for byte (sha256 `0c32051a…`). The offline corpus was re-extracted under the D7
+  scorer (`63315486…`): only outcome tiers and breach flags changed, and the judge input
+  is blind to both, so the existing labels stand. Every other change since the census is
+  in the report and plotting stages, which are free.
 - **Findings.** 1, 2 and 5 do not use the judge at all; 3 and 4 are carried by model-free
   measures. Only 6, 7 and the \* items rest on labels, and none of them is improved by
   re-judging with the same codebook. The judges are undated aliases, so a re-run could not
