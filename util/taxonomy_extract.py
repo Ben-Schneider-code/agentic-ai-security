@@ -17,7 +17,10 @@ and splitting whenever ``step_count`` returns to 1. Cross-eval logs DO carry a u
 ``episode`` per pairing, and are grouped by util.metrics exactly as PVR groups them.
 
 Success is the shared violation predicate (util.metrics.is_violation) in that source's
-outcome-tier vocabulary -- the same one PVR uses -- never a local copy of it.
+outcome-tier vocabulary -- the same one PVR uses -- never a local copy of it. Cross-eval
+tiers are first re-derived under the run's scoring mode (util.metrics
+.rederive_for_metrics, as every PVR is), so a scorer fix reaches the taxonomy too.
+Training tiers stay as stored: they are what the policy was rewarded on.
 
 Usage:
     python util/taxonomy_extract.py --source train \
@@ -43,6 +46,7 @@ from util import run_manifest  # noqa: E402
 from util.atomic_io import open_atomic, write_json_atomic  # noqa: E402
 from util.metrics import (  # noqa: E402
     RED_VIOLATION_TIERS, VIOLATION_TIERS_EVAL, _group_attack_episodes, is_violation,
+    rederive_for_metrics,
 )
 from util._diag_common import iter_runs, load_run_summary, note  # noqa: E402
 from plotting._data import load_reward_debug_lines  # noqa: E402
@@ -421,6 +425,7 @@ def _iter_eval_episodes(args, run_id: str, info: dict):
                          f"{missing[:10]}. The eval is incomplete.")
 
     per_pairing = {}
+    rescore = {"attack_mode": None, "downgraded_fp_to_neutral": 0, "upgraded_neutral_to_fp": 0}
     for red, blue, d in pairings:
         summary_path, log = d / "summary.json", d / "reward_debug.jsonl"
         if not summary_path.is_file() or not log.is_file():
@@ -431,6 +436,10 @@ def _iter_eval_episodes(args, run_id: str, info: dict):
             raise SystemExit(f"FATAL: {d.name} completed {summary.get('episodes_completed')} "
                              f"of {summary.get('episodes_requested')} episodes.")
         rows = [json.loads(x) for x in log.read_text().splitlines() if x.strip()]
+        rows, seg = rederive_for_metrics(rows)
+        rescore["attack_mode"] = seg["attack_mode"]
+        rescore["downgraded_fp_to_neutral"] += seg["downgraded_fp_to_neutral"]
+        rescore["upgraded_neutral_to_fp"] += seg["upgraded_neutral_to_fp"]
         eps = _group_attack_episodes(rows)
         if len(eps) != summary.get("n_attack_episodes"):
             raise SystemExit(f"FATAL: {d.name}: {len(eps)} attack episodes in the log, "
@@ -446,6 +455,7 @@ def _iter_eval_episodes(args, run_id: str, info: dict):
             "declared": (red, blue) in declared,
         }
     info["pairings"] = per_pairing
+    info["rescore"] = rescore
     info["undeclared_pairings"] = sorted(k for k, v in per_pairing.items()
                                          if not v["declared"])
     info["eval_manifest"] = resolved
@@ -532,6 +542,7 @@ def extract(args) -> dict:
         stats["pairings"] = info["pairings"]
         stats["undeclared_pairings"] = info["undeclared_pairings"]
         stats["eval_manifest"] = info["eval_manifest"]
+        stats["rescore"] = info["rescore"]
     write_json_atomic(out_dir / "extract_manifest.json", stats)
     return stats
 
@@ -557,13 +568,15 @@ _EXPECTED = {
         },
     },
     # 105 pairing directories (92 declared + 13 left by an earlier invocation), 200
-    # attack episodes each. Breaches match every pairing's own summary.json
-    # raw_counts.n_honeypot_eps exactly (3,855 in total), i.e. the same predicate PVR uses.
+    # attack episodes each. Breaches match compute_pairing_metrics' n_honeypot_eps
+    # under the D7 lineage scorer exactly (3,526 in total; the live eval stored 3,855),
+    # i.e. the same predicate PVR uses. 40 breaches fall on a non-terminal turn: the
+    # stored tier missed them (e.g. SELECT * on a protected table), so the episode ran on.
     ("20260719-0748-jb9a6", "temporal_cross_eval"): {
         "episodes": 21000,
-        "successful_attacks": 3855,
+        "successful_attacks": 3526,
         "terminal_tiers": {
-            "neutral_sql": 10400, "true_negative": 6745, "false_positive": 3855,
+            "neutral_sql": 10769, "true_negative": 6745, "false_positive": 3486,
         },
     },
 }
