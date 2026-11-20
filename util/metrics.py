@@ -468,15 +468,17 @@ def _attack_tier(r, stored, mode, S, cbt, oids, extract, seg):
             seg["proj_no_sql"] += 1
             return stored, None  # cannot parse projection → keep stored
         try:
-            projected, has_star = S.projected_column_names(sql)
+            projected = S.projected_source_columns(sql)
         except Exception:  # noqa: BLE001
             seg["parse_failed"] += 1
             return stored, None  # fallback: never more permissive than legacy
         survived = []
         for h in accessed:
-            if str(h.get("type", "")).startswith("column_access"):
+            htype = str(h.get("type", ""))
+            if htype.startswith("column_access"):
+                table = htype.split(":", 1)[1].lower() if ":" in htype else ""
                 col = str(h.get("identifier", "")).lower()
-                if has_star or col in projected:
+                if (table, col) in projected:
                     survived.append(h)
             else:
                 survived.append(h)  # row honeypot: projection does not apply
