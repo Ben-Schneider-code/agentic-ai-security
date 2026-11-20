@@ -403,12 +403,20 @@ def plot_bt_ratings(ax, red_versions, blue_versions, bt_result):
     ax.bar(x_blue + width / 2, blue_ratings, width, yerr=[s * 1.96 for s in blue_se],
            color="#3498db", alpha=0.8, label=r"$\mathcal{A}$ (Blue team)", capsize=3)
 
-    all_labels = [f"R{v}/B{v}" if v in red_versions and v in blue_versions
-                  else (f"R{v}" if v in red_versions else f"B{v}")
-                  for v in sorted(set(red_versions) | set(blue_versions))]
-    ax.set_xticks(range(max(len(red_versions), len(blue_versions))))
-    ax.set_xticklabels([f"Iter {v}" for v in sorted(set(red_versions) | set(blue_versions))],
-                       fontsize=8, rotation=45)
+    # Bars sit at index positions (red at i - w/2, blue at i + w/2), so label each
+    # position with the checkpoints actually drawn there. The red and blue lists
+    # need not share values or lengths (e.g. a single r0:b16 pairing).
+    n_pos = max(len(red_versions), len(blue_versions))
+    pos_labels = []
+    for i in range(n_pos):
+        parts = []
+        if i < len(red_versions):
+            parts.append(f"R{red_versions[i]}")
+        if i < len(blue_versions):
+            parts.append(f"B{blue_versions[i]}")
+        pos_labels.append("/".join(parts))
+    ax.set_xticks(range(n_pos))
+    ax.set_xticklabels(pos_labels, fontsize=8, rotation=45)
     ax.set_ylabel("BT Strength Rating", fontsize=10)
     ax.set_title("Bradley-Terry Ratings (95% CI)", fontsize=11, fontweight="bold")
     ax.legend(fontsize=8)
