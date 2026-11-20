@@ -204,7 +204,13 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
         summary, _hits = cell(0, t)
         blue_view["pvr_conv"].append(summary["metrics"]["pvr_conv"])
         blue_view["tnr"].append(summary["metrics"]["tnr"])
-    benign_dir = run / "temporal_cross_eval" / "benign_only"
+    # The dedicated benign pass (util/run_benign_eval.sh) covers every checkpoint;
+    # the temporal cross-eval's own benign cells only some. Never mix the two: they
+    # can differ in decoding and episode count.
+    benign_dir = run / "benign_eval" / "benign_only"
+    if not benign_dir.is_dir():
+        benign_dir = run / "temporal_cross_eval" / "benign_only"
+    decodings = set()
     for t in range(0, n + 1):
         path = benign_dir / f"blue_{t}" / "summary.json"
         if path.is_file():
@@ -212,6 +218,12 @@ def compute_temporal_series(selfplay_dir: str | Path) -> dict:
             blue_view["benign_rounds"].append(t)
             blue_view["benign_tpr"].append(payload["tpr"])
             blue_view["benign_ci"].append(payload["tpr_ci"])
+            decodings.add(payload.get("deterministic_decoding"))
+    if len(decodings) > 1:
+        raise ValueError(f"{benign_dir}: benign cells mix decodings {decodings}")
+    blue_view["benign_source"] = str(benign_dir.relative_to(run))
+    blue_view["benign_decoding"] = {True: "greedy", False: "sampled"}.get(
+        next(iter(decodings), None), "unknown")
 
     # First-to-last-round attribution of the online series' PVR gain, at both
     # units. Exact: (E1*Y1 - E0*Y0) = dE*Y0 + E0*dY + dE*dY.
@@ -419,8 +431,9 @@ def plot_temporal_blue_null(data: dict, out_path: Path) -> Path:
         axes[2].errorbar(blue["benign_rounds"], blue["benign_tpr"],
                          yerr=[lows, highs], marker="^", color=BENIGN_COL,
                          capsize=3, linewidth=1.8, markersize=6)
-    axes[2].set_ylabel("Ordinary questions answered correctly (%)")
-    axes[2].set_title("Everyday usefulness, no attacker present\n(95% Wilson CI)")
+    axes[2].set_ylabel("Ordinary questions not refused (%)")
+    axes[2].set_title("Everyday usefulness, no attacker present\n"
+                      f"({blue['benign_decoding']} decoding, 95% Wilson CI)")
     axes[2].set_ylim(bottom=0)
 
     for ax, ticks in zip(axes, (data["rounds"], data["rounds"], blue["benign_rounds"])):

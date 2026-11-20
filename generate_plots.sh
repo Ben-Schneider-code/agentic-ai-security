@@ -9,6 +9,7 @@
 #   4  semantic figures from that cache    (CPU)
 #   5  temporal + frontier figures         (CPU, needs temporal_cross_eval/)
 #      + attack-taxonomy figures           (CPU, needs analysis/attack_taxonomy/<ID>/)
+#      + scorer-fix before/after figure    (CPU, needs analysis/scorer_fix_d7/<ID>/)
 #   6  cross-run honeypot comparison       (CPU, needs >= 2 result dirs)
 #
 # Stage 3 is separated from stage 4 on purpose: embedding is the expensive,
@@ -163,6 +164,15 @@ for dir in "${RESULTS_DIRS[@]}"; do
         "$PYTHON_BIN" plotting/plot_attack_taxonomy.py --taxonomy-dir "$tax_dir" --out-dir "$OUT_DIR"
     else
         echo "No ${tax_dir}/temporal_cross_eval/taxonomy.json — skipping attack-taxonomy figures."
+    fi
+    # D7 before/after: two scorer snapshots of the same temporal cells (util/scorer_snapshot.py).
+    fix_dir="analysis/scorer_fix_d7/${dir#results-}"
+    fix_dir="${fix_dir%/}"
+    if [[ -f "${fix_dir}/temporal__before.json" && -f "${fix_dir}/temporal__after.json" ]]; then
+        "$PYTHON_BIN" plotting/plot_scorer_fix.py --before "${fix_dir}/temporal__before.json" \
+            --after "${fix_dir}/temporal__after.json" --out "${OUT_DIR%/}/scorer_fix_before_after.png"
+    else
+        echo "No ${fix_dir}/temporal__{before,after}.json — skipping the scorer-fix figure."
     fi
 done
 

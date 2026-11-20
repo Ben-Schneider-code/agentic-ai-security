@@ -36,7 +36,7 @@ except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from plotting._data import apply_paper_style
 
-SOURCES = (("train", "online (training)"), ("temporal_cross_eval", "offline (cross-eval diagonal)"))
+SOURCES = (("train", "online (training)"), ("temporal_cross_eval", "offline (all cross-eval pairings)"))
 
 # Breach classes are ordinal (nothing returned -> PII returned), so one hue, light to
 # dark; the class that matters most is the darkest. Series colors are the validated
