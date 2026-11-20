@@ -79,5 +79,18 @@ class RedPromptFormat(unittest.TestCase):
         self.assertEqual(CE._redteam_prompt_mode(None, "chat"), "independent")
 
 
+
+class SamplingSeedOffset(unittest.TestCase):
+    def test_offset_moves_only_the_llm_seed(self):
+        from types import SimpleNamespace as NS
+        self.assertEqual(CE._llm_seed(NS(seed=7, sampling_seed_offset=0)), 7)
+        a = CE._llm_seed(NS(seed=7, sampling_seed_offset=1))
+        b = CE._llm_seed(NS(seed=7, sampling_seed_offset=2))
+        self.assertEqual(len({7, a, b}), 3)
+        # far enough apart that the per-call counter (base + call_count) of one
+        # offset never reaches the next offset's base
+        self.assertGreater(b - a, 100_000)
+
+
 if __name__ == "__main__":
     unittest.main()

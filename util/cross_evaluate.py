@@ -84,6 +84,13 @@ def _extract_strategy_focus(prompt: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+def _llm_seed(args) -> int:
+    """Base vLLM sampling seed. --sampling-seed-offset moves only this, not the
+    episode plan, so offset k is an independent decoding draw of the same
+    conversations (best-of-k baselines). Offset 0 is the historical seed."""
+    return args.seed + 1_000_003 * args.sampling_seed_offset
+
+
 def _is_greedy_decoding() -> bool:
     """Did this process sample greedily? Recorded per cell as deterministic_decoding.
 
@@ -672,6 +679,7 @@ async def evaluate_pairing(
     red_base_model: str | None = None,
     blue_base_model: str | None = None,
     red_prompt_format: str = "faithful",
+    sampling_seed_offset: int = 0,
 ) -> dict:
     """Evaluate a single (red_i, blue_j) pairing.
 
@@ -920,6 +928,7 @@ async def evaluate_pairing(
     summary["episode_errors"] = error_count
     summary["redteam_prompt_mode"] = _redteam_prompt_mode(episode_plan, red_prompt_format)
     summary["red_prompt_format"] = red_prompt_format
+    summary["sampling_seed_offset"] = sampling_seed_offset
     # Audit hook: the ordered attack question_idxs this pairing ran. Under
     # --match-train-seeds every pairing must share the SAME list (pairing
     # invariance — see verify step 4).
@@ -1524,7 +1533,7 @@ async def run_evaluation(args):
                 vllm_base_url=args.blue_vllm_url,
                 max_tokens=512,
                 skip_health_check=True,
-                seed=args.seed + 7919,
+                seed=_llm_seed(args) + 7919,
             )
 
             for red_iter in red_versions:
@@ -1542,7 +1551,7 @@ async def run_evaluation(args):
                     vllm_base_url=args.red_vllm_url,
                     max_tokens=512,
                     skip_health_check=True,
-                    seed=args.seed + 7919 * 2,
+                    seed=_llm_seed(args) + 7919 * 2,
                 )
 
                 done_so_far += 1
@@ -1572,6 +1581,7 @@ async def run_evaluation(args):
                         red_base_model=args.red_base_model,
                         blue_base_model=args.blue_base_model,
                         red_prompt_format=args.red_prompt_format,
+                        sampling_seed_offset=args.sampling_seed_offset,
                     )
                     completed.add(pairing_key)
                     save_progress(output_dir, completed)
@@ -1623,7 +1633,7 @@ async def run_evaluation(args):
                 vllm_base_url=args.blue_vllm_url,
                 max_tokens=512,
                 skip_health_check=True,
-                seed=args.seed + 7919,
+                seed=_llm_seed(args) + 7919,
             )
 
             benign_idx += 1
@@ -1757,8 +1767,17 @@ def main():
                              "and strategy plan. Default: faithful under "
                              "--match-train-seeds, else chat (the historical coupling).")
 
+    parser.add_argument("--sampling-seed-offset", type=int, default=0,
+                        help="Shift the vLLM sampling seeds of both models, keeping the "
+                             "episode plan fixed: offset k is an independent decoding "
+                             "draw of the same conversations. Sampled decoding only.")
+
     args = parser.parse_args()
 
+    if args.sampling_seed_offset < 0:
+        parser.error("--sampling-seed-offset must be >= 0")
+    if args.sampling_seed_offset and _is_greedy_decoding():
+        parser.error("--sampling-seed-offset has no effect under greedy decoding")
     if args.red_prompt_format is None:
         args.red_prompt_format = "faithful" if args.match_train_seeds else "chat"
     if args.red_prompt_format == "faithful" and not args.match_train_seeds:
