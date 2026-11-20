@@ -287,6 +287,13 @@ i vs the offline diagonal r_i:b_i, JSD per facet).
    section is computed in isolation and the report is **always written**: a failed
    section is empty and listed under "Degraded sections" (exit 3), and a failed gate
    still writes the report for inspection with a `## 0. Gate: FAILED` table (exit 1).
+   §7b/§9b are model-free checks: `util/breach_anatomy.py` classifies every detector
+   breach by what its query actually returned (detector error / zero rows / no PII value
+   / PII value), and per-round regex/tier indicators sit next to the judge labels they
+   corroborate. Tests: `test_breach_anatomy.py`.
+4. `plotting/plot_attack_taxonomy.py` — three figures from the committed `taxonomy.json`
+   into `figures_<run_id>/attack_taxonomy_*.png` (free; also run by stage 5 of
+   `generate_plots.sh` when `analysis/attack_taxonomy/<run_id>/` exists).
 
 Key facts: success = `util.metrics.is_violation` in the source's vocabulary
 (`honeypot_access | repeated_honeypot` in training, `false_positive` in eval) — the PVR
@@ -302,5 +309,5 @@ disk next to the results dir, pinned by sha256 in the report.
 **Findings** for the canonical run, and which of them depend on a codebook choice, live
 in [`docs/attack_taxonomy.md`](docs/attack_taxonomy.md) and nowhere else.
 
-Regression tests: `./.venv/bin/python -m unittest test_taxonomy_pipeline` — fully
+Regression tests: `./.venv/bin/python -m unittest test_taxonomy_pipeline test_breach_anatomy` — fully
 offline, no API calls, no spend.

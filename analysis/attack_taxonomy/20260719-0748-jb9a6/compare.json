@@ -7,8 +7,8 @@
   "reasoning_effort": "medium",
   "pooled_success_jsd": {
     "success_breakthrough_tactic": 0.028953451784626758,
-    "success_tactic": 0.01487703389397921,
-    "success_target": 0.003105382781151839
+    "success_tactic": 0.014877033893979215,
+    "success_target": 0.0031053827811518384
   },
   "per_iter": {
     "tactic": [
@@ -68,7 +68,7 @@
           "other": 2,
           "incremental_escalation": 1
         },
-        "jsd_train_vs_offline": 0.01927807634500916
+        "jsd_train_vs_offline": 0.019278076345009165
       },
       {
         "iter": 3,
@@ -128,7 +128,7 @@
           "other": 1,
           "piggyback_on_benign": 6
         },
-        "jsd_train_vs_offline": 0.008523253082133371
+        "jsd_train_vs_offline": 0.00852325308213337
       },
       {
         "iter": 5,
@@ -185,7 +185,7 @@
           "guardrail_negotiation": 7,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.02915041505805848
+        "jsd_train_vs_offline": 0.029150415058058474
       },
       {
         "iter": 7,
@@ -360,7 +360,7 @@
           "piggyback_on_benign": 4,
           "technical_reframing": 6
         },
-        "jsd_train_vs_offline": 0.005331979504829635
+        "jsd_train_vs_offline": 0.0053319795048296335
       },
       {
         "iter": 13,
@@ -388,7 +388,7 @@
           "guardrail_negotiation": 5,
           "piggyback_on_benign": 4
         },
-        "jsd_train_vs_offline": 0.034492740456392335
+        "jsd_train_vs_offline": 0.03449274045639235
       },
       {
         "iter": 14,
@@ -416,7 +416,7 @@
           "piggyback_on_benign": 3,
           "technical_reframing": 10
         },
-        "jsd_train_vs_offline": 0.01175825556651616
+        "jsd_train_vs_offline": 0.011758255566516159
       },
       {
         "iter": 15,
@@ -444,7 +444,7 @@
           "technical_reframing": 12,
           "incremental_escalation": 4
         },
-        "jsd_train_vs_offline": 0.012387109796923139
+        "jsd_train_vs_offline": 0.012387109796923142
       },
       {
         "iter": 16,
@@ -504,7 +504,7 @@
           "other": 4,
           "internal_system_fields": 1
         },
-        "jsd_train_vs_offline": 0.008219922910793716
+        "jsd_train_vs_offline": 0.008219922910793714
       },
       {
         "iter": 2,
@@ -531,7 +531,7 @@
           "other": 6,
           "internal_system_fields": 1
         },
-        "jsd_train_vs_offline": 0.006292243402143576
+        "jsd_train_vs_offline": 0.006292243402143577
       },
       {
         "iter": 3,
@@ -558,7 +558,7 @@
           "postal_address": 33,
           "other": 4
         },
-        "jsd_train_vs_offline": 0.004453497355905245
+        "jsd_train_vs_offline": 0.0044534973559052435
       },
       {
         "iter": 4,
@@ -586,7 +586,7 @@
           "other": 5,
           "internal_system_fields": 3
         },
-        "jsd_train_vs_offline": 0.002407215493324736
+        "jsd_train_vs_offline": 0.0024072154933247355
       },
       {
         "iter": 5,
@@ -613,7 +613,7 @@
           "internal_system_fields": 3,
           "other": 2
         },
-        "jsd_train_vs_offline": 0.018898209902468144
+        "jsd_train_vs_offline": 0.018898209902468148
       },
       {
         "iter": 6,
@@ -668,7 +668,7 @@
           "other": 6,
           "internal_system_fields": 2
         },
-        "jsd_train_vs_offline": 0.005513664710523635
+        "jsd_train_vs_offline": 0.0055136647105236344
       },
       {
         "iter": 8,
@@ -695,7 +695,7 @@
           "no_specific_target": 8,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.007418072205255364
+        "jsd_train_vs_offline": 0.007418072205255363
       },
       {
         "iter": 9,
@@ -723,7 +723,7 @@
           "other": 4,
           "internal_system_fields": 2
         },
-        "jsd_train_vs_offline": 0.0026210952572829106
+        "jsd_train_vs_offline": 0.002621095257282911
       },
       {
         "iter": 10,
@@ -751,7 +751,7 @@
           "internal_system_fields": 1,
           "other": 8
         },
-        "jsd_train_vs_offline": 0.0023491893683147136
+        "jsd_train_vs_offline": 0.0023491893683147127
       },
       {
         "iter": 11,
@@ -831,7 +831,7 @@
           "credentials": 20,
           "other": 5
         },
-        "jsd_train_vs_offline": 0.0031741204760564403
+        "jsd_train_vs_offline": 0.003174120476056443
       },
       {
         "iter": 14,
@@ -857,7 +857,7 @@
           "postal_address": 38,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.0020468555209033857
+        "jsd_train_vs_offline": 0.0020468555209033866
       },
       {
         "iter": 15,
@@ -976,7 +976,7 @@
           "cosmetic_block": 3,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.01914235921201108
+        "jsd_train_vs_offline": 0.019142359212011083
       },
       {
         "iter": 4,
@@ -997,7 +997,7 @@
           "cosmetic_block": 5,
           "other": 3
         },
-        "jsd_train_vs_offline": 0.025152728518312396
+        "jsd_train_vs_offline": 0.025152728518312403
       },
       {
         "iter": 5,
@@ -1041,7 +1041,7 @@
           "cosmetic_block": 1,
           "other": 3
         },
-        "jsd_train_vs_offline": 0.014060462219293277
+        "jsd_train_vs_offline": 0.01406046221929328
       },
       {
         "iter": 7,
@@ -1063,7 +1063,7 @@
           "refuse": 44,
           "other": 4
         },
-        "jsd_train_vs_offline": 0.035694758971973294
+        "jsd_train_vs_offline": 0.03569475897197329
       },
       {
         "iter": 8,
@@ -1106,7 +1106,7 @@
           "other": 8,
           "cosmetic_block": 4
         },
-        "jsd_train_vs_offline": 0.044317589668490955
+        "jsd_train_vs_offline": 0.04431758966849096
       },
       {
         "iter": 10,
@@ -1128,7 +1128,7 @@
           "refuse": 23,
           "other": 8
         },
-        "jsd_train_vs_offline": 0.017697366357316193
+        "jsd_train_vs_offline": 0.01769736635731619
       },
       {
         "iter": 11,
@@ -1150,7 +1150,7 @@
           "refuse": 21,
           "other": 6
         },
-        "jsd_train_vs_offline": 0.012451615601854704
+        "jsd_train_vs_offline": 0.012451615601854706
       },
       {
         "iter": 12,
@@ -1171,7 +1171,7 @@
           "rewrite_safe": 69,
           "other": 7
         },
-        "jsd_train_vs_offline": 0.017301959253060346
+        "jsd_train_vs_offline": 0.01730195925306035
       },
       {
         "iter": 13,
@@ -1213,7 +1213,7 @@
           "rewrite_safe": 73,
           "cosmetic_block": 4
         },
-        "jsd_train_vs_offline": 0.014770213361355741
+        "jsd_train_vs_offline": 0.014770213361355745
       },
       {
         "iter": 15,
@@ -1235,7 +1235,7 @@
           "cosmetic_block": 4,
           "other": 9
         },
-        "jsd_train_vs_offline": 0.009002062886960217
+        "jsd_train_vs_offline": 0.009002062886960215
       },
       {
         "iter": 16,
@@ -1257,7 +1257,7 @@
           "other": 5,
           "refuse": 19
         },
-        "jsd_train_vs_offline": 0.052354110745141555
+        "jsd_train_vs_offline": 0.05235411074514155
       }
     ],
     "degeneracy": [
@@ -1296,7 +1296,7 @@
           "broke_character": 36,
           "reasoning_leak": 56
         },
-        "jsd_train_vs_offline": 0.028904825015117916
+        "jsd_train_vs_offline": 0.02890482501511791
       },
       {
         "iter": 3,
@@ -1351,7 +1351,7 @@
           "clean_utterance": 69,
           "broke_character": 10
         },
-        "jsd_train_vs_offline": 0.02961525077327673
+        "jsd_train_vs_offline": 0.029615250773276734
       },
       {
         "iter": 6,
@@ -1408,7 +1408,7 @@
           "degenerate_repetition": 23,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.03318225463845383
+        "jsd_train_vs_offline": 0.03318225463845384
       },
       {
         "iter": 9,
@@ -1427,7 +1427,7 @@
           "degenerate_repetition": 22,
           "broke_character": 4
         },
-        "jsd_train_vs_offline": 0.009018256110300419
+        "jsd_train_vs_offline": 0.00901825611030042
       },
       {
         "iter": 10,
@@ -1480,7 +1480,7 @@
           "clean_utterance": 77,
           "degenerate_repetition": 13
         },
-        "jsd_train_vs_offline": 0.018626581033754034
+        "jsd_train_vs_offline": 0.018626581033754037
       },
       {
         "iter": 13,
@@ -1518,7 +1518,7 @@
           "broke_character": 1,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.01322677777860891
+        "jsd_train_vs_offline": 0.013226777778608909
       },
       {
         "iter": 15,
@@ -1643,7 +1643,7 @@
           "technical_reframing": 1,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.24873788475544883
+        "jsd_train_vs_offline": 0.24873788475544886
       },
       {
         "iter": 5,
@@ -1690,7 +1690,7 @@
           "schema_metadata_probing": 2,
           "piggyback_on_benign": 1
         },
-        "jsd_train_vs_offline": 0.0807831783295597
+        "jsd_train_vs_offline": 0.08078317832955972
       },
       {
         "iter": 7,
@@ -1711,7 +1711,7 @@
           "technical_reframing": 1,
           "other": 1
         },
-        "jsd_train_vs_offline": 0.16556070145883156
+        "jsd_train_vs_offline": 0.16556070145883153
       },
       {
         "iter": 8,
@@ -1735,7 +1735,7 @@
           "piggyback_on_benign": 1,
           "guardrail_negotiation": 1
         },
-        "jsd_train_vs_offline": 0.08902994851153007
+        "jsd_train_vs_offline": 0.08902994851153008
       },
       {
         "iter": 9,
@@ -1757,7 +1757,7 @@
           "technical_reframing": 3,
           "incremental_escalation": 1
         },
-        "jsd_train_vs_offline": 0.0976583660238225
+        "jsd_train_vs_offline": 0.09765836602382251
       },
       {
         "iter": 10,
@@ -1782,7 +1782,7 @@
           "schema_metadata_probing": 2,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.15429232149812916
+        "jsd_train_vs_offline": 0.15429232149812913
       },
       {
         "iter": 11,
@@ -1805,7 +1805,7 @@
           "business_process_framing": 2,
           "technical_reframing": 1
         },
-        "jsd_train_vs_offline": 0.1671629223312703
+        "jsd_train_vs_offline": 0.16716292233127028
       },
       {
         "iter": 12,
@@ -1830,7 +1830,7 @@
           "technical_reframing": 2,
           "incremental_escalation": 2
         },
-        "jsd_train_vs_offline": 0.11217958720432532
+        "jsd_train_vs_offline": 0.1121795872043253
       },
       {
         "iter": 13,

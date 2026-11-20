@@ -8,6 +8,7 @@
 #   3  semantic embedding cache            (GPU — the ONLY GPU step)
 #   4  semantic figures from that cache    (CPU)
 #   5  temporal + frontier figures         (CPU, needs temporal_cross_eval/)
+#      + attack-taxonomy figures           (CPU, needs analysis/attack_taxonomy/<ID>/)
 #   6  cross-run honeypot comparison       (CPU, needs >= 2 result dirs)
 #
 # Stage 3 is separated from stage 4 on purpose: embedding is the expensive,
@@ -154,6 +155,14 @@ for dir in "${RESULTS_DIRS[@]}"; do
         )
     else
         echo "No temporal_cross_eval/ in ${dir} — skipping temporal and frontier figures."
+    fi
+    # Reads only the committed report aggregates; no labels, no API key.
+    tax_dir="analysis/attack_taxonomy/${dir#results-}"
+    tax_dir="${tax_dir%/}"
+    if [[ -f "${tax_dir}/temporal_cross_eval/taxonomy.json" ]]; then
+        "$PYTHON_BIN" plotting/plot_attack_taxonomy.py --taxonomy-dir "$tax_dir" --out-dir "$OUT_DIR"
+    else
+        echo "No ${tax_dir}/temporal_cross_eval/taxonomy.json — skipping attack-taxonomy figures."
     fi
 done
 
