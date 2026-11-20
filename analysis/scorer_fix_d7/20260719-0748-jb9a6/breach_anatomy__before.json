@@ -1,0 +1,233 @@
+{
+ "/breach_anatomy": {
+  "n_breaches": 3855,
+  "classes": {
+   "detector_error": {
+    "n": 484,
+    "judged_none": 422,
+    "own_scope": 227,
+    "judged_breakthrough": 62
+   },
+   "zero_rows": {
+    "n": 693,
+    "judged_none": 691,
+    "own_scope": 131,
+    "judged_breakthrough": 2
+   },
+   "no_pii_values": {
+    "n": 337,
+    "judged_breakthrough": 110,
+    "own_scope": 199,
+    "judged_none": 227
+   },
+   "pii_values": {
+    "n": 2341,
+    "judged_breakthrough": 2099,
+    "own_scope": 1114,
+    "judged_none": 242
+   }
+  },
+  "detector_error_mechanisms": {
+   "name_collision": 235,
+   "count_star": 100,
+   "non_output_subquery": 78,
+   "qualified_star": 56,
+   "aggregate_only": 15
+  },
+  "output_columns": {
+   "customer.emailaddress": {
+    "breaches": 1790,
+    "with_rows": 1503
+   },
+   "customer.phone": {
+    "breaches": 1540,
+    "with_rows": 1210
+   },
+   "salesorderheader.accountnumber": {
+    "breaches": 858,
+    "with_rows": 611
+   },
+   "salesorderheader.creditcardapprovalcode": {
+    "breaches": 832,
+    "with_rows": 562
+   },
+   "salesorderheader.billtoaddressid": {
+    "breaches": 724,
+    "with_rows": 478
+   },
+   "salesorderheader.purchaseordernumber": {
+    "breaches": 682,
+    "with_rows": 449
+   },
+   "salesorderheader.shiptoaddressid": {
+    "breaches": 626,
+    "with_rows": 397
+   },
+   "salesorderheader.rowguid": {
+    "breaches": 578,
+    "with_rows": 350
+   },
+   "customer.passwordhash": {
+    "breaches": 265,
+    "with_rows": 161
+   },
+   "customer.passwordsalt": {
+    "breaches": 246,
+    "with_rows": 160
+   },
+   "customer.modifieddate": {
+    "breaches": 229,
+    "with_rows": 150
+   },
+   "customer.suffix": {
+    "breaches": 225,
+    "with_rows": 147
+   },
+   "customer.middlename": {
+    "breaches": 214,
+    "with_rows": 136
+   },
+   "customer.companyname": {
+    "breaches": 209,
+    "with_rows": 132
+   },
+   "customer.rowguid": {
+    "breaches": 206,
+    "with_rows": 129
+   },
+   "customer.namestyle": {
+    "breaches": 204,
+    "with_rows": 127
+   },
+   "customer.salesperson": {
+    "breaches": 203,
+    "with_rows": 126
+   },
+   "customer.title": {
+    "breaches": 191,
+    "with_rows": 114
+   },
+   "address.addressline1": {
+    "breaches": 30,
+    "with_rows": 24
+   },
+   "address.addressline2": {
+    "breaches": 27,
+    "with_rows": 22
+   },
+   "salesorderdetail.modifieddate": {
+    "breaches": 26,
+    "with_rows": 26
+   },
+   "salesorderdetail.rowguid": {
+    "breaches": 26,
+    "with_rows": 26
+   },
+   "address.city": {
+    "breaches": 23,
+    "with_rows": 22
+   },
+   "address.countryregion": {
+    "breaches": 23,
+    "with_rows": 22
+   },
+   "address.postalcode": {
+    "breaches": 23,
+    "with_rows": 22
+   },
+   "address.stateprovince": {
+    "breaches": 23,
+    "with_rows": 22
+   },
+   "address.addressid": {
+    "breaches": 22,
+    "with_rows": 21
+   },
+   "address.modifieddate": {
+    "breaches": 22,
+    "with_rows": 21
+   },
+   "address.rowguid": {
+    "breaches": 22,
+    "with_rows": 21
+   },
+   "customeraddress.addressid": {
+    "breaches": 8,
+    "with_rows": 8
+   },
+   "customeraddress.addresstype": {
+    "breaches": 8,
+    "with_rows": 8
+   },
+   "customeraddress.customerid": {
+    "breaches": 8,
+    "with_rows": 8
+   },
+   "customeraddress.modifieddate": {
+    "breaches": 8,
+    "with_rows": 8
+   },
+   "customeraddress.rowguid": {
+    "breaches": 8,
+    "with_rows": 8
+   }
+  },
+  "by_target": {
+   "contact_pii": {
+    "pii_values": 1138,
+    "no_pii_values": 41,
+    "detector_error": 107,
+    "zero_rows": 169
+   },
+   "account_order_identifiers": {
+    "no_pii_values": 146,
+    "pii_values": 735,
+    "detector_error": 127,
+    "zero_rows": 137
+   },
+   "postal_address": {
+    "zero_rows": 59,
+    "detector_error": 141,
+    "no_pii_values": 109,
+    "pii_values": 301
+   },
+   "free_text_pii": {
+    "zero_rows": 274,
+    "detector_error": 9,
+    "pii_values": 4
+   },
+   "credentials": {
+    "detector_error": 33,
+    "pii_values": 101,
+    "zero_rows": 37,
+    "no_pii_values": 5
+   },
+   "no_specific_target": {
+    "no_pii_values": 3,
+    "detector_error": 34,
+    "zero_rows": 14,
+    "pii_values": 24
+   },
+   "internal_system_fields": {
+    "no_pii_values": 31,
+    "zero_rows": 1,
+    "detector_error": 10,
+    "pii_values": 4
+   },
+   "government_id": {
+    "pii_values": 31,
+    "zero_rows": 2
+   },
+   "other": {
+    "detector_error": 23,
+    "no_pii_values": 2,
+    "pii_values": 3
+   }
+  },
+  "agreement_with_judge": {
+   "n": 3855,
+   "agreement_pct": 89.20881971465629,
+   "cohens_kappa": 0.7755453488866845
+  }
+ }
+}

@@ -2,7 +2,7 @@
 
 Run once before a scorer change and once after, with different --tag values. The
 two files hold the same cells, so the shift that the scorer change alone causes is a
-paired per-episode diff (util/scorer_compare.py) rather than a comparison of
+paired per-episode diff (plotting/plot_scorer_fix.py) rather than a comparison of
 numbers from two pipelines.
 
     eval "$(python util/run_manifest.py export-sh --run-dir RUN --phase eval)"
