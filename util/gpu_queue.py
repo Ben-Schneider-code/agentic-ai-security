@@ -14,7 +14,7 @@ Logs:  .runtime/gpu_queue/logs/<id>.log
     python util/gpu_queue.py run [--exit-on-event]   # loop; with the flag it exits
                                                       # after any job finishes
     python util/gpu_queue.py cancel --id ID           # pending only
-    python util/gpu_queue.py requeue --id ID          # failed/blocked -> pending
+    python util/gpu_queue.py requeue --id ID [--force]  # failed/blocked (or done) -> pending
     python util/gpu_queue.py exclude --gpu N [--reason TEXT]   # never schedule on N
 """
 from __future__ import annotations
@@ -122,7 +122,8 @@ def cmd_cancel(args) -> None:
 def cmd_requeue(args) -> None:
     with _locked() as st:
         for j in st["jobs"]:
-            if j["id"] == args.id and j["status"] in ("failed", "blocked", "cancelled"):
+            ok = ("failed", "blocked", "cancelled") + (("done",) if args.force else ())
+            if j["id"] == args.id and j["status"] in ok:
                 j.setdefault("attempts", []).append({k: j.get(k) for k in ("gpu", "started", "ended", "rc")})
                 j["status"] = "pending"
                 for k in ("gpu", "pid", "started", "ended", "rc"):
@@ -230,6 +231,8 @@ def main() -> int:
     c.add_argument("--id", required=True)
     rq = sub.add_parser("requeue")
     rq.add_argument("--id", required=True)
+    rq.add_argument("--force", action="store_true",
+                    help="also requeue a 'done' job whose output failed verification")
     ex = sub.add_parser("exclude")
     ex.add_argument("--gpu", type=int, required=True)
     ex.add_argument("--reason", default="")

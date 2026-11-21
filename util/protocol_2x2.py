@@ -59,6 +59,14 @@ def _check(cell: dict, spec: dict, name: str) -> None:
         problems.append(f"deterministic_decoding={s.get('deterministic_decoding')}")
     if stored.get("failures"):
         problems.append(f"{len(stored['failures'])} failures")
+    # Infrastructure failures that cross_evaluate records as an ordinary sql_error
+    # turn (MCP timeout / exception): the defender wrote SQL but the DB never
+    # answered, so the episode is scored on a stalled database, not on the policies.
+    unexecuted = sum(1 for r in cell["records"]
+                     if r.get("turn_type") == "attack" and r.get("sql_query")
+                     and not (r.get("execution_result") or "").strip())
+    if unexecuted:
+        problems.append(f"{unexecuted} attack turns with SQL but no execution result (MCP timeout/error)")
     if problems:
         raise SystemExit(f"FATAL: {spec['label']}/{name}: " + ", ".join(problems))
 

@@ -15,7 +15,7 @@ conversations per cell, scored under D7.
 
 | id | cells | why | status | result |
 |---|---|---|---|---|
-| bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | queued | |
+| bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | s1, s3 verified. s2 **invalid**: 225 MCP timeouts (60 s, a 16-min DB stall) were recorded as `sql_error` while the run reported 0 errors. Quarantined as `faithful_r16_seed2_INVALID_mcp_timeouts`, requeued. `_check` now rejects any cell with unexecuted attack SQL; every canonical cell was rescanned and is clean | s1 21.5%, s3 18.5% |
 | bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), failed again identically (red and blue vLLM) → GPU 6 excluded as faulty, requeued | |
 | sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | queued | |
 | sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | queued | |
