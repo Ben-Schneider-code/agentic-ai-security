@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Polite GPU job queue for the shared server.
+
+A GPU is *free* only when no process owned by another user (or invisible to us,
+e.g. from a container, or unexplained memory use) has been seen on it for
+FREE_AFTER_S seconds of continuous observation, and none of our own queued jobs
+holds it. One job per GPU. Jobs run detached (setsid), so they outlive the runner.
+
+State: .runtime/gpu_queue/state.json (jobs, status, gpu, pid, times, rc).
+Logs:  .runtime/gpu_queue/logs/<id>.log
+
+    python util/gpu_queue.py add --id ID --cmd 'CMD with {GPU}' [--after ID ...]
+    python util/gpu_queue.py status
+    python util/gpu_queue.py run [--exit-on-event]   # loop; with the flag it exits
+                                                      # after any job finishes
+    python util/gpu_queue.py cancel --id ID           # pending only
+"""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import getpass
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+QDIR = ROOT / ".runtime" / "gpu_queue"
+STATE = QDIR / "state.json"
+LOGS = QDIR / "logs"
+FREE_AFTER_S = 25
+POLL_S = 5
+LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
+IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
+ME = getpass.getuser()
+
+
+@contextmanager
+def _locked():
+    QDIR.mkdir(parents=True, exist_ok=True)
+    with open(QDIR / ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
+        yield st
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, indent=1))
+        tmp.replace(STATE)
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def snapshot() -> dict[int, dict]:
+    """{gpu index: {'foreign': bool, 'mine_pids': set, 'mem': int}}"""
+    q = subprocess.run(["nvidia-smi", "--query-gpu=index,uuid,memory.used",
+                        "--format=csv,noheader,nounits"], capture_output=True, text=True, check=True)
+    gpus = {}
+    for line in q.stdout.strip().splitlines():
+        i, uuid, mem = [x.strip() for x in line.split(",")]
+        gpus[uuid] = {"index": int(i), "mem": int(mem), "foreign": False, "mine_pids": set()}
+    a = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,gpu_uuid",
+                        "--format=csv,noheader"], capture_output=True, text=True, check=True)
+    for line in a.stdout.strip().splitlines():
+        if not line.strip():
+            continue
+        pid, uuid = [x.strip() for x in line.split(",")]
+        user = subprocess.run(["ps", "-o", "user=", "-p", pid], capture_output=True, text=True).stdout.strip()
+        g = gpus.get(uuid)
+        if g is None:
+            continue
+        if user == ME:
+            g["mine_pids"].add(int(pid))
+        else:
+            g["foreign"] = True
+    for g in gpus.values():
+        if not g["mine_pids"] and g["mem"] > IDLE_MEM_MIB:
+            g["foreign"] = True
+    return {g["index"]: g for g in gpus.values()}
+
+
+def cmd_add(args) -> None:
+    if "{GPU}" not in args.cmd:
+        raise SystemExit("FATAL: --cmd must contain {GPU}")
+    with _locked() as st:
+        if any(j["id"] == args.id for j in st["jobs"]):
+            raise SystemExit(f"FATAL: job {args.id} exists")
+        known = {j["id"] for j in st["jobs"]}
+        missing = [a for a in args.after if a not in known]
+        if missing:
+            raise SystemExit(f"FATAL: unknown --after {missing}")
+        st["jobs"].append({"id": args.id, "cmd": args.cmd, "after": args.after,
+                           "note": args.note, "status": "pending", "added": _now()})
+    print(f"queued {args.id}")
+
+
+def cmd_cancel(args) -> None:
+    with _locked() as st:
+        for j in st["jobs"]:
+            if j["id"] == args.id and j["status"] == "pending":
+                j["status"] = "cancelled"
+                print(f"cancelled {args.id}")
+                return
+    raise SystemExit(f"no pending job {args.id}")
+
+
+def cmd_status(_args) -> None:
+    st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
+    for j in st["jobs"]:
+        extra = f"gpu {j.get('gpu')} pid {j.get('pid')} start {j.get('started','')} end {j.get('ended','')} rc {j.get('rc','')}"
+        print(f"{j['status']:10s} {j['id']:28s} {extra}")
+
+
+def run(args) -> int:
+    last_foreign: dict[int, float] = {}
+    procs: dict[str, subprocess.Popen] = {}   # jobs this runner started (others: by pid)
+    t0 = time.time()
+    last_launch = 0.0
+    LOGS.mkdir(parents=True, exist_ok=True)
+    print(f"[{_now()}] runner up (pid {os.getpid()}), free = no foreign process for {FREE_AFTER_S}s", flush=True)
+    while True:
+        snap = snapshot()
+        now = time.time()
+        for i, g in snap.items():
+            if g["foreign"]:
+                last_foreign[i] = now
+        event = False
+        with _locked() as st:
+            jobs = st["jobs"]
+            # reap
+            for j in jobs:
+                if j["status"] != "running":
+                    continue
+                p = procs.get(j["id"])
+                if (p.poll() is None) if p else _alive(j["pid"]):
+                    continue
+                rcf = LOGS / f"{j['id']}.rc"
+                j["rc"] = int(rcf.read_text().strip()) if rcf.exists() else None
+                j["status"] = "done" if j["rc"] == 0 else "failed"
+                j["ended"] = _now()
+                event = True
+                print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
+            held = {j["gpu"] for j in jobs if j["status"] == "running"}
+            free = [i for i, g in sorted(snap.items())
+                    if i not in held and not g["mine_pids"]
+                    and now - last_foreign.get(i, t0) >= FREE_AFTER_S
+                    and now - t0 >= FREE_AFTER_S]
+            status = {j["id"]: j["status"] for j in jobs}
+            if now - last_launch < LAUNCH_GAP_S:
+                free = []
+            for j in jobs:
+                if not free:
+                    break
+                if j["status"] != "pending":
+                    continue
+                if any(status.get(a) in ("failed", "cancelled") for a in j["after"]):
+                    j["status"] = "blocked"
+                    event = True
+                    continue
+                if any(status.get(a) != "done" for a in j["after"]):
+                    continue
+                gpu = free.pop(0)
+                log = LOGS / f"{j['id']}.log"
+                rcf = LOGS / f"{j['id']}.rc"
+                rcf.unlink(missing_ok=True)
+                cmd = j["cmd"].replace("{GPU}", str(gpu))
+                wrapped = f"cd {ROOT} && ( {cmd} ); echo $? > {rcf}"
+                p = subprocess.Popen(["setsid", "bash", "-lc", wrapped], stdout=open(log, "a"),
+                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                procs[j["id"]] = p
+                last_launch = now
+                free = []          # one launch per gap
+                j.update(status="running", gpu=gpu, pid=p.pid, started=_now(), log=str(log))
+                print(f"[{_now()}] start {j['id']} on GPU {gpu} (pid {p.pid})", flush=True)
+            pending = [j for j in jobs if j["status"] in ("pending", "running")]
+        if args.exit_on_event and event:
+            return 0
+        if not pending:
+            print(f"[{_now()}] queue drained", flush=True)
+            return 0
+        time.sleep(POLL_S)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd_name", required=True)
+    a = sub.add_parser("add")
+    a.add_argument("--id", required=True)
+    a.add_argument("--cmd", required=True)
+    a.add_argument("--after", nargs="*", default=[])
+    a.add_argument("--note", default="")
+    c = sub.add_parser("cancel")
+    c.add_argument("--id", required=True)
+    sub.add_parser("status")
+    r = sub.add_parser("run")
+    r.add_argument("--exit-on-event", action="store_true")
+    args = ap.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run}[args.cmd_name](args) or 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

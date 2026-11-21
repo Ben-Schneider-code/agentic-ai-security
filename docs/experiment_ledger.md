@@ -1,0 +1,33 @@
+# Experiment ledger
+
+Every GPU job since 2026-11-21 goes through `util/gpu_queue.py`. It runs only on GPUs
+that have had no other user's process for 25 s, at most one job per GPU, and staggers
+starts 90 s apart. Live state is in `.runtime/gpu_queue/state.json` (shown by
+`python util/gpu_queue.py status`) and logs are in `.runtime/gpu_queue/logs/<id>.log`.
+This file records the purpose of each job, its verification and its result. A job counts as
+"verified" only after its cells pass `util/protocol_2x2._check`: 400 episodes, the
+expected prompt mode and decoding, and 0 failures.
+
+All jobs are on `results-20260719-0748-jb9a6`, `--match-train-seeds`, 200 attack
+conversations per cell, scored under D7.
+
+## Queue 1 (2026-11-21): close D9-(i) and T8
+
+| id | cells | why | status | result |
+|---|---|---|---|---|
+| bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | queued | |
+| bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | queued | |
+| sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | queued | |
+| sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | queued | |
+
+**Analysis when done:**
+- best-of-k: `util/attacker_draws.py` with the groups R0_faithful, R16_faithful and R0_chat (4 draws each).
+- Sampled frontier: the slice tables via `util/protocol_2x2.py`-style McNemar against R16×B16.
+
+## Waiting on authors (not queued)
+- D5 held-out questions: `data/heldout/README.md`. Two cells per protocol once the CSV exists.
+- ~30 new human attacks from people who haven't seen the hardened prompt.
+
+## Decision after Queue 1
+Retrain (D9-iii / D8b, ≈40 h): only if the best-of-k curves leave R16 indistinguishable
+from R0-chat at every k, so the paper would need a like-for-like chat-trained attacker.
