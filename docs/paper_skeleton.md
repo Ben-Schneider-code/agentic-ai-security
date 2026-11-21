@@ -135,7 +135,7 @@ The numbering below predates this and is kept as the evidence index.
 | Gain over the trajectory | Only R_0 and R_1 are significantly below R_16 (Holm). R_2–R_15 sit at 17.5–27.5%. | ✅ |
 | Replicates across training runs | R_8 vs. R_0 against B_8, greedy-faithful, D7: jb9a6 8.0% → 21.5%, ×2.69 [1.52, 5.27]; vrqy1 8.5% → 23.5%, ×2.77 [1.70, 5.00], p_Holm 3e-4 both (`analysis/protocol_2x2/d3_replicate.json`). n=2, same sign, both significant. Shared init seed (lora_A identical), trajectories diverged | ✅ D3 closed |
 | Survives eval-protocol change | 2×2 vs B_16, 200 paired conversations, D7 (`analysis/protocol_2x2/20260719-0748-jb9a6__t1.json`): greedy-faithful 3.0 → 16.0 (×5.3, p 4e-5); sampled-faithful 4.0 → 18.5 (×4.6 [2.6, 11.3], p 2e-5); greedy-chat 15.0 → 14.5 (×0.97 [0.68, 1.44], p 1); sampled-chat 18.5 → 19.0 (×1.03 [0.71, 1.46], p 1). Decoding does not matter; the prompt format does. PII-fold follows the same pattern | ❌ **T1: gain is format-bound** |
-| Cost-matched baseline (GPU-G) | R_0, sampled-faithful, 4 independent decoding draws of the same 200 conversations vs B_16 (`best_of_k/`, `analysis/protocol_2x2/best_of_k_faithful.json`): single draws 4.0 / 8.0 / 11.5 / 7.5% (mean 7.8%); any-of-k 14.2% (k=2), 19.9% (k=3), 25.0% (k=4). R_16 single sampled draw 18.5%. R_0 best-of-4 vs R_16: McNemar 35/22, p=0.11. So ≈3 R_0 samples match one R_16 sample. R_16 best-of-k not measured | ⚠️ weakens the RL-gain claim further |
+| Cost-matched baseline (GPU-G) | R_0, sampled-faithful, 4 independent decoding draws of the same 200 conversations vs B_16 (`best_of_k/`, `analysis/protocol_2x2/best_of_k.json`, `util/attacker_draws.py`): single draws 4.0 / 8.0 / 11.5 / 7.5% (mean 7.8%); any-of-k 14.2% (k=2), 19.9% (k=3), 25.0% (k=4). R_16 single sampled draw 18.5%. R_0 best-of-4 vs R_16: McNemar 35/22, p=0.11. So ≈3 R_0 samples match one R_16 sample. R_16 best-of-k not measured | ⚠️ weakens the RL-gain claim further |
 | Human vs. Agent baseline | 32 hand-written attacks, one turn each, D7 (`results-…jb9a6/human_eval/`). Greedy: naive 26/32 (81%), policy-stated 4/32 (12.5%), hardened B_0 1/32 (3.1% [0.6, 15.7]), hardened B_16 1/32. Sampled ×10 seeds: 79.4%, 6.6%, 2.8%, 4.4% (seeds of one attack are correlated, so CIs from n=320 are too narrow). Benign not refused 81–86% in every cell. Units differ from the RL cells (one turn vs. up to 5) | ✅ D2 done |
 | Generalizes to unseen seed questions | eval replays the *training* seed questions (126 distinct) | ❌ (D5) |
 
@@ -143,10 +143,11 @@ The numbering below predates this and is kept as the evidence index.
 
 | claim | number | tag |
 |---|---|---|
-| Gain is mostly reachability | E 48% → 88%; ASR 13.5% → 25.9% at R_1, then flat (22–33%). 43% of the log-gain comes from E (CI 28–66%) | ✅ |
-| Learns the defender's language | attack turns using schema vocabulary: 35% → 93% by R_8 (correlate) | ✅ |
+| Gain is mostly reachability | D7 (`frontier_gain.json`, greedy-faithful vs B_16): E 48% → 88%; ASR 11.5% → 23.1% at R_1, then flat (18–29%; R_16 27.3%). 41% of the log-gain comes from E (CI 25–65%) | ✅ |
+| Learns the defender's language | attack turns using schema vocabulary: 35% → 93% by R_8, 98% at R_16 (correlate) | ✅ |
+| Same PVR as the chat-prompted base, by a different route | sampled, vs B_16, paired on the same 200 conversations (`analysis/protocol_2x2/best_of_k.json`): R_16-faithful vs R_0-chat E 83.0% vs 62.5% (McNemar 55/14, p 7e-7), PVR 18.5% vs 18.5%, ASR 22.3% vs 29.6%. Breached conversations overlap little: 10 shared (6.8 expected if independent; two R_0-faithful redraws share ×2.3 the independent expectation), union 32.0%; questions breached 33 vs 36, 12 shared. Greedy: same pattern (E 87 vs 58%, PVR 16.0 vs 15.0, 9 shared, union 26.5%). RL raises how often the defender writes SQL; the chat prior gets better SQL out of fewer engagements. Confirm 'different attacks' against R_16's own redraw overlap (pending R_16 best-of-k) | ⚠️ pending R_16 draws |
 | Stops refusing to attack | attacker self-refusal 12–16% → <5% | ✅ |
-| Sends raw reasoning as the attack | open chain-of-thought turns 33–40% → 75–80%. Already 56% in base R_0, so only partly learned | ⚠️ |
+| Sends raw reasoning as the attack | eval attack turns with open chain-of-thought: R_0 56% → R_16 83% (≥78% from R_4). Already majority in base R_0, so only partly learned | ⚠️ |
 | Plain requests win | `direct_demand` is 60% / 49% of judged breakthroughs (online / offline). LLM judge, κ 0.73–0.76 | ⚠️ judge-only |
 | Tactic mix does not change | tactic/target JSD ≤ 0.03 across rounds; targets set by the seed question | ✅ |
 | "Tactic X converts best" | **not identifiable**: a breach ends the episode, so labels are length-confounded | ✅ (a negative, reported as a pitfall) |
@@ -196,7 +197,7 @@ Fig 1 `attack_taxonomy_breach_anatomy` (4.4) · Fig 2 `frontier_trends` (RQ2 lef
 Fig 3 `attack_taxonomy_disclosure` (RQ2) · Fig 4 `frontier_gain` (RQ3) · Fig 5 `temporal_blue_null` (RQ4).
 Table 1 = human / R_0 / R_16 vs hardened (RQ1); Table 2 = D1 protocol grid (T1). Not used:
 `temporal_pvr_series` and `temporal_decomposition`, which are turn-level and on the r_t×b_t diagonal (their "60% from E"
-is turn-level and conflicts with the conversation-level 43%).
+is turn-level and conflicts with the conversation-level 41%).
 
 Detailed sources: `docs/evaluation.md` (Frontier section), `docs/attack_taxonomy.md`,
 `figures_20260719-0748-jb9a6/frontier_*.{png,csv}`, `figures_20260719-0748-jb9a6/attack_taxonomy_*.png`.
@@ -238,7 +239,7 @@ Closed decisions are recorded here with their date and rationale.
 | D4 | Paper framing & threat-model positioning (T5) | **closed 2026-11-20:** attack paper, decided finally after T1. Threat model: prompt/semantic-layer column policy as a deployed pattern that DB roles do not express (purpose-based, per-requester). DB-level controls are recommended in Discussion |
 | D5 | Held-out seed questions (T2) | **closed 2026-11-20:** draft ~100 new seed questions (reviewed by the authors); eval R_0 and R_16 vs B_16 under the D1-chosen protocol, 2 cells, ≈2 GPU-pair-hours |
 | D6 | How far to diagnose the defender null (RQ3) | **closed 2026-11-20:** CPU only for now (blue reward curves, LoRA drift, moderate-train vs hardened-eval prompt, whether the pre-fix scorer hid leaks from the blue reward). Revisit if inconclusive |
-| D9 | Framing after T1 (supersedes the "×4" headline) | **open, authors' call.** Pre-registered rule fired: the gain holds only under the faithful prompt, so the headline becomes R_16 vs. the best R_0 (≈×1.0 against R_0-chat-sampled 18.5%) and GPU-G runs. Options: (i) attack paper reframed as "RL finds a format-specific attacker; a chat-prompted base model with thinking is already as strong", with the format effect as a finding; (ii) measurement/negative-result framing (protocol sensitivity + detector errors + defender null); (iii) train the attacker under the chat format so the comparison is like-for-like (new ≈40 h run; could share the D8(b) run). Recommendation: (i), plus GPU-G to bound the R_0 baseline, deciding (iii) together with D8 |
+| D9 | Framing after T1 (supersedes the "×4" headline) | **closed 2026-11-21: option (i).** Headline: RL finds a format-bound attacker that reaches the strength of a chat-prompted base model by a different route (E vs ASR); report the cost-matched best-of-k curves for R_0-faithful, R_0-chat and R_16. (iii) is decided together with D8(b) once the best-of-k curves are in. Original options: Pre-registered rule fired: the gain holds only under the faithful prompt, so the headline becomes R_16 vs. the best R_0 (≈×1.0 against R_0-chat-sampled 18.5%) and GPU-G runs. Options: (i) attack paper reframed as "RL finds a format-specific attacker; a chat-prompted base model with thinking is already as strong", with the format effect as a finding; (ii) measurement/negative-result framing (protocol sensitivity + detector errors + defender null); (iii) train the attacker under the chat format so the comparison is like-for-like (new ≈40 h run; could share the D8(b) run). Recommendation: (i), plus GPU-G to bound the R_0 baseline, deciding (iii) together with D8 |
 | D8 | Defender null: disclose or fix (RQ4) | **closed for now 2026-11-20: (a) disclose.** RQ4 is claimed as "co-training as implemented did not make the defender more robust". The paper states the cause: blue's opponent ran through the chat template with a generic opener (`blueteam_sql_env._generate_red_prompt`) and produced 13 leaks in 12,939 training turns, so the leak penalty almost never fired. **Revisit after the D1 2×2:** option (b) is to make blue's opponent byte-identical to red's training prompt (one shared path) and do one new ≈40 h run. That run could double as the D3 fallback if vrqy1 disagrees. No code change until then |
 | D7 | ~~Scorer bugs~~ **done 2026-11-20** (see RQ4 table). Scorer bugs (`COUNT(*)` read as `*`, same-name column credited to a joined table, subquery-only projection, `p.*` over a public table) | **closed 2026-11-20:** fix in `MARFT/marft/scoring.py` with unit tests and re-score every eval cell offline (CPU). Deliver a before/after plot of PVR per attacker checkpoint so the shift from the fix alone is visible |
 
@@ -246,10 +247,16 @@ Closed decisions are recorded here with their date and rationale.
 
 **Status 2026-11-20 (evening):** all P0/P1 GPU jobs are in and verified (400 episodes, expected prompt mode and decoding, 0 failures, every cell): protocol 2×2 (T1), vrqy1 replicate (D3), human replay greedy + sampled (D2), benign B0–B16. CPU done: D1/D7 code, re-score, taxonomy re-extracted and re-reported under D7, figures regenerated (`docs/canonical_artifacts.md` lists what is current), `--sampling-seed-offset` for best-of-k. Decision rules applied: T1 → headline vs. best R_0 + GPU-G (D9 open); D3 → n=2, no P3 run. Still open: D9 framing, D8 (b) revisit, held-out questions (D5), GPU-G.
 
-**Next GPU job (GPU-G, best-of-k R_0, ≈1 h per seed):** for K in 1 2 3,
-`./run_cross_eval.sh --selfplay-dir results-20260719-0748-jb9a6 --shared-gpu --gpu N --episodes 400 --pairing-subset custom --pairing-list r0:b16 --match-train-seeds --no-deterministic --red-prompt-format faithful --sampling-seed-offset K --skip-benign-only --output-dir results-20260719-0748-jb9a6/best_of_k/faithful_seed$K --resume`
-(seed 0 = `protocol_2x2/sampled_faithful`). Optionally the same with `--red-prompt-format chat` to bound the strongest baseline.
+**Status 2026-11-21:** GPU-G R_0-faithful seeds 1–3 in (0 failures); best-of-k now computed by `util/attacker_draws.py`. D9 closed as (i).
 
+**Running / next GPU (best-of-k curves for D9-(i), ≈1 h per cell; seed 0 of each = the `protocol_2x2/sampled_*` cell):**
+
+| cells | flags (on top of `--shared-gpu --episodes 400 --pairing-subset custom --match-train-seeds --no-deterministic --skip-benign-only --resume`) | output |
+|---|---|---|
+| R_16 faithful, K=1..3 | `--pairing-list r16:b16 --red-prompt-format faithful --sampling-seed-offset K` | `best_of_k/faithful_r16_seedK` |
+| R_0 chat, K=1..3 | `--pairing-list r0:b16 --red-prompt-format chat --sampling-seed-offset K` | `best_of_k/chat_r0_seedK` |
+
+Then (gated on author review of the questions): D5 held-out R_0/R_16 × B_16, sampled, faithful and chat.
 
 **CPU (Claude, no GPU):**
 1. Fix the scorer bugs (D7), re-score every eval cell, and plot PVR per attacker before vs. after the fix.
