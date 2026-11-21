@@ -52,3 +52,12 @@ from R0-chat at every k, so the paper would need a like-for-like chat-trained at
   - A GPU is off-limits for 10 min (user-set; was 24 h) after any other user's process is seen on it.
   - That history persists across runner restarts.
 - `sfront_def_b12` is requeued and will run only on an allowed GPU.
+
+## Queue 2 (2026-11-21): retrains, chosen by the user as "both, sequentially"
+Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and seeds are jb9a6's (replicate seed 0). Training victim: moderate.
+
+| id | what | why | status |
+|---|---|---|---|
+| smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | queued |
+| train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | after smoke |
+| train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | after train_chatred |
