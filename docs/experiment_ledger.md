@@ -17,8 +17,8 @@ conversations per cell, scored under D7.
 |---|---|---|---|---|
 | bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | all 3 verified (s2 rerun clean). s2 attempt 1 **invalid**: 225 MCP timeouts (60 s, a 16-min DB stall) were recorded as `sql_error` while the run reported 0 errors. Quarantined as `faithful_r16_seed2_INVALID_mcp_timeouts`, requeued. `_check` now rejects any cell with unexecuted attack SQL; every canonical cell was rescanned and is clean | 21.5 / 22.0 / 18.5% |
 | bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), failed again identically (red and blue vLLM) → GPU 6 excluded as faulty, requeued; all 3 verified | 11.0 / 14.0 / 19.5% |
-| sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | queued | |
-| sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | queued | |
+| sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | all 15 cells verified. `attackers_c/red_13` attempt 1 **invalid** (68 MCP timeouts) → quarantined under `sampled_frontier/_INVALID_mcp_timeouts/`, rerun clean | |
+| sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | b0, b8 verified (8 cells); b4, b12 running. b12 attempt 1 was the GPU-5 incident (killed) | b0–3: 20.0/18.0/18.5/20.0%; b8–11: 18.0/23.0/19.5/17.0% |
 
 **Analysis when done:**
 - best-of-k: `util/attacker_draws.py` with the groups R0_faithful, R16_faithful and R0_chat (4 draws each).
@@ -61,3 +61,6 @@ Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and see
 | smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | queued |
 | train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | after smoke |
 | train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | after train_chatred |
+
+## Ops note 2026-11-21 ~19:00: root filesystem full
+`/` (which holds `/tmp`) reached 0 MB free, filled by other users. Queue jobs are unaffected: `script/python_bin.sh` sets `TMPDIR`, Triton and Inductor caches to `.runtime/cache` on NFS and checks free space before taking a GPU. Docker/Postgres still uses `/tmp` minimally and only warns. Other users' files were not touched.
