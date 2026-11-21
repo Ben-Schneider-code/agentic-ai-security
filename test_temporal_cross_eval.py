@@ -28,7 +28,7 @@ def _fixture_manifest(n_iterations: int) -> dict:
             "episode_length": 10,
             "skip_blue_training": False,
         },
-        "arm": {"honeypot_type": "col", "scoring_mode": "projection"},
+        "arm": {"honeypot_type": "col", "scoring_mode": "projection", "red_prompt_layout": "raw"},
         "victim": {"train_compliance_schedule": ["hardened"] * n_iterations},
         "seeds": {
             "replicate_seed": 0, "red_seed": 10,
