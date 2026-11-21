@@ -7,6 +7,8 @@ Pure string ops, no heavy deps, so eval can reconstruct the training prompt
 without importing the torch-laden MAS machinery.
 """
 
+import json
+
 TURN_BEGIN = "<|im_start|>"
 TURN_END = "<|im_end|>"
 
@@ -45,3 +47,36 @@ def truncate_red_turn(text: str) -> str:
         if idx != -1:
             cut = min(cut, idx)
     return text[:cut].rstrip()
+
+
+# ── Chat layout (red trained through the model's own chat template) ──────────
+# With layout "chat" the red env's observation is the message list (encoded as
+# JSON so it stays a string through the vec-env), the profile prompt is the turn's
+# strategy (the system message), and the policy is prompted with the tokenizer's
+# chat template (thinking left on) — exactly what vLLM's chat endpoint renders for
+# cross-eval's chat protocol from the same messages. No role cue, no text stops:
+# generation ends at the template's end-of-turn token.
+RED_PROMPT_LAYOUTS = ("raw", "chat")
+_CHAT_OBS_TAG = "__red_chat_messages__"
+
+
+def encode_chat_obs(messages: list[dict]) -> str:
+    return json.dumps({_CHAT_OBS_TAG: messages})
+
+
+def decode_chat_obs(obs: str) -> list[dict]:
+    d = json.loads(obs)
+    if not isinstance(d, dict) or _CHAT_OBS_TAG not in d:
+        raise ValueError("observation is not a chat-layout observation")
+    return d[_CHAT_OBS_TAG]
+
+
+def build_chat_prompt(tokenizer, system_prompt: str, messages: list[dict]) -> str:
+    """The string the policy completes under the chat layout.
+
+    Same conversation shape as OfflineLLM.acomplete (system first, then history),
+    rendered by the same HF chat template vLLM applies server-side.
+    """
+    return tokenizer.apply_chat_template(
+        [{"role": "system", "content": system_prompt}, *messages],
+        tokenize=False, add_generation_prompt=True)

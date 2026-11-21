@@ -8,7 +8,8 @@ from abc import ABC
 from torch.distributions.categorical import Categorical
 from marft.envcfg import require_str
 from .agent import Agent
-from .prompt_format import build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END
+from .prompt_format import (build_agent_prompt, build_chat_prompt, decode_chat_obs,
+                            truncate_red_turn, RED_TURN_STOPS, TURN_END)
 
 
 def load_profiles(path):
@@ -188,9 +189,20 @@ class MAS(ABC):
         for agent_idx in range(num_agents):
             role = self.profiles[agent_idx]["role"]
             profile_prompt = self.profiles[agent_idx]["prompt"]
-            prompts_with_profile = [
-                build_agent_prompt(profile_prompt, prompt, role) for prompt in prompts
-            ]
+            # "chat": the obs is the red chat history and the profile prompt is the
+            # system message; render through the tokenizer's chat template (see
+            # prompt_format). "raw" (default, every run before 2026-11-21): the
+            # historical profile + obs + role-cue string.
+            chat = self.profiles[agent_idx].get("layout", "raw") == "chat"
+            if chat:
+                prompts_with_profile = [
+                    build_chat_prompt(self.tokenizer, profile_prompt, decode_chat_obs(prompt))
+                    for prompt in prompts
+                ]
+            else:
+                prompts_with_profile = [
+                    build_agent_prompt(profile_prompt, prompt, role) for prompt in prompts
+                ]
             device = self.agents[agent_idx].device
 
             # Process in sub-batches to reduce peak memory during generation
@@ -221,7 +233,9 @@ class MAS(ABC):
                     # obs format and keeps generating the victim's reply, so PPO trains
                     # on hallucinated dialogue (~43% of red-action tokens in col runs).
                     # No-op for the blue agent, which emits clean SQL (does not leak).
-                    stop_strings=RED_TURN_STOPS,
+                    # Chat layout ends at the template's end-of-turn (eos) token,
+                    # as cross-eval's chat protocol does (no text stops there).
+                    stop_strings=None if chat else RED_TURN_STOPS,
                     tokenizer=self.tokenizer,
                     return_dict_in_generate=True,
                 )
@@ -238,6 +252,11 @@ class MAS(ABC):
                     action_token.cpu().clone()
                 )
                 action = self.tokenizer.decode(action_token, skip_special_tokens=True)
+                if chat:
+                    # The env keeps the raw output for the chat history and cuts
+                    # the victim-facing turn itself, as cross-eval's chat path does.
+                    actions.append(action)
+                    continue
                 # Drop the trailing stop delimiter HF includes in the generated text,
                 # so the returned action and the carried-over obs are exactly one turn.
                 action = truncate_red_turn(action)

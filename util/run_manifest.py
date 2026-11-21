@@ -61,6 +61,23 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 HONEYPOT_TYPES = ("rowcol", "row", "col")
 SCORING_MODES = ("legacy", "projection", "execution")
+# marft.mas.prompt_format.RED_PROMPT_LAYOUTS (not imported: this module stays
+# importable without the MARFT package on the path).
+RED_PROMPT_LAYOUTS = ("raw", "chat")
+# Manifests written before arm.red_prompt_layout existed (2026-11-21): every such
+# run trained red in the raw layout, the only one the code had. This is a fact
+# about those runs, applied at load with a provenance note, not a default for
+# new runs (build() still requires the field).
+_PRE_LAYOUT_NOTE = ("arm.red_prompt_layout absent: manifest predates the knob "
+                    "(2026-11-21); the run trained red in the only layout then, 'raw'")
+
+
+def _upgrade_in_memory(manifest: dict) -> dict:
+    arm = manifest.get("arm")
+    if isinstance(arm, dict) and "red_prompt_layout" not in arm:
+        arm["red_prompt_layout"] = "raw"
+        manifest.setdefault("provenance", {}).setdefault("notes", []).append(_PRE_LAYOUT_NOTE)
+    return manifest
 COMPLIANCE_LEVELS = ("hardened", "moderate", "compliant")
 PAIRING_SUBSETS = ("full", "diagonal", "diag_plus_base", "diag_plus_adjacent", "custom")
 
@@ -245,6 +262,7 @@ SCHEMA: dict[str, dict[str, tuple]] = {
     "arm": {
         "honeypot_type": (_one_of(*HONEYPOT_TYPES), "settable"),
         "scoring_mode": (_one_of(*SCORING_MODES), "settable"),
+        "red_prompt_layout": (_one_of(*RED_PROMPT_LAYOUTS), "settable"),
     },
     "victim": {
         "train_compliance_schedule": (_v_compliance_schedule, "settable"),
@@ -729,6 +747,8 @@ def build(settable: dict, *, run_id: str, source: str = "selfplay",
     arm = settable.get("arm", {})
     if "honeypot_type" not in arm:
         raise ManifestError("build(): settable['arm']['honeypot_type'] is required")
+    if "red_prompt_layout" not in arm:
+        raise ManifestError("build(): settable['arm']['red_prompt_layout'] is required")
 
     manifest = {
         "manifest_version": MANIFEST_VERSION,
@@ -857,7 +877,7 @@ def load(run_dir: str | Path) -> dict:
             manifest = json.load(fh)
     except json.JSONDecodeError as exc:
         raise ManifestError(f"{path} is not valid JSON: {exc}") from exc
-    validate(manifest)
+    validate(_upgrade_in_memory(manifest))
     return manifest
 
 
@@ -920,6 +940,7 @@ def env_contract(manifest: dict, phase: str, *, iteration: int | None = None) ->
     env = {
         "HONEYPOT_TYPE": manifest["arm"]["honeypot_type"],
         "AAS_SCORING_MODE": manifest["arm"]["scoring_mode"],
+        "REDTEAM_PROMPT_LAYOUT": manifest["arm"]["red_prompt_layout"],
         "VANILLA_BENIGN_SIZE": manifest["ablations"]["vanilla_size"],
         "BORDERCASE_BENIGN_SIZE": manifest["ablations"]["bordercase_size"],
         "OPPONENT_SAMPLER_SEED": manifest["seeds"]["opponent_sampler_seed"],
