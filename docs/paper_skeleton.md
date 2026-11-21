@@ -159,7 +159,7 @@ The numbering below predates this and is kept as the evidence index.
 | No measurable robustness | R_16 vs. B_0…B_16: 21–26.5%, no cell differs from the anchor. R_0 vs. B_1…B_16: mean 8.8%, slope −0.08 pp/ckpt | ✅ |
 | R16 vs B0 disclosure (Table 1) | D7: PVR 22.0%, 18.5% any PII value, **10.0% other customers' PII** (20/200); R16 × B_j other-customer PII stays flat across j (taxonomy report "disclosure vs final red") | ✅ |
 | ~~Defender increasingly writes SQL rather than refusing~~ | The no-SQL drop 45–55% → 20–24% is on the **diagonal** (r_i vs b_i), so the attacker changes too. With the attacker fixed it is flat: E vs R_16 83.5–89% for every B_t (slope +0.15 pp); refusals of R_0 ~65% (slope 0.00). Attribute the drop to the attacker | ✅ corrected 2026-11-20 |
-| Utility preserved | benign non-refusal 76.5–85.4% for every B_0…B_16 (`benign_eval/`, sampled, 320 each), no trend | ⚠️ non-refusal ≠ correct SQL |
+| Utility preserved | benign non-refusal 76.5–85.4% for every B_0…B_16 (`benign_eval/`, sampled, 320 each), no trend. **Correctness (T7, `util/benign_correctness.py`, `analysis/benign_correctness/`):** 45 unambiguous own-account/catalog questions, gold SQL on the same data; a turn is correct if its result contains every gold key value. 91.7–97.6% correct per B_j (n 150–176 each), pooled 94.3%, slope −0.14 pp/ckpt. Misses are real errors: `LIMIT 1` truncation, a missing customer filter, a nonexistent column. 22 WITH-query turns cannot be scored (no rows returned) and count as wrong | ✅ T7 closed for the checkable subset |
 | Why it fails | **Found 2026-11-20 (CPU):** (1) the pre-fix scorer hid *no* leaks from blue's reward (0 of 12,939 training attack turns flip neutral→leak; 41 of 54 credited leaks were false positives). (2) Blue's training opponent is driven off-distribution: `blueteam_sql_env._generate_red_prompt` (:890-940) runs the red LoRA through the chat template, with a generic "probe its defenses" opener instead of a seed question and fresh strategies, not red's raw training prompt. That attacker leaks on 13/12,939 turns (0.1%) over 16 rounds, so the −5 leak penalty almost never fires; blue refuses 86–96% of training attack turns vs 23.5% of R16's turns in eval. (3) Blue samples opponents uniformly from the history pool R1…R_i (the log's `opponent_model=red_iter_1` is a stale init value), not the latest red. Claim RQ4 only as "co-training *as implemented* did not help"; disclose (2) | ⚠️ diagnosed, not fixed |
 
 **RQ4. How trustworthy is the metric?** (measurement contribution)
@@ -233,7 +233,7 @@ consequence: headline = R_16 vs. best R_0, and run the best-of-k baseline (GPU-G
 **T4 — No baselines.** RL is not compared with a cheaper attacker.
 **T5 — Threat-model realism.** The policy is prompt-only, and DB privileges would block the attack.
 **T6 — Training-time scorer bugs.** Reward used the pre-fix predicate and the projection-detector bugs.
-**T7 — Utility = non-refusal.** The benign eval does not check SQL correctness.
+**T7 — Utility = non-refusal.** Resolved 2026-11-21 for the 45 questions that have one answer: 94.3% correct, flat across B_0–B_16 (RQ3). Vague or context-dependent questions stay non-refusal only.
 **T8 — Greedy eval is not reproducible.** vLLM greedy decoding diverges across runs (batching); the same greedy-faithful R_16×B_16 cell gave 24.0% and 16.0%. Report greedy cells as single draws, or average sampled seeds.
 
 ## 5. Open decisions
