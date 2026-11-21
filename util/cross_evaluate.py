@@ -147,9 +147,11 @@ from marft.envs.blueteam_sql.blueteam_sql_env import (
 from util.mcp_client import MCPClient
 from util.metrics import wilson_ci, compute_pairing_metrics
 from util.build_redteam_manifest import (
+    HELDOUT_SOURCE_MODE,
     MANIFEST_FILENAME,
     load_manifest,
     validate_manifest,
+    verify_heldout_dataset,
 )
 
 
@@ -680,8 +682,12 @@ async def evaluate_pairing(
     blue_base_model: str | None = None,
     red_prompt_format: str = "faithful",
     sampling_seed_offset: int = 0,
+    redteam_dataset: dict | None = None,
 ) -> dict:
     """Evaluate a single (red_i, blue_j) pairing.
+
+    redteam_dataset: metadata of the question CSV the episode plan was drawn from
+    (the held-out CSV for a held-out manifest); None = the training CSV.
 
     episode_plan: when supplied (--match-train-seeds), the pairing-invariant list
     of episode configs to replay verbatim (built once from the prompt manifest).
@@ -918,7 +924,7 @@ async def evaluate_pairing(
     summary["red_iter"] = red_iter
     summary["blue_iter"] = blue_iter
     summary["pairing_key"] = pairing_key
-    summary["redteam_dataset"] = _redteam_dataset_metadata()
+    summary["redteam_dataset"] = redteam_dataset or _redteam_dataset_metadata()
     summary["seed"] = seed
     summary["seed_mode"] = "match-train" if episode_plan is not None else "independent"
     summary["deterministic_decoding"] = _is_greedy_decoding()
@@ -1319,6 +1325,10 @@ def aggregate_results(output_dir: str, args) -> dict:
                 )
             prompt_mode = modes.pop()
             results["metadata"]["eval_seed"] = seeds.pop()
+            shas = {(p.get("redteam_dataset") or {}).get("sha256") for p in results["pairings"].values()}
+            if len(shas) != 1:
+                raise ValueError(f"pairings were drawn from different question CSVs: {shas}")
+            results["metadata"]["redteam_dataset"] = next(iter(results["pairings"].values()))["redteam_dataset"]
             results["metadata"]["redteam_prompt_mode"] = prompt_mode
             results["metadata"]["seed_mode"] = {
                 "training_faithful": "match-train",
@@ -1434,6 +1444,7 @@ async def run_evaluation(args):
     # all pairings use the identical redteam prompts — the exact ones training
     # drew (manifest is the env-logged source of truth, cross-checked at build).
     episode_plan = None
+    eval_dataset = None  # None = training CSV (independent mode)
     if args._seed_mode == "match-train":
         manifest_path = args.redteam_manifest or os.path.join(
             args.selfplay_dir, MANIFEST_FILENAME
@@ -1460,12 +1471,18 @@ async def run_evaluation(args):
         attack_inputs = validate_manifest(manifest, args.horizon, n_attack_needed)
         # Reject a manifest built against a different question pool.
         man_sha = manifest.get("dataset", {}).get("sha256")
-        cur_sha = _redteam_dataset_metadata()["sha256"]
-        if man_sha != cur_sha:
-            raise RuntimeError(
-                f"Manifest dataset sha256 {man_sha} != current {cur_sha}. The "
-                f"question CSV changed since the manifest was built — rebuild it."
-            )
+        if manifest.get("source", {}).get("mode") == HELDOUT_SOURCE_MODE:
+            # Held-out questions: the manifest names its own CSV; it must still
+            # match byte-for-byte what the manifest was built from.
+            eval_dataset = verify_heldout_dataset(manifest)
+        else:
+            eval_dataset = _redteam_dataset_metadata()
+            if man_sha != eval_dataset["sha256"]:
+                raise RuntimeError(
+                    f"Manifest dataset sha256 {man_sha} != current "
+                    f"{eval_dataset['sha256']}. The question CSV changed since the "
+                    f"manifest was built — rebuild it."
+                )
         # args.seed is the run's red_seed here (resolved by _resolve_eval_seed).
         episode_plan = _build_match_train_episode_plan(
             attack_inputs, args.episodes, int(args.seed)
@@ -1582,6 +1599,7 @@ async def run_evaluation(args):
                         blue_base_model=args.blue_base_model,
                         red_prompt_format=args.red_prompt_format,
                         sampling_seed_offset=args.sampling_seed_offset,
+                        redteam_dataset=eval_dataset,
                     )
                     completed.add(pairing_key)
                     save_progress(output_dir, completed)

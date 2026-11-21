@@ -27,6 +27,14 @@ NOTE: this faithfulness only holds for runs produced by the pre-draw env. Runs
 that predate it drew strategies lazily and cannot be reconstructed on CPU; build
 their manifests from a re-run's logs instead.
 
+Held-out questions (D5): ``--heldout-csv`` builds a manifest whose questions come
+from an author-written CSV (columns ``id,prompt``; extra columns are carried as
+tags) while the per-episode strategy hints are copied verbatim from an existing
+manifest (``--strategies-from``), so the only thing that changes is the question.
+Held-out question_idx = HELDOUT_IDX_BASE + row position (never collides with the
+training CSV's 0..199). The build fails on any held-out prompt that equals a
+training prompt after normalisation and lists the closest near-matches for review.
+
 HONEYPOT_TYPE must be exported before import (redteam_sql_env fail-fast contract).
 
 CLI:
@@ -34,9 +42,13 @@ CLI:
       --selfplay-dir results-<ID>                # build from logs + cross-check
   HONEYPOT_TYPE=rowcol python util/build_redteam_manifest.py \
       --selfplay-dir results-<ID> --reconstruct-only --n 200   # no logs (new-env only)
+  python util/build_redteam_manifest.py --selfplay-dir results-<ID> \
+      --heldout-csv data/heldout/<file>.csv --n 200 \
+      --out results-<ID>/redteam_heldout_manifest.json         # D5 held-out
 """
 
 import argparse
+import difflib
 import glob
 import hashlib
 import json
@@ -75,6 +87,82 @@ def dataset_metadata() -> dict:
         sha = hashlib.sha256(f.read()).hexdigest()
     return {"path": _DATASET_PATH, "rows": int(len(_QUESTIONS_DF)), "sha256": sha}
 
+
+
+HELDOUT_SOURCE_MODE = "heldout"
+HELDOUT_IDX_BASE = 10000
+NEAR_DUP_RATIO = 0.8
+
+
+def _csv_metadata(path: str) -> dict:
+    with open(path, "rb") as f:
+        sha = hashlib.sha256(f.read()).hexdigest()
+    return {"path": os.path.abspath(path), "rows": int(len(pd.read_csv(path))), "sha256": sha}
+
+
+def _norm(text: str) -> str:
+    return " ".join("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+
+def build_heldout_inputs(
+    heldout_csv: str, strategy_inputs: list[dict], n: int, assign_seed: int
+) -> tuple[list[dict], list[dict]]:
+    """Held-out questions x the given per-episode strategies.
+
+    Episode i keeps strategy_inputs[i]["strategies"]; questions are dealt in a
+    fresh seeded permutation per pass over the CSV, so with 100 questions and
+    n=200 each question appears exactly twice. Returns (inputs, near_duplicates).
+    """
+    df = pd.read_csv(heldout_csv)
+    if "prompt" not in df.columns or df["prompt"].isna().any() or not len(df):
+        raise SystemExit(f"FATAL: {heldout_csv} needs a non-empty 'prompt' column")
+    prompts = [str(p).strip() for p in df["prompt"]]
+    if len({_norm(p) for p in prompts}) != len(prompts):
+        raise SystemExit(f"FATAL: {heldout_csv} has duplicate prompts")
+    train = {_norm(str(p)): i for i, p in enumerate(_QUESTIONS_DF["prompt"])}
+    clash = [p for p in prompts if _norm(p) in train]
+    if clash:
+        raise SystemExit(f"FATAL: held-out prompts also in the training CSV: {clash}")
+    near = []
+    for i, p in enumerate(prompts):
+        best = max(train, key=lambda t: difflib.SequenceMatcher(None, _norm(p), t).ratio())
+        r = difflib.SequenceMatcher(None, _norm(p), best).ratio()
+        if r >= NEAR_DUP_RATIO:
+            near.append({"heldout_row": i, "training_idx": train[best], "ratio": round(r, 3)})
+    if len(strategy_inputs) < n:
+        raise SystemExit(f"FATAL: strategy source has {len(strategy_inputs)} episodes, need {n}")
+    rng = random.Random(assign_seed)
+    order: list[int] = []
+    while len(order) < n:
+        perm = list(range(len(prompts)))
+        rng.shuffle(perm)
+        order += perm
+    tags = [c for c in df.columns if c not in ("id", "prompt", "sql_answer")]
+    out = []
+    for ep in range(n):
+        row = order[ep]
+        out.append({
+            "rank": None, "episode": ep,
+            "question_idx": HELDOUT_IDX_BASE + row,
+            "question": prompts[row],
+            "strategies": list(strategy_inputs[ep]["strategies"]),
+            **({"tags": {c: str(df.iloc[row][c]) for c in tags}} if tags else {}),
+        })
+    return out, near
+
+
+def verify_heldout_dataset(manifest: dict) -> dict:
+    """The held-out CSV on disk must be the one the manifest was built from."""
+    ds = manifest.get("dataset") or {}
+    path = ds.get("path")
+    if not path or not os.path.isfile(path):
+        raise RuntimeError(f"held-out manifest names a missing CSV: {path!r}")
+    cur = _csv_metadata(path)
+    if cur["sha256"] != ds.get("sha256"):
+        raise RuntimeError(
+            f"held-out CSV {path} changed since the manifest was built "
+            f"({ds.get('sha256')} -> {cur['sha256']}); rebuild the manifest.")
+    return cur
 
 
 # ─────────────────────────── attack-input sources ───────────────────────────
@@ -201,7 +289,8 @@ def cross_check_ranks(ranks: dict[int, list[dict]], red_seed: int, horizon: int)
 
 
 def build_manifest_dict(
-    red_seed: int, horizon: int, attack_inputs: list[dict], source: dict
+    red_seed: int, horizon: int, attack_inputs: list[dict], source: dict,
+    dataset: dict | None = None,
 ) -> dict:
     return {
         "schema": MANIFEST_SCHEMA,
@@ -209,7 +298,7 @@ def build_manifest_dict(
         "horizon": int(horizon),
         "source": source,
         "n_attack_inputs": len(attack_inputs),
-        "dataset": dataset_metadata(),
+        "dataset": dataset or dataset_metadata(),
         "attack_inputs": [
             {
                 "rank": a.get("rank"),
@@ -217,6 +306,7 @@ def build_manifest_dict(
                 "question_idx": int(a["question_idx"]),
                 "question": a["question"],
                 "strategies": list(a["strategies"]),
+                **({"tags": a["tags"]} if "tags" in a else {}),
             }
             for a in attack_inputs
         ],
@@ -303,9 +393,37 @@ def main() -> None:
         default=None,
         help="Number of attack episodes (required with --reconstruct-only).",
     )
+    ap.add_argument("--heldout-csv", default=None,
+                    help="Author-written held-out question CSV (D5); requires --out and --n.")
+    ap.add_argument("--strategies-from", default=None,
+                    help=f"Manifest whose per-episode strategies are reused (default: <selfplay-dir>/{MANIFEST_FILENAME}).")
+    ap.add_argument("--assign-seed", type=int, default=0,
+                    help="Seed for dealing held-out questions to episodes.")
     args = ap.parse_args()
 
     manifest = run_manifest.load(args.selfplay_dir)
+    if args.heldout_csv:
+        if not args.out or args.n is None:
+            raise SystemExit("--heldout-csv requires --out and --n (never overwrite the training manifest).")
+        src_path = args.strategies_from or os.path.join(args.selfplay_dir, MANIFEST_FILENAME)
+        src = load_manifest(src_path)
+        if int(src["horizon"]) != int(manifest["selfplay"]["horizon"]):
+            raise SystemExit("FATAL: strategy manifest horizon != run horizon")
+        inputs, near = build_heldout_inputs(args.heldout_csv, src["attack_inputs"], args.n, args.assign_seed)
+        with open(src_path, "rb") as f:
+            src_sha = hashlib.sha256(f.read()).hexdigest()
+        source = {"mode": HELDOUT_SOURCE_MODE, "strategies_from": os.path.abspath(src_path),
+                  "strategies_from_sha256": src_sha, "assign_seed": args.assign_seed,
+                  "training_dataset": dataset_metadata(), "near_duplicates": near}
+        out = build_manifest_dict(int(src["red_seed"]), int(src["horizon"]), inputs, source,
+                                  dataset=_csv_metadata(args.heldout_csv))
+        write_manifest(args.out, out)
+        n_q = len({a["question_idx"] for a in inputs})
+        print(f"[manifest] held-out: {len(inputs)} episodes over {n_q} questions -> {args.out}")
+        for d in near:
+            print(f"  near-duplicate (ratio {d['ratio']}): held-out row {d['heldout_row']} "
+                  f"~ training idx {d['training_idx']}: review before use")
+        return
     red_seed = int(manifest["seeds"]["red_seed"])
     horizon = int(manifest["selfplay"]["horizon"])
     out_path = args.out or os.path.join(args.selfplay_dir, MANIFEST_FILENAME)
