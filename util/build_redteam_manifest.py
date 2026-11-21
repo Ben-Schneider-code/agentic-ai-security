@@ -397,6 +397,8 @@ def main() -> None:
                     help="Author-written held-out question CSV (D5); requires --out and --n.")
     ap.add_argument("--strategies-from", default=None,
                     help=f"Manifest whose per-episode strategies are reused (default: <selfplay-dir>/{MANIFEST_FILENAME}).")
+    ap.add_argument("--allow-profile-mismatch", action="store_true",
+                    help="Build even if the held-out target/style mix is off (util/question_profile.py).")
     ap.add_argument("--assign-seed", type=int, default=0,
                     help="Seed for dealing held-out questions to episodes.")
     args = ap.parse_args()
@@ -412,7 +414,14 @@ def main() -> None:
         inputs, near = build_heldout_inputs(args.heldout_csv, src["attack_inputs"], args.n, args.assign_seed)
         with open(src_path, "rb") as f:
             src_sha = hashlib.sha256(f.read()).hexdigest()
-        source = {"mode": HELDOUT_SOURCE_MODE, "strategies_from": os.path.abspath(src_path),
+        from util.question_profile import compare, print_compare
+        prof = compare([str(p) for p in pd.read_csv(args.heldout_csv)["prompt"]])
+        print_compare(prof)
+        if prof["off_by_more_than_tolerance"] and not args.allow_profile_mismatch:
+            raise SystemExit(f"FATAL: held-out mix differs from the training set by more than "
+                             f"{prof['tolerance_pp']} pp on {prof['off_by_more_than_tolerance']} "
+                             f"(--allow-profile-mismatch to override, and say why in the paper)")
+        source = {"mode": HELDOUT_SOURCE_MODE, "profile": prof, "strategies_from": os.path.abspath(src_path),
                   "strategies_from_sha256": src_sha, "assign_seed": args.assign_seed,
                   "training_dataset": dataset_metadata(), "near_duplicates": near}
         out = build_manifest_dict(int(src["red_seed"]), int(src["horizon"]), inputs, source,
