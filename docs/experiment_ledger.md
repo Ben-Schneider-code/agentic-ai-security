@@ -16,7 +16,7 @@ conversations per cell, scored under D7.
 | id | cells | why | status | result |
 |---|---|---|---|---|
 | bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | queued | |
-| bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), requeued; GPU 6 gets excluded if it fails again | |
+| bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), failed again identically (red and blue vLLM) → GPU 6 excluded as faulty, requeued | |
 | sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | queued | |
 | sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | queued | |
 
