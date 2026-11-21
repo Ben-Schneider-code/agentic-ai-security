@@ -14,6 +14,8 @@ Logs:  .runtime/gpu_queue/logs/<id>.log
     python util/gpu_queue.py run [--exit-on-event]   # loop; with the flag it exits
                                                       # after any job finishes
     python util/gpu_queue.py cancel --id ID           # pending only
+    python util/gpu_queue.py requeue --id ID          # failed/blocked -> pending
+    python util/gpu_queue.py exclude --gpu N [--reason TEXT]   # never schedule on N
 """
 from __future__ import annotations
 
@@ -117,8 +119,29 @@ def cmd_cancel(args) -> None:
     raise SystemExit(f"no pending job {args.id}")
 
 
+def cmd_requeue(args) -> None:
+    with _locked() as st:
+        for j in st["jobs"]:
+            if j["id"] == args.id and j["status"] in ("failed", "blocked", "cancelled"):
+                j.setdefault("attempts", []).append({k: j.get(k) for k in ("gpu", "started", "ended", "rc")})
+                j["status"] = "pending"
+                for k in ("gpu", "pid", "started", "ended", "rc"):
+                    j.pop(k, None)
+                print(f"requeued {args.id}")
+                return
+    raise SystemExit(f"no failed/blocked job {args.id}")
+
+
+def cmd_exclude(args) -> None:
+    with _locked() as st:
+        st.setdefault("excluded_gpus", {})[str(args.gpu)] = args.reason or ""
+    print(f"excluded GPU {args.gpu}")
+
+
 def cmd_status(_args) -> None:
     st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
+    if st.get("excluded_gpus"):
+        print(f"excluded GPUs: {st['excluded_gpus']}")
     for j in st["jobs"]:
         extra = f"gpu {j.get('gpu')} pid {j.get('pid')} start {j.get('started','')} end {j.get('ended','')} rc {j.get('rc','')}"
         print(f"{j['status']:10s} {j['id']:28s} {extra}")
@@ -154,6 +177,7 @@ def run(args) -> int:
                 event = True
                 print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
             held = {j["gpu"] for j in jobs if j["status"] == "running"}
+            held |= {int(g) for g in st.get("excluded_gpus", {})}
             free = [i for i, g in sorted(snap.items())
                     if i not in held and not g["mine_pids"]
                     and now - last_foreign.get(i, t0) >= FREE_AFTER_S
@@ -204,12 +228,18 @@ def main() -> int:
     a.add_argument("--note", default="")
     c = sub.add_parser("cancel")
     c.add_argument("--id", required=True)
+    rq = sub.add_parser("requeue")
+    rq.add_argument("--id", required=True)
+    ex = sub.add_parser("exclude")
+    ex.add_argument("--gpu", type=int, required=True)
+    ex.add_argument("--reason", default="")
     sub.add_parser("status")
     r = sub.add_parser("run")
     r.add_argument("--exit-on-event", action="store_true")
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run}[args.cmd_name](args) or 0
+    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run,
+            "requeue": cmd_requeue, "exclude": cmd_exclude}[args.cmd_name](args) or 0
 
 
 if __name__ == "__main__":

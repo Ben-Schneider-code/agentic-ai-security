@@ -16,7 +16,7 @@ conversations per cell, scored under D7.
 | id | cells | why | status | result |
 |---|---|---|---|---|
 | bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | queued | |
-| bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | queued | |
+| bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), requeued; GPU 6 gets excluded if it fails again | |
 | sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | queued | |
 | sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | queued | |
 
@@ -27,6 +27,14 @@ conversations per cell, scored under D7.
 ## Waiting on authors (not queued)
 - D5 held-out questions: `data/heldout/README.md`. Two cells per protocol once the CSV exists.
 - ~30 new human attacks from people who haven't seen the hardened prompt.
+
+## Prepared, not launched: D8(b) retrain (branch `d8b-faithful-blue-opponent`, worktree `../aas-d8b`)
+- **The fix:** blue's training opponent builds red's exact raw training prompt (seed question, pre-drawn strategies, `build_agent_prompt`, raw completion with red's stop strings, `redteam_append_turn`).
+- **Logging fixes:**
+  - `reward_debug.jsonl` logged the *next* opponent message; it now logs the message blue answered.
+  - It now records the opponent adapter actually sampled; the old `opponent_model` field holds a stale init value.
+- **Test:** `test_blue_opponent.py` checks the opponent's prompts byte-for-byte against the manifest reconstruction of red's training stream.
+- **Cost:** jb9a6 took ~6.5 h per round (red ~2.5 h, blue ~4 h). 8 rounds ≈ 52 h on 2 GPUs.
 
 ## Decision after Queue 1
 Retrain (D9-iii / D8b, ≈40 h): only if the best-of-k curves leave R16 indistinguishable
