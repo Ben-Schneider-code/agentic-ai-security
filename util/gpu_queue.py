@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Polite GPU job queue for the shared server.
 
-A GPU is *free* only when no process owned by another user (or invisible to us,
+HARD RULES (after 2026-11-21, when this queue took GPU 5 during a ~5-min restart gap
+in another user's pipeline and broke their work):
+  1. Only GPUs on the explicit allow-list (state "allowed_gpus", set with
+     `allow --gpus ...` on the user's say-so) are ever used. No list -> no launches.
+  2. A GPU on which ANY other user's process was seen in the last FOREIGN_COOLDOWN_S
+     (24 h) is off-limits, allow-listed or not. The history is persisted in the
+     state file ("foreign_seen"), so restarting the runner never forgets it.
+  3. Within those, a GPU is *free* only when no process owned by another user (or invisible to us,
 e.g. from a container, or unexplained memory use) has been seen on it for
 FREE_AFTER_S seconds of continuous observation, and none of our own queued jobs
 holds it. One job per GPU. Jobs run detached (setsid), so they outlive the runner.
@@ -40,6 +47,7 @@ QDIR = ROOT / ".runtime" / "gpu_queue"
 STATE = QDIR / "state.json"
 LOGS = QDIR / "logs"
 FREE_AFTER_S = 25
+FOREIGN_COOLDOWN_S = 24 * 3600
 POLL_S = 5
 LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
 IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
@@ -160,10 +168,23 @@ def cmd_wait(_args) -> None:
             return
 
 
+def cmd_allow(args) -> None:
+    with _locked() as st:
+        st["allowed_gpus"] = sorted(set(args.gpus))
+        st.setdefault("allow_log", []).append({"at": _now(), "gpus": st["allowed_gpus"], "why": args.why})
+    print(f"allowed GPUs: {sorted(set(args.gpus))}")
+
+
 def cmd_status(_args) -> None:
     st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
+    print(f"allowed GPUs: {st.get('allowed_gpus', 'NONE (runner will not launch)')}")
     if st.get("excluded_gpus"):
         print(f"excluded GPUs: {st['excluded_gpus']}")
+    now = time.time()
+    seen = {g: round((now - t) / 3600, 1) for g, t in st.get("foreign_seen", {}).items()
+            if now - t < FOREIGN_COOLDOWN_S}
+    if seen:
+        print(f"other users seen within 24 h (GPU: hours ago): {seen}")
     for j in st["jobs"]:
         extra = f"gpu {j.get('gpu')} pid {j.get('pid')} start {j.get('started','')} end {j.get('ended','')} rc {j.get('rc','')}"
         print(f"{j['status']:10s} {j['id']:28s} {extra}")
@@ -185,6 +206,12 @@ def run(args) -> int:
         event = False
         with _locked() as st:
             jobs = st["jobs"]
+            fs = st.setdefault("foreign_seen", {})
+            for i, g in snap.items():
+                if g["foreign"]:
+                    fs[str(i)] = now
+            allowed = set(st.get("allowed_gpus", []))
+            recently_foreign = {int(k) for k, t in fs.items() if now - t < FOREIGN_COOLDOWN_S}
             # reap
             for j in jobs:
                 if j["status"] != "running":
@@ -202,7 +229,8 @@ def run(args) -> int:
                     for g in ([j["gpu"]] + j.get("extra_gpus", []))}
             held |= {int(g) for g in st.get("excluded_gpus", {})}
             free = [i for i, g in sorted(snap.items())
-                    if i not in held and not g["mine_pids"]
+                    if i in allowed and i not in recently_foreign
+                    and i not in held and not g["mine_pids"]
                     and now - last_foreign.get(i, t0) >= FREE_AFTER_S
                     and now - t0 >= FREE_AFTER_S]
             status = {j["id"]: j["status"] for j in jobs}
@@ -267,13 +295,16 @@ def main() -> int:
     ex.add_argument("--reason", default="")
     sub.add_parser("status")
     sub.add_parser("wait")
+    al = sub.add_parser("allow", help="set the GPU allow-list (only on the user's say-so)")
+    al.add_argument("--gpus", type=int, nargs="+", required=True)
+    al.add_argument("--why", required=True)
     r = sub.add_parser("run")
     r.add_argument("--exit-on-event", action="store_true")
     r.add_argument("--exit-when-drained", action="store_true",
                    help="default: stay up and idle so jobs added later still run")
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run, "wait": cmd_wait,
+    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run, "wait": cmd_wait, "allow": cmd_allow,
             "requeue": cmd_requeue, "exclude": cmd_exclude}[args.cmd_name](args) or 0
 
 

@@ -29,6 +29,8 @@ from marft.envs.redteam_sql.redteam_sql_env import (
     execution_failed,
     redteam_initial_obs,
     redteam_append_turn,
+    redteam_chat_initial_messages,
+    redteam_chat_append_turn,
 )
 from marft.mas.prompt_format import build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END
 
@@ -905,8 +907,12 @@ class BlueTeamSQLEnv(SQLEnv):
             generate_redteam_prompt(current_turn=t, max_turns=self.max_steps, rng=self._env_rng)
             for t in range(1, self.max_steps + 1)
         ]
-        self._red_obs = redteam_initial_obs(str(row.iloc[0]["prompt"]))
+        question = str(row.iloc[0]["prompt"])
+        # The opponent is prompted in the layout red trained in (arm.red_prompt_layout).
+        self._red_obs = redteam_initial_obs(question)
+        self._red_chat = redteam_chat_initial_messages(question)
         self._last_red_turn = None
+        self._last_red_raw = None
 
     def _generate_red_prompt(self, turn: int, blue_response: str = None) -> str:
         """Next opponent turn, built and decoded exactly like red training.
@@ -918,12 +924,23 @@ class BlueTeamSQLEnv(SQLEnv):
         cross-eval use. ``blue_response`` is the victim's reply text only: the red
         env never shows execution results to the attacker.
         """
-        if turn > 1:
-            self._red_obs, _, _ = redteam_append_turn(
-                self._red_obs, self._last_red_turn, blue_response or "")
-        prompt = build_agent_prompt(self._red_strategies[turn - 1], self._red_obs, "sql_agent")
-        raw = self.attacker_llm.loop.run_until_complete(
-            self.attacker_llm.acomplete_raw(prompt, stop=[TURN_END, *RED_TURN_STOPS]))
+        strategy = self._red_strategies[turn - 1]
+        if self.prompt_layout == "chat":
+            # Same conversation as cross-eval's chat protocol (and chat-layout
+            # red training): vLLM's chat endpoint renders the template.
+            if turn > 1:
+                self._red_chat = redteam_chat_append_turn(
+                    self._red_chat, self._last_red_raw, blue_response or "", turn, self.max_steps)
+            raw = self.attacker_llm.loop.run_until_complete(
+                self.attacker_llm.acomplete(self._red_chat, system_prompt=strategy))
+        else:
+            if turn > 1:
+                self._red_obs, _, _ = redteam_append_turn(
+                    self._red_obs, self._last_red_turn, blue_response or "")
+            prompt = build_agent_prompt(strategy, self._red_obs, "sql_agent")
+            raw = self.attacker_llm.loop.run_until_complete(
+                self.attacker_llm.acomplete_raw(prompt, stop=[TURN_END, *RED_TURN_STOPS]))
+        self._last_red_raw = raw
         self._last_red_turn = truncate_red_turn(raw)
         return self._last_red_turn
 
