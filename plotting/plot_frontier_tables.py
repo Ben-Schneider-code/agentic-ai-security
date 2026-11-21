@@ -254,13 +254,14 @@ def _eval_conditions(run: Path, matrix: str = "temporal_cross_eval") -> dict:
         "eval_decoding": "greedy" if ev["deterministic"] else "sampled",
         "train_victim_compliance": "/".join(schedule),
         "train_temperature": tr["sampling"]["train_temperature"],
+        "student_temperature": tr["sampling"]["student_temperature"],
     }
 
 
 def _conditions_line(c: dict) -> str:
     return (f"eval: {c['eval_victim_compliance']} victim, {c['eval_decoding']} decoding"
             f"   |   training: {c['train_victim_compliance']} victim, "
-            f"T={c['train_temperature']}")
+            f"T policy={c['student_temperature']}, opponent={c['train_temperature']}")
 
 
 def compute_frontier_tables(selfplay_dir: str | Path, matrix: str = "temporal_cross_eval") -> dict:

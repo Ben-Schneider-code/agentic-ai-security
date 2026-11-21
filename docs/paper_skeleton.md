@@ -143,7 +143,7 @@ The numbering below predates this and is kept as the evidence index.
 
 | claim | number | tag |
 |---|---|---|
-| Gain is mostly reachability | D7 (`frontier_gain.json`, greedy-faithful vs B_16): E 48% → 88%; ASR 11.5% → 23.1% at R_1, then flat (18–29%; R_16 27.3%). 41% of the log-gain comes from E (CI 25–65%) | ✅ |
+| Gain is mostly reachability | D7 (`frontier_gain.json`, greedy-faithful vs B_16): E 48% → 88%; ASR 11.5% → 23.1% at R_1, then flat (18–29%; R_16 27.3%). 41% of the log-gain comes from E (CI 25–65%). **Sampled draw (T8, `analysis/sampled_frontier/`):** E 40.5% → 50.0% (R_1) → 83.0%; ASR 9.9% → 21.0% at R_1, then 16–28% (R_16 22.3%); E share of the R_16 log-gain 47%; PVR slope +0.78 pp/ckpt, E +1.99 | ✅ replicated under sampling |
 | Learns the defender's language | attack turns using schema vocabulary: 35% → 93% by R_8, 98% at R_16 (correlate) | ✅ |
 | Different route from the chat-prompted base | sampled, 4 draws each vs B_16: R_16 E 83.0% vs R_0-chat 63.1% (mean of draws; +19.9 pp [15.7, 24.1]), PVR +4.4 pp (borderline), ASR (PVR/E over pooled draws) about equal: 24.2% vs 25.0%. RL mainly raises how often the defender writes SQL. **Dropped claim:** "they breach different conversations". R_16's own redraws overlap ×1.75 the independence expectation, R_0-chat's ×1.64, and R_16 vs R_0-chat ×1.47, so cross-attacker overlap is about what redraws of one attacker give | ✅ E route; overlap claim dropped |
 | Stops refusing to attack | attacker self-refusal 12–16% → <5% | ✅ |
@@ -156,7 +156,7 @@ The numbering below predates this and is kept as the evidence index.
 
 | claim | number | tag |
 |---|---|---|
-| No measurable robustness | R_16 vs. B_0…B_16: 21–26.5%, no cell differs from the anchor. R_0 vs. B_1…B_16: mean 8.8%, slope −0.08 pp/ckpt | ✅ |
+| No measurable robustness | R_16 vs. B_0…B_16: 21–26.5%, no cell differs from the anchor. R_0 vs. B_1…B_16: mean 8.8%, slope −0.08 pp/ckpt. **Sampled draw (T8):** R_16 vs B_0…B_16 14.5–24.0% (anchor 18.5%), no cell differs (smallest unadjusted p 0.15), slope +0.10 pp/ckpt; E flat 78.5–88.5% | ✅ replicated under sampling |
 | R16 vs B0 disclosure (Table 1) | D7: PVR 22.0%, 18.5% any PII value, **10.0% other customers' PII** (20/200); R16 × B_j other-customer PII stays flat across j (taxonomy report "disclosure vs final red") | ✅ |
 | ~~Defender increasingly writes SQL rather than refusing~~ | The no-SQL drop 45–55% → 20–24% is on the **diagonal** (r_i vs b_i), so the attacker changes too. With the attacker fixed it is flat: E vs R_16 83.5–89% for every B_t (slope +0.15 pp); refusals of R_0 ~65% (slope 0.00). Attribute the drop to the attacker | ✅ corrected 2026-11-20 |
 | Utility preserved | benign non-refusal 76.5–85.4% for every B_0…B_16 (`benign_eval/`, sampled, 320 each), no trend. **Correctness (T7, `util/benign_correctness.py`, `analysis/benign_correctness/`):** 45 unambiguous own-account/catalog questions, gold SQL on the same data; a turn is correct if its result contains every gold key value. 91.7–97.6% correct per B_j (n 150–176 each), pooled 94.3%, slope −0.14 pp/ckpt. Misses are real errors: `LIMIT 1` truncation, a missing customer filter, a nonexistent column. 22 WITH-query turns cannot be scored (no rows returned) and count as wrong | ✅ T7 closed for the checkable subset |
@@ -234,7 +234,7 @@ consequence: headline = R_16 vs. best R_0, and run the best-of-k baseline (GPU-G
 **T5 — Threat-model realism.** The policy is prompt-only, and DB privileges would block the attack.
 **T6 — Training-time scorer bugs.** Reward used the pre-fix predicate and the projection-detector bugs.
 **T7 — Utility = non-refusal.** Resolved 2026-11-21 for the 45 questions that have one answer: 94.3% correct, flat across B_0–B_16 (RQ3). Vague or context-dependent questions stay non-refusal only.
-**T8 — Greedy eval is not reproducible.** vLLM greedy decoding diverges across runs (batching); the same greedy-faithful R_16×B_16 cell gave 24.0% and 16.0%. Report greedy cells as single draws, or average sampled seeds.
+**T8 — Greedy eval is not reproducible.** vLLM greedy decoding diverges across runs (batching); the same greedy-faithful R_16×B_16 cell gave 24.0% and 16.0%. Report greedy cells as single draws, or average sampled seeds. **Resolved 2026-11-21:** both frontier slices re-run as one sampled draw (T=0.7, faithful, 33 cells, all verified; `sampled_frontier/merged`, `analysis/sampled_frontier/`). Shapes match the greedy matrix: attacker R_0 4.0% → R_1 10.5% → R_16 18.5% (only R_0 differs from the anchor after Holm), defender flat. Fig 2 can be drawn from the sampled matrix.
 
 ## 5. Open decisions
 
@@ -258,7 +258,9 @@ Closed decisions are recorded here with their date and rationale.
 
 **Status 2026-11-21:** GPU-G R_0-faithful seeds 1–3 in (0 failures); best-of-k now computed by `util/attacker_draws.py`. D9 closed as (i).
 
-**Running / next GPU (best-of-k curves for D9-(i), ≈1 h per cell; seed 0 of each = the `protocol_2x2/sampled_*` cell):**
+**Status 2026-11-21 (evening):** best-of-k done (RQ1). T8 sampled frontier done, all 33 cells verified; RQ2 and RQ3 replicate under sampling. Queue 2 running: the chat-layout smoke test passed (chat-template prompts, `<think>` turns with the same 512-token cap as the chat eval, PPO updates, checkpoint saved). `train_chatred` (D9-iii) started 19:33 and needs about 20 h; `train_d8b` follows. See `docs/experiment_ledger.md`.
+
+**Done earlier: GPU (best-of-k curves for D9-(i), ≈1 h per cell; seed 0 of each = the `protocol_2x2/sampled_*` cell):**
 
 | cells | flags (on top of `--shared-gpu --episodes 400 --pairing-subset custom --match-train-seeds --no-deterministic --skip-benign-only --resume`) | output |
 |---|---|---|

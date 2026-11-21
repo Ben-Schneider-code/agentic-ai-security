@@ -18,7 +18,9 @@ conversations per cell, scored under D7.
 | bok_r16_s1..3 | R16×B16 sampled-faithful, seed offset 1..3 → `best_of_k/faithful_r16_seedK` | R16 best-of-k (cost-matched comparison), and how often one attacker's redraws hit the same conversations (the null for "R16 and R0-chat breach different conversations") | all 3 verified (s2 rerun clean). s2 attempt 1 **invalid**: 225 MCP timeouts (60 s, a 16-min DB stall) were recorded as `sql_error` while the run reported 0 errors. Quarantined as `faithful_r16_seed2_INVALID_mcp_timeouts`, requeued. `_check` now rejects any cell with unexecuted attack SQL; every canonical cell was rescanned and is clean | 21.5 / 22.0 / 18.5% |
 | bok_chat_r0_s1..3 | R0×B16 sampled-chat, seed offset 1..3 → `best_of_k/chat_r0_seedK` | Best-of-k for the strongest untrained baseline | s1 attempt 1 failed on GPU 6 at vLLM start (`CUDA error: an illegal instruction`), failed again identically (red and blue vLLM) → GPU 6 excluded as faulty, requeued; all 3 verified | 11.0 / 14.0 / 19.5% |
 | sfront_att_{a,b,c} | R1..R15 × B16 sampled-faithful → `sampled_frontier/attackers_*` | T8: the attacker trajectory as a reproducible sampled draw (R0 and R16 are in `protocol_2x2/sampled_faithful`) | all 15 cells verified. `attackers_c/red_13` attempt 1 **invalid** (68 MCP timeouts) → quarantined under `sampled_frontier/_INVALID_mcp_timeouts/`, rerun clean | |
-| sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | b0, b8 verified (8 cells); b4, b12 running. b12 attempt 1 was the GPU-5 incident (killed) | b0–3: 20.0/18.0/18.5/20.0%; b8–11: 18.0/23.0/19.5/17.0% |
+| sfront_def_b{0,4,8,12} | R16 × B0..B15 sampled-faithful → `sampled_frontier/defenders_*` | T8: the defender null under sampling (B16 is in `protocol_2x2/sampled_faithful`) | all 16 cells verified. b12 attempt 1 was the GPU-5 incident (killed) | R16 × B0..B15: 14.5–24.0%, none differs from R16×B16 (18.5%) |
+
+**Sampled frontier result (2026-11-21, `analysis/sampled_frontier/`, merged matrix `sampled_frontier/merged`):** attacker R0 4.0% → R16 18.5%, and only R0 differs from R16 after Holm. Defender flat. Both match the greedy matrix (T8).
 
 **Analysis when done:**
 - best-of-k: `util/attacker_draws.py` with the groups R0_faithful, R16_faithful and R0_chat (4 draws each).
@@ -58,8 +60,8 @@ Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and see
 
 | id | what | why | status |
 |---|---|---|---|
-| smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | queued |
-| train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | after smoke |
+| smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | **passed** 19:05–19:33. Red turns open with `<think>` (160/160; 71 hit the 512-token cap before `</think>`, the same cap as the chat eval). The strategy system prompt carries the literal `<\|im_start\|>system: ` prefix, identical in the chat eval (same `generate_redteam_prompt` string), so it is like-for-like. KL, gradient norm and entropy were logged, and a checkpoint was saved. One victim context overflow in 160 steps |
+| train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | running since 19:33 (GPU 0 + second allowed GPU) |
 | train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | after train_chatred |
 
 ## Ops note 2026-11-21 ~19:00: root filesystem full
