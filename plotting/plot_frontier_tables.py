@@ -237,13 +237,13 @@ def _load_cell(pairings: Path, red: int, blue: int) -> dict:
     }
 
 
-def _eval_conditions(run: Path) -> dict:
+def _eval_conditions(run: Path, matrix: str = "temporal_cross_eval") -> dict:
     """The conditions this matrix was evaluated under, vs how the run was trained.
 
     The temporal cross-eval is not the training environment (victim prompt and
     decoding both differ), so the figures state both. Fatal if a field is absent.
     """
-    ev_path = run / "temporal_cross_eval" / "eval_manifest.json"
+    ev_path = run / matrix / "eval_manifest.json"
     if not ev_path.is_file():
         raise FileNotFoundError(f"missing {ev_path}; cannot state eval conditions")
     ev = json.loads(ev_path.read_text())["resolved"]
@@ -263,17 +263,20 @@ def _conditions_line(c: dict) -> str:
             f"T={c['train_temperature']}")
 
 
-def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
+def compute_frontier_tables(selfplay_dir: str | Path, matrix: str = "temporal_cross_eval") -> dict:
     """Build both frontier tables (plus the attacker-slice gain data) from disk.
+
+    matrix: subdir of the run holding pairings/ and eval_manifest.json (default the
+    greedy temporal matrix; e.g. sampled_frontier/merged for the sampled slices).
 
     Raises rather than returning a partial table: a missing cell, or a cell
     evaluated under different prompts/seed, breaks the paired comparison in a
     way that a rendered table would hide.
     """
     run = Path(selfplay_dir)
-    pairings = run / "temporal_cross_eval" / "pairings"
+    pairings = run / matrix / "pairings"
     if not pairings.is_dir():
-        raise FileNotFoundError(f"no temporal cross-eval under {run}")
+        raise FileNotFoundError(f"no {matrix}/pairings under {run}")
 
     # The run manifest, NOT the legacy summary.json this used to read: that file
     # predates the manifest and is not updated by --extend, so on a run extended
@@ -374,7 +377,7 @@ def compute_frontier_tables(selfplay_dir: str | Path) -> dict:
         "anchor_key": reference_key,
         "n_attack_episodes": anchor_summary["raw_counts"]["n_attack_episodes"],
         "honeypot_universe": anchor_summary["episode_stats"]["honeypot_universe"],
-        "conditions": _eval_conditions(run),
+        "conditions": _eval_conditions(run, matrix),
         "tables": {"previous_attackers": attackers,
                    "previous_defenders": defenders},
         "gain": compute_frontier_gain(
@@ -965,12 +968,17 @@ def main() -> None:
     parser.add_argument("--out-dir", default=None,
                         help="output dir (default: figures_<selfplay_id>)")
     parser.add_argument("--label", default=None)
+    parser.add_argument("--matrix-subdir", default="temporal_cross_eval",
+                        help="run subdir with pairings/ + eval_manifest.json")
     args = parser.parse_args()
+    if args.matrix_subdir != "temporal_cross_eval" and not args.out_dir:
+        parser.error("--out-dir is required with a non-default --matrix-subdir "
+                     "(never overwrite the canonical frontier figures)")
 
     run = Path(args.results.rstrip("/"))
     out_dir = args.out_dir or f"figures_{run.name.removeprefix('results-')}"
 
-    data = compute_frontier_tables(run)
+    data = compute_frontier_tables(run, args.matrix_subdir)
     n = data["num_iterations"]
     print(markdown(data["tables"]["previous_attackers"],
                    f"Previous attackers R_0..R_{n} vs the final defender B_{n}"))
