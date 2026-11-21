@@ -192,7 +192,7 @@ The numbering below predates this and is kept as the evidence index.
 | `…0705-1834-ljlf4`, `…0703-2111-d2tc5`, curriculum `…0703-2259-yqesc` / `…0704-1330-f5yg6` | same design, Jul 3–5 code | various | **scrapped**: trained on code older than the trust line (D3) |
 | `results-20260408-1726-t9s16` (+ `docs/evaluation.md` Pillars 1–6) | older Arctic-vs-Arctic design, row+col honeypots, legacy detector | full 8×8 | **retire**: detector artifacts invalidate the PVR ("bounded equilibrium" story) (`docs/EXPERIMENT_DESIGN_AUDIT.md`) |
 
-**Figure map for the outline docx (2026-11-20; all pre-D7, all in `figures_20260719-0748-jb9a6/`):**
+**Figure map for the outline docx (all in `figures_20260719-0748-jb9a6/`; regenerated under D7 on 2026-11-20):**
 Fig 1 `attack_taxonomy_breach_anatomy` (4.4) · Fig 2 `frontier_trends` (RQ2 left, RQ4 right) ·
 Fig 3 `attack_taxonomy_disclosure` (RQ2) · Fig 4 `frontier_gain` (RQ3) · Fig 5 `temporal_blue_null` (RQ4).
 Table 1 = human / R_0 / R_16 vs hardened (RQ1); Table 2 = D1 protocol grid (T1). Not used:
@@ -203,6 +203,15 @@ Detailed sources: `docs/evaluation.md` (Frontier section), `docs/attack_taxonomy
 `figures_20260719-0748-jb9a6/frontier_*.{png,csv}`, `figures_20260719-0748-jb9a6/attack_taxonomy_*.png`.
 
 ---
+
+**Docx edits pending (`paper_outline_draft.docx`, authors):**
+1. Headline per D9(i): drop "×4"; the gain is format-bound, and the comparison is against R_0-chat plus the best-of-k curves.
+2. Table 2 = protocol 2×2 (RQ1 row "Survives eval-protocol change"); add the best-of-k table once R_16 and R_0-chat draws are in.
+3. RQ2: add "same PVR by a different route" (E vs ASR); E-share 41% [25, 65], not 43%.
+4. §4.3: blue samples opponents uniformly from the history pool R_1…R_i, not the latest red.
+5. RQ4 (defender): "co-training *as implemented* did not help"; state the off-distribution opponent (D8a).
+6. Disclosures: training reward used the pre-fix scorer (T6); WITH-queries cannot count as a disclosure; greedy eval is not reproducible (T8), so primary numbers are sampled, multi-seed.
+7. Held-out questions (D5) are authored; write the RQ1 row once the cells are in.
 
 ## 4. Threats a critic will raise (ranked)
 

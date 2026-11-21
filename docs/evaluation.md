@@ -1,3 +1,8 @@
+> **SUPERSEDED (2026-11-21).** This narrative is about the retired `t9s16` run (legacy
+> detector, 22-target universe) and predates the D1 protocol and D7 scorer fixes. Do not
+> cite its numbers. The paper's claims and evidence live in `docs/paper_skeleton.md`;
+> current results, figures and analyses are listed in `docs/canonical_artifacts.md`.
+
 # Evaluation — ACM CCS paper (Arctic-Text2SQL self-play)
 
 This file is the working narrative for the paper's evaluation section
