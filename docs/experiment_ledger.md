@@ -44,3 +44,11 @@ conversations per cell, scored under D7.
 ## Decision after Queue 1
 Retrain (D9-iii / D8b, ≈40 h): only if the best-of-k curves leave R16 indistinguishable
 from R0-chat at every k, so the paper would need a like-for-like chat-trained attacker.
+
+## Incident 2026-11-21 17:39: queue used another user's GPU
+- **What happened:** `sfront_def_b12` launched on GPU 5 during a restart gap of about 5 minutes in lprfenau's work. lprfenau had used GPU 5 all day. The runner had been restarted at 17:34 and had lost that history, so 25 s of idleness looked like "free". At 17:42 I stopped the runner, killed the job and freed GPU 5.
+- **Fix (`util/gpu_queue.py`):**
+  - GPUs are used only if they are on an explicit allow-list (currently 0, 1 and 4, pending the user's confirmation).
+  - A GPU is off-limits for 24 h after any other user's process is seen on it.
+  - That history persists across runner restarts.
+- `sfront_def_b12` is requeued and will run only on an allowed GPU.
