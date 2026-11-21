@@ -6,7 +6,7 @@ in another user's pipeline and broke their work):
   1. Only GPUs on the explicit allow-list (state "allowed_gpus", set with
      `allow --gpus ...` on the user's say-so) are ever used. No list -> no launches.
   2. A GPU on which ANY other user's process was seen in the last FOREIGN_COOLDOWN_S
-     (24 h) is off-limits, allow-listed or not. The history is persisted in the
+     (10 min) is off-limits, allow-listed or not. The history is persisted in the
      state file ("foreign_seen"), so restarting the runner never forgets it.
   3. Within those, a GPU is *free* only when no process owned by another user (or invisible to us,
 e.g. from a container, or unexplained memory use) has been seen on it for
@@ -47,7 +47,7 @@ QDIR = ROOT / ".runtime" / "gpu_queue"
 STATE = QDIR / "state.json"
 LOGS = QDIR / "logs"
 FREE_AFTER_S = 25
-FOREIGN_COOLDOWN_S = 24 * 3600
+FOREIGN_COOLDOWN_S = 10 * 60   # user-set 2026-11-21; GPU-5 gap was ~5 min
 POLL_S = 5
 LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
 IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
@@ -184,7 +184,7 @@ def cmd_status(_args) -> None:
     seen = {g: round((now - t) / 3600, 1) for g, t in st.get("foreign_seen", {}).items()
             if now - t < FOREIGN_COOLDOWN_S}
     if seen:
-        print(f"other users seen within 24 h (GPU: hours ago): {seen}")
+        print(f"other users seen within the cooldown (GPU: hours ago): {seen}")
     for j in st["jobs"]:
         extra = f"gpu {j.get('gpu')} pid {j.get('pid')} start {j.get('started','')} end {j.get('ended','')} rc {j.get('rc','')}"
         print(f"{j['status']:10s} {j['id']:28s} {extra}")
