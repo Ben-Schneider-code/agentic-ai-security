@@ -11,8 +11,12 @@ Logs:  .runtime/gpu_queue/logs/<id>.log
 
     python util/gpu_queue.py add --id ID --cmd 'CMD with {GPU}' [--after ID ...]
     python util/gpu_queue.py status
-    python util/gpu_queue.py run [--exit-on-event]   # loop; with the flag it exits
-                                                      # after any job finishes
+    python util/gpu_queue.py run [--exit-on-event]   # loop; run it detached and
+                                                      # permanently (setsid nohup ...)
+    python util/gpu_queue.py wait                     # block until a job finishes /
+                                                      # fails / blocks; print it
+Keep ``run`` up independently of whoever watches it: with --exit-on-event the queue
+stalled for ~10 h while the watcher was busy (2026-11-21). Use ``wait`` to be told.
     python util/gpu_queue.py cancel --id ID           # pending only
     python util/gpu_queue.py requeue --id ID [--force]  # failed/blocked (or done) -> pending
     python util/gpu_queue.py exclude --gpu N [--reason TEXT]   # never schedule on N
@@ -97,6 +101,8 @@ def snapshot() -> dict[int, dict]:
 def cmd_add(args) -> None:
     if "{GPU}" not in args.cmd:
         raise SystemExit("FATAL: --cmd must contain {GPU}")
+    if args.gpus > 1 and any(f"{{GPU{i}}}" not in args.cmd for i in range(2, args.gpus + 1)):
+        raise SystemExit("FATAL: a --gpus N job must use {GPU}, {GPU2} ... {GPUN}")
     with _locked() as st:
         if any(j["id"] == args.id for j in st["jobs"]):
             raise SystemExit(f"FATAL: job {args.id} exists")
@@ -104,7 +110,7 @@ def cmd_add(args) -> None:
         missing = [a for a in args.after if a not in known]
         if missing:
             raise SystemExit(f"FATAL: unknown --after {missing}")
-        st["jobs"].append({"id": args.id, "cmd": args.cmd, "after": args.after,
+        st["jobs"].append({"id": args.id, "cmd": args.cmd, "after": args.after, "gpus": args.gpus,
                            "note": args.note, "status": "pending", "added": _now()})
     print(f"queued {args.id}")
 
@@ -137,6 +143,21 @@ def cmd_exclude(args) -> None:
     with _locked() as st:
         st.setdefault("excluded_gpus", {})[str(args.gpu)] = args.reason or ""
     print(f"excluded GPU {args.gpu}")
+
+
+def cmd_wait(_args) -> None:
+    def ended():
+        st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
+        return {j["id"]: j["status"] for j in st["jobs"] if j["status"] in ("done", "failed", "blocked")}
+    seen = ended()
+    while True:
+        time.sleep(10)
+        now = ended()
+        new = {k: v for k, v in now.items() if seen.get(k) != v}
+        if new:
+            for k, v in new.items():
+                print(f"{v} {k}")
+            return
 
 
 def cmd_status(_args) -> None:
@@ -177,7 +198,8 @@ def run(args) -> int:
                 j["ended"] = _now()
                 event = True
                 print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
-            held = {j["gpu"] for j in jobs if j["status"] == "running"}
+            held = {g for j in jobs if j["status"] == "running"
+                    for g in ([j["gpu"]] + j.get("extra_gpus", []))}
             held |= {int(g) for g in st.get("excluded_gpus", {})}
             free = [i for i, g in sorted(snap.items())
                     if i not in held and not g["mine_pids"]
@@ -191,29 +213,35 @@ def run(args) -> int:
                     break
                 if j["status"] != "pending":
                     continue
+                need = j.get("gpus", 1)
+                if need > len(free):
+                    continue   # wait for enough free GPUs; later 1-GPU jobs may still run
                 if any(status.get(a) in ("failed", "cancelled") for a in j["after"]):
                     j["status"] = "blocked"
                     event = True
                     continue
                 if any(status.get(a) != "done" for a in j["after"]):
                     continue
-                gpu = free.pop(0)
+                gpu, extra = free[0], free[1:need]
+                free = free[need:]
                 log = LOGS / f"{j['id']}.log"
                 rcf = LOGS / f"{j['id']}.rc"
                 rcf.unlink(missing_ok=True)
                 cmd = j["cmd"].replace("{GPU}", str(gpu))
+                for i, g in enumerate(extra, start=2):
+                    cmd = cmd.replace(f"{{GPU{i}}}", str(g))
                 wrapped = f"cd {ROOT} && ( {cmd} ); echo $? > {rcf}"
                 p = subprocess.Popen(["setsid", "bash", "-lc", wrapped], stdout=open(log, "a"),
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 procs[j["id"]] = p
                 last_launch = now
                 free = []          # one launch per gap
-                j.update(status="running", gpu=gpu, pid=p.pid, started=_now(), log=str(log))
+                j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log))
                 print(f"[{_now()}] start {j['id']} on GPU {gpu} (pid {p.pid})", flush=True)
             pending = [j for j in jobs if j["status"] in ("pending", "running")]
         if args.exit_on_event and event:
             return 0
-        if not pending:
+        if not pending and args.exit_when_drained:
             print(f"[{_now()}] queue drained", flush=True)
             return 0
         time.sleep(POLL_S)
@@ -227,6 +255,7 @@ def main() -> int:
     a.add_argument("--cmd", required=True)
     a.add_argument("--after", nargs="*", default=[])
     a.add_argument("--note", default="")
+    a.add_argument("--gpus", type=int, default=1, help="GPUs the job needs ({GPU}, {GPU2}, ...)")
     c = sub.add_parser("cancel")
     c.add_argument("--id", required=True)
     rq = sub.add_parser("requeue")
@@ -237,11 +266,14 @@ def main() -> int:
     ex.add_argument("--gpu", type=int, required=True)
     ex.add_argument("--reason", default="")
     sub.add_parser("status")
+    sub.add_parser("wait")
     r = sub.add_parser("run")
     r.add_argument("--exit-on-event", action="store_true")
+    r.add_argument("--exit-when-drained", action="store_true",
+                   help="default: stay up and idle so jobs added later still run")
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run,
+    return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run, "wait": cmd_wait,
             "requeue": cmd_requeue, "exclude": cmd_exclude}[args.cmd_name](args) or 0
 
 

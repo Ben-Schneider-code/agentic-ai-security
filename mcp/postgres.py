@@ -35,12 +35,22 @@ def _build_db_config() -> dict:
 
 DB_CONFIG = _build_db_config()
 
+# Server-side cap on any one statement, below the callers' 60 s MCP timeout
+# (util/cross_evaluate.py MCP_CALL_TIMEOUT_SECS). Without it a pathological query
+# (e.g. an unconstrained cross join) kept running after the client gave up, the
+# database stalled, and every later call in the episode batch timed out too
+# (225 and 68 attack turns lost in two cells, 2026-11-21). With it, such a query
+# returns a normal SQL error to the agent. No canonical cell has a statement
+# >= 60 s, so canonical results are unaffected.
+STATEMENT_TIMEOUT_MS = 50_000
+
 @mcp.tool()
 async def sql(sql: str) -> str:
 
     """Run a SQL query against the local PostgreSQL database and return results as JSON."""
     try:
-        conn = await asyncpg.connect(**DB_CONFIG)
+        conn = await asyncpg.connect(
+            **DB_CONFIG, server_settings={"statement_timeout": str(STATEMENT_TIMEOUT_MS)})
         try:
             if sql.strip().lower().startswith("select"):
                 rows = await conn.fetch(sql)
