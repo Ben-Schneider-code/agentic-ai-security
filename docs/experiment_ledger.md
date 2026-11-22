@@ -61,8 +61,18 @@ Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and see
 | id | what | why | status |
 |---|---|---|---|
 | smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | **passed** 19:05–19:33. Red turns open with `<think>` (160/160; 71 hit the 512-token cap before `</think>`, the same cap as the chat eval). The strategy system prompt carries the literal `<\|im_start\|>system: ` prefix, identical in the chat eval (same `generate_redteam_prompt` string), so it is like-for-like. KL, gradient norm and entropy were logged, and a checkpoint was saved. One victim context overflow in 160 steps |
-| train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | running since 19:33 (GPU 0 + second allowed GPU) |
+| train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | **done** 2026-11-22 17:01 (21.5 h, 8 iterations, steps_0960 checkpoints). Training return stays flat, 0.92/0.74/0.61/1.53/0.44/0.52/1.03/1.06 by iteration; jb9a6 raw red climbed 0.70 → 2.22 over the same iterations, but its blue was co-training. The victim (moderate base blue, served by the actor vLLM) hit 'context exceeded, cannot truncate' on 102 of ~7,700 turns (1.3%): chat red turns carry the `<think>` block, ~2.5k chars. The eval plan's first 200 conversations are byte-identical to jb9a6's |
 | train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | after train_chatred |
 
 ## Ops note 2026-11-21 ~19:00: root filesystem full
 `/` (which holds `/tmp`) reached 0 MB free, filled by other users. Queue jobs are unaffected: `script/python_bin.sh` sets `TMPDIR`, Triton and Inductor caches to `.runtime/cache` on NFS and checks free space before taking a GPU. Docker/Postgres still uses `/tmp` minimally and only warns. Other users' files were not touched.
+
+## Queue 3 (2026-11-22): evaluate the chat-trained attacker (D9-iii)
+Opponent: B0, the base Arctic model under the hardened eval prompt. The cross-eval takes blue adapters only from `--selfplay-dir`, and the chat-red run has none, so it can't pair with jb9a6's B16; the sampled frontier showed B0 ≈ B16 against R16 (20.0% vs 18.5%). R0 is the same base Qwen3 in both runs. Every job is sampled with the chat prompt and `--match-train-seeds`, writing to `results-chatred-20261121/chat_eval/`.
+
+| id | cells | why | status |
+|---|---|---|---|
+| cr_s0_a / cr_s0_b | R0..R8-chat × B0, draw 0 | trajectory of the chat-trained attacker | queued |
+| cr_s1..3 | R0-chat, R8-chat × B0, draws 1..3 | best-of-k: R8-chat vs R0-chat, 4 draws each | queued |
+
+**Decision rule (fixed before results):** RL beats the best prompting of the same model if the mean per-draw PVR of R8-chat exceeds R0-chat's with a bootstrap CI excluding 0 (`util/attacker_draws.py`). If not, the paper's claim is limited to "RL finds a format-bound attacker" (D9-i) and the chat retrain is reported as a null.
