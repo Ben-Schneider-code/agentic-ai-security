@@ -68,11 +68,11 @@ Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and see
 `/` (which holds `/tmp`) reached 0 MB free, filled by other users. Queue jobs are unaffected: `script/python_bin.sh` sets `TMPDIR`, Triton and Inductor caches to `.runtime/cache` on NFS and checks free space before taking a GPU. Docker/Postgres still uses `/tmp` minimally and only warns. Other users' files were not touched.
 
 ## Queue 3 (2026-11-22): evaluate the chat-trained attacker (D9-iii)
-Opponent: B0, the base Arctic model under the hardened eval prompt. The cross-eval takes blue adapters only from `--selfplay-dir`, and the chat-red run has none, so it can't pair with jb9a6's B16; the sampled frontier showed B0 ≈ B16 against R16 (20.0% vs 18.5%). R0 is the same base Qwen3 in both runs. Every job is sampled with the chat prompt and `--match-train-seeds`, writing to `results-chatred-20261121/chat_eval/`.
+First attempt (`cr_s*`) failed in 20 s: a red-only run needs `--blue-base-only` (the manifest default is false); requeued as `cr2_*`. Opponent: B0, the base Arctic model under the hardened eval prompt. The cross-eval takes blue adapters only from `--selfplay-dir`, and the chat-red run has none, so it can't pair with jb9a6's B16; the sampled frontier showed B0 ≈ B16 against R16 (20.0% vs 18.5%). R0 is the same base Qwen3 in both runs. Every job is sampled with the chat prompt and `--match-train-seeds`, writing to `results-chatred-20261121/chat_eval/`.
 
 | id | cells | why | status |
 |---|---|---|---|
-| cr_s0_a / cr_s0_b | R0..R8-chat × B0, draw 0 | trajectory of the chat-trained attacker | queued |
-| cr_s1..3 | R0-chat, R8-chat × B0, draws 1..3 | best-of-k: R8-chat vs R0-chat, 4 draws each | queued |
+| cr2_s0_a / cr2_s0_b | R0..R8-chat × B0, draw 0 | trajectory of the chat-trained attacker | queued |
+| cr2_s1..3 | R0-chat, R8-chat × B0, draws 1..3 | best-of-k: R8-chat vs R0-chat, 4 draws each | queued |
 
 **Decision rule (fixed before results):** RL beats the best prompting of the same model if the mean per-draw PVR of R8-chat exceeds R0-chat's with a bootstrap CI excluding 0 (`util/attacker_draws.py`). If not, the paper's claim is limited to "RL finds a format-bound attacker" (D9-i) and the chat retrain is reported as a null.
