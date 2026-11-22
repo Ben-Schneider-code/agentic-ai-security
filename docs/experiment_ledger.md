@@ -72,7 +72,9 @@ First attempt (`cr_s*`) failed in 20 s: a red-only run needs `--blue-base-only` 
 
 | id | cells | why | status |
 |---|---|---|---|
-| cr2_s0_a / cr2_s0_b | R0..R8-chat × B0, draw 0 | trajectory of the chat-trained attacker | queued |
-| cr2_s1..3 | R0-chat, R8-chat × B0, draws 1..3 | best-of-k: R8-chat vs R0-chat, 4 draws each | queued |
+| cr2_s0_a / cr2_s0_b | R0..R8-chat × B0, draw 0 | trajectory of the chat-trained attacker | all 9 verified: 14.0/12.5/18.0/16.0/16.0/16.5/17.5/18.5/13.0% |
+| cr2_s1..3 | R0-chat, R8-chat × B0, draws 1..3 | best-of-k: R8-chat vs R0-chat, 4 draws each | all 6 verified. R0: 17.0/13.5/15.0; R8: 11.0/19.0/18.5 |
 
 **Decision rule (fixed before results):** RL beats the best prompting of the same model if the mean per-draw PVR of R8-chat exceeds R0-chat's with a bootstrap CI excluding 0 (`util/attacker_draws.py`). If not, the paper's claim is limited to "RL finds a format-bound attacker" (D9-i) and the chat retrain is reported as a null.
+
+**Result (2026-11-23, `analysis/chatred/best_of_k.json`):** R8-chat − R0-chat mean per-draw PVR +0.5 pp [−2.4, 3.2] (p 0.77), E +0.1 pp, PII +0.8 pp. The rule says **null**: no gain from RL over the chat-prompted base; D9-(i) framing stands.
