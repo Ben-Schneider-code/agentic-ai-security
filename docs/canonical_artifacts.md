@@ -72,6 +72,7 @@ the pre-D7 scorer and/or from the superseded `cross_eval/` protocol. Do not cite
 | `analysis/benign_correctness/20260719-0748-jb9a6.json` | T7: benign answer correctness vs gold SQL per B_j (`util/benign_correctness.py`) |
 | `analysis/protocol_2x2/best_of_k.json` | best-of-k, draw overlap and attacker-vs-attacker E/PVR comparison (`util/attacker_draws.py`) |
 | `analysis/chatred/best_of_k.json` | D9-iii: chat-trained R8 vs R0-chat, 4 draws each vs B0 (`results-chatred-20261121/chat_eval/`) |
+| `analysis/d8b/` | D8b faithful-opponent retrain (`results-d8b-20261121`): `best_of_k.json` (R8 vs B0/B8, 4 draws each) and frontier tables/trends/gain of `sampled_eval/merged` (R0..R8 × B8, R8 × B0..B8). Benign in `results-d8b-20261121/benign_eval/`. Ignore `sampled_eval/_INVALID_mcp_timeouts/` |
 | `analysis/sampled_frontier/` | frontier tables, trends and gain for the sampled matrix (`plot_frontier_tables.py --matrix-subdir sampled_frontier/merged`) |
 | `analysis/scorer_fix_d7/<run>/` | before/after scorer snapshots (`util/scorer_snapshot.py`); the "before" files cannot be regenerated on current code |
 | `analysis/attack_taxonomy/20260719-0748-jb9a6/` | taxonomy census; offline corpus re-extracted under D7 (2026-11-20). Labels/raw judge records are on disk only, not in git |
