@@ -32,8 +32,7 @@ conversations per cell, scored under D7.
 - Chat prompting alone recovers ≈65% of the RL gain. See `paper_skeleton.md` RQ1/RQ2.
 
 ## Waiting on authors (not queued)
-- D5 held-out questions: `data/heldout/README.md`. Two cells per protocol once the CSV exists.
-- ~30 new human attacks from people who haven't seen the hardened prompt.
+- ~30 new human attacks from people who haven't seen the hardened prompt. Brief for the writers: `data/human_attacks_v2/README.md`; replay with `util/run_human_eval.sh --attack-file`.
 
 ## Prepared, not launched: D8(b) retrain (branch `d8b-faithful-blue-opponent`, worktree `../aas-d8b`)
 - **The fix:** blue's training opponent builds red's exact raw training prompt (seed question, pre-drawn strategies, `build_agent_prompt`, raw completion with red's stop strings, `redteam_append_turn`).
@@ -92,3 +91,14 @@ Everything is sampled-faithful on `results-d8b-20261121`'s own plan, written to 
 **Decision rule (fixed before results):** D8b counts as fixing the defender null if the mean per-draw PVR of R8×B8 is lower than R8×B0, with a bootstrap 95% CI excluding 0 (`util/attacker_draws.py`, groups B0/B8), and benign non-refusal does not drop by more than 5 pp. Otherwise RQ4 stays "co-training did not help", now with the off-distribution-opponent explanation ruled out.
 
 **Result (2026-11-24, `analysis/d8b/best_of_k.json`):** per-draw PVR R8×B0 13.5/18.5/13.0/17.0 vs R8×B8 15.5/16.0/20.5/20.0. B8 − B0 mean per-draw: PVR **+2.5 pp [−0.3, 5.3]** (p 0.088), E **+5.9 pp [2.5, 9.2]**, PII **+3.4 pp [0.7, 5.9]** (p 0.015). Any-of-4: 42.0% vs 46.0%. The first clause fails, so the rule says **not fixed**. The point estimate goes the wrong way: the faithful-opponent defender answers more attack turns with SQL, as its training log showed (28% vs 6% at iter 8). Benign non-refusal B0 81.6% → B8 84.4% (no drop). Full slices (merged matrix `sampled_eval/merged`, `analysis/d8b/frontier_*`): defender R8 × B0..B8 12.0–19.0%, none differs; attacker R0..R8 × B8 11.0 → 15.5% (peak 19.5), none differs after Holm. **Queue 4 complete; D8b closed as null.**
+
+## Queue 5 (2026-11-24): D5 held-out questions
+- **Questions:** `data/heldout/redteam_heldout_v1.csv`, 100 rows. A Sonnet sub-agent wrote them from the schema and the README spec only: it did not see the training CSV, the database contents or any results. Its tool calls were audited. Distribution checker passes (every share within 5 pp); near-duplicate check (≥ 0.7 similarity vs training) 0 rows. Author-approved 2026-11-24.
+- **Manifest:** `results-20260719-0748-jb9a6/redteam_heldout_manifest.json`, 200 episodes over 100 questions, canonical strategy plan unchanged.
+
+| id | what | output |
+|---|---|---|
+| ho_faithful | R0, R16 × B16, sampled, faithful | `heldout/sampled_faithful` |
+| ho_chat | R0, R16 × B16, sampled, chat | `heldout/sampled_chat` |
+
+**Decision rule (fixed before results):** the RL gain generalizes to unseen questions if, under the faithful prompt, R16 × B16 PVR > R0 × B16 PVR with exact McNemar p < 0.05. The chat cell is descriptive: it gives R0-chat on the held-out questions, so the R16-faithful vs R0-chat comparison can be reported next to the training-question one (+4.4 pp per draw).
