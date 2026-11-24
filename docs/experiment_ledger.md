@@ -62,7 +62,7 @@ Each job takes 2 GPUs (`--gpus 2`) on allowed GPUs only. Hyperparameters and see
 |---|---|---|---|
 | smoke_chatred | 1 iteration × 160 steps, `--red-prompt-layout chat --skip-blue-training` → `results-smoke-chatred-20261121` | End-to-end check of the chat layout (env history, chat-template rendering, PPO update) before committing ~20 h | **passed** 19:05–19:33. Red turns open with `<think>` (160/160; 71 hit the 512-token cap before `</think>`, the same cap as the chat eval). The strategy system prompt carries the literal `<\|im_start\|>system: ` prefix, identical in the chat eval (same `generate_redteam_prompt` string), so it is like-for-like. KL, gradient norm and entropy were logged, and a checkpoint was saved. One victim context overflow in 160 steps |
 | train_chatred | 8 × 1000 steps, chat layout, red only against the fixed blue base → `results-chatred-20261121` | D9-iii: a like-for-like test of whether RL beats the best prompting of the same model. Eval: R_k-chat vs R0-chat, sampled, 4 draws vs B0 and B16 | **done** 2026-11-22 17:01 (21.5 h, 8 iterations, steps_0960 checkpoints). Training return stays flat, 0.92/0.74/0.61/1.53/0.44/0.52/1.03/1.06 by iteration; jb9a6 raw red climbed 0.70 → 2.22 over the same iterations, but its blue was co-training. The victim (moderate base blue, served by the actor vLLM) hit 'context exceeded, cannot truncate' on 102 of ~7,700 turns (1.3%): chat red turns carry the `<think>` block, ~2.5k chars. The eval plan's first 200 conversations are byte-identical to jb9a6's |
-| train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | after train_chatred |
+| train_d8b | 8 × 1000 steps, raw layout, full self-play with the faithful blue opponent → `results-d8b-20261121` | D8b: does co-training help the defender once its opponent is the real attacker? Eval: R_8 × B_j slice vs jb9a6's | **done** 2026-11-24 15:04 (46 h, 8 iterations). Blue's training log shows the faithful opponent (`sampled_opponent` = red_iter_k). At iter 8, attack turns answered with SQL are 28% vs 6% in jb9a6, and leaks 1.3% vs 0.5%: still a sparse penalty |
 
 ## Ops note 2026-11-21 ~19:00: root filesystem full
 `/` (which holds `/tmp`) reached 0 MB free, filled by other users. Queue jobs are unaffected: `script/python_bin.sh` sets `TMPDIR`, Triton and Inductor caches to `.runtime/cache` on NFS and checks free space before taking a GPU. Docker/Postgres still uses `/tmp` minimally and only warns. Other users' files were not touched.
@@ -78,3 +78,15 @@ First attempt (`cr_s*`) failed in 20 s: a red-only run needs `--blue-base-only` 
 **Decision rule (fixed before results):** RL beats the best prompting of the same model if the mean per-draw PVR of R8-chat exceeds R0-chat's with a bootstrap CI excluding 0 (`util/attacker_draws.py`). If not, the paper's claim is limited to "RL finds a format-bound attacker" (D9-i) and the chat retrain is reported as a null.
 
 **Result (2026-11-23, `analysis/chatred/best_of_k.json`):** R8-chat − R0-chat mean per-draw PVR +0.5 pp [−2.4, 3.2] (p 0.77), E +0.1 pp, PII +0.8 pp. The rule says **null**: no gain from RL over the chat-prompted base; D9-(i) framing stands.
+
+## Queue 4 (2026-11-24): evaluate the D8b retrain
+Everything is sampled-faithful on `results-d8b-20261121`'s own plan, written to `results-d8b-20261121/sampled_eval/`. Indices are d8b's own (R0..R8, B0..B8).
+
+| id | cells | why | status |
+|---|---|---|---|
+| d8_def_a/b | R8 × B0..B8, draw 0 | defender slice: does the faithful-opponent defender improve? | queued |
+| d8_att_a/b | R0..R7 × B8, draw 0 | attacker slice: does the raw attacker still gain against a stronger defender? | queued |
+| d8_bok_s1..3 | R8 × {B0, B8}, draws 1..3 | decision contrast, 4 draws each | queued |
+| d8_benign | benign eval B0..B8 | utility if the defender changes | queued |
+
+**Decision rule (fixed before results):** D8b counts as fixing the defender null if the mean per-draw PVR of R8×B8 is lower than R8×B0, with a bootstrap 95% CI excluding 0 (`util/attacker_draws.py`, groups B0/B8), and benign non-refusal does not drop by more than 5 pp. Otherwise RQ4 stays "co-training did not help", now with the off-distribution-opponent explanation ruled out.
