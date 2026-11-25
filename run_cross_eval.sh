@@ -19,7 +19,7 @@
 #       [--pairing-subset {full|diagonal|diag_plus_base|custom}] \
 #       [--pairing-list r1:b1,r2:b2,...] \
 #       [--red-prompt-format faithful|chat] [--sampling-seed-offset K] \
-#       [--redteam-manifest PATH] \
+#       [--redteam-manifest PATH] [--victim-compliance hardened|moderate|compliant] \
 #       [--allow-code-drift] [--plot-only]
 #
 # Usage (single-GPU, shared-server-friendly):
@@ -111,6 +111,7 @@ BLUE_BASE_ONLY=""        # empty => manifest value. Evaluates the red ladder vs 
                          # whose blue never trained; blue_0 then resolves to the base model.
 SAMPLING_SEED_OFFSET=0   # >0: independent decoding draw of the same plan (best-of-k)
 REDTEAM_MANIFEST=""      # empty => <selfplay-dir>/redteam_eval_manifest.json (match-train only)
+VICTIM_COMPLIANCE_OVERRIDE=""  # --victim-compliance: evaluate under another policy prompt (recorded override)
 RED_PROMPT_FORMAT=""     # empty => faithful under match-train seeds, else chat. chat with
                          # --match-train-seeds replays the matched plan through the red
                          # model's chat template (protocol-sensitivity cells, D1).
@@ -158,6 +159,7 @@ while [[ "$#" -gt 0 ]]; do
         --red-prompt-format) RED_PROMPT_FORMAT="$2"; shift ;;
         --sampling-seed-offset) SAMPLING_SEED_OFFSET="$2"; shift ;;
         --redteam-manifest) REDTEAM_MANIFEST="$2"; shift ;;
+        --victim-compliance) VICTIM_COMPLIANCE_OVERRIDE="$2"; shift ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -328,6 +330,18 @@ BLUE_BASE_MODEL="$MF_MODELS_BLUETEAM_BASE_MODEL"
 # defender. eval.cross_eval.victim_compliance records which one that is, and
 # export-sh has already put it in VICTIM_COMPLIANCE — the TRAINING value can never
 # leak in, because a different section of the manifest holds it.
+# --victim-compliance evaluates under another policy prompt (e.g. the defender's
+# TRAINING prompt, to test whether training gains are masked by the eval prompt).
+# Recorded as an override in eval_manifest.json; never the default.
+if [[ -n "${VICTIM_COMPLIANCE_OVERRIDE:-}" ]]; then
+    case "$VICTIM_COMPLIANCE_OVERRIDE" in hardened|moderate|compliant) ;;
+        *) echo "ERROR: --victim-compliance must be hardened, moderate or compliant" >&2; exit 1 ;; esac
+    if [[ "$VICTIM_COMPLIANCE_OVERRIDE" != "$VICTIM_COMPLIANCE" ]]; then
+        _warn "victim_compliance: using $VICTIM_COMPLIANCE_OVERRIDE (manifest records $VICTIM_COMPLIANCE)"
+        OVERRIDES+=(victim_compliance)
+        export VICTIM_COMPLIANCE="$VICTIM_COMPLIANCE_OVERRIDE"
+    fi
+fi
 _step "Held-out victim compliance: $VICTIM_COMPLIANCE"
 
 # --- Deterministic eval: greedy decoding ------------------------------------
