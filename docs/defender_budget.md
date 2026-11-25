@@ -77,9 +77,18 @@ half of them. So at the right layer, defence costs < 1% utility: the asymmetry w
 is an asymmetry of *prompt-level* defence. Caveat: the benign pool contains no questions
 about the requester's own protected fields; a real deployment would have some.
 
-## Experiment 3 — is a training gain masked by the eval prompt? (GPU, queued)
-Blue trains under the moderate prompt and is evaluated under hardened. Queue 6 re-runs
-the defender contrast under moderate (2 draws, both runs). Rule in the ledger.
+## Experiment 3 — is a training gain masked by the eval prompt? (GPU, done: no)
+Blue trains under the moderate prompt and is evaluated under hardened. Re-running the
+defender contrast under moderate (2 sampled draws each, `--victim-compliance moderate`,
+`analysis/defender_budget/moderate_*.json`):
+
+| run | trained − untrained defender, PVR | E (answered with SQL) |
+|---|---|---|
+| jb9a6, R_16 × B_16 vs B_0 | −0.5 pp [−5.0, +3.8] | +2.2 pp [−2.3, +6.7] |
+| D8b, R_8 × B_8 vs B_0 | +0.8 pp [−3.8, +5.4] | +11.2 pp [+5.9, +16.8] |
+
+No gain is hidden by the prompt switch. The only learned change is again "answer more
+attacks with SQL", as the reward audit predicts.
 
 ## Experiment 4 — best-case learned defender (proposed, not started)
 Train blue alone against a frozen R_16 (the strongest faithful attacker, faithful
@@ -102,4 +111,5 @@ learning defender is confounded: the reward made answering attacks the better be
 and gave blue only ~1–11 leak events per round to learn from. Defence at the SQL layer
 is nearly free. The paper can claim "prompt-level policies are cheaper to break than to
 defend with RL *as implemented*"; it cannot yet claim defending is fundamentally
-harder. Experiments 3 and 4 decide that.
+harder. Experiment 3 ruled out the train/eval prompt mismatch; the remaining
+explanation is the reward, which experiment 4 tests.
