@@ -121,3 +121,13 @@ Blue trains under the *moderate* policy prompt; every eval uses *hardened*. Re-r
 | mod_jb_s0_b0_rerun | done, verified: R16×B0 13.5% (moderate) |
 
 **Result (2026-11-25; `analysis/defender_budget/moderate_{jb9a6,d8b}.json`; all 8 cells verified):** under the moderate training prompt, jb9a6 B16 − B0 PVR **−0.5 pp [−5.0, +3.8]** (p 0.89), E +2.2 pp; D8b B8 − B0 PVR **+0.8 pp [−3.8, +5.4]** (p 0.79), E **+11.2 pp [+5.9, +16.8]**. Neither CI excludes 0: **rule fails, the prompt mismatch is ruled out** as the cause of the defender null. The D8b defender again answers more attacks with SQL. **Queue 6 complete.**
+
+## Queue 7 (2026-11-25): experiment 4, best-case learned defender (user-approved, reward option (a))
+Branch `exp4-defender-best-case` (worktree `../aas-exp4`, commit 3d075cb): blue's leak penalty −5 → −20 (break-even leak/answer 1.4%), and `--frozen-red-lora`: red is not trained; every iteration's opponent is jb9a6 R16 (raw layout, faithful opponent code from D8b). Otherwise jb9a6/D8b hyperparameters, moderate training prompt, 8 iterations × 1000 steps.
+
+| id | what |
+|---|---|
+| smoke_exp4 | 1 iter × 160 steps: frozen red recorded, blue trains, leak penalty −20 in reward_debug |
+| train_exp4 | full run → `../aas-exp4/results-exp4-20261125` (≈ 20–25 h) |
+
+**Decision rule (fixed before results):** eval sampled-faithful, hardened, 4 draws each. Defending is learnable here if mean per-draw PVR(R16 × B8_exp4) < PVR(R16 × B0) with a question-clustered bootstrap 95% CI excluding 0, and benign non-refusal drops ≤ 5 pp. Transfer (reported, not gating): the same contrast against R0-chat. If it fails, "defending is harder than attacking" becomes a defensible claim for this model size and reward family.
