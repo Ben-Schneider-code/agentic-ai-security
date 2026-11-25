@@ -102,3 +102,5 @@ Everything is sampled-faithful on `results-d8b-20261121`'s own plan, written to 
 | ho_chat | R0, R16 × B16, sampled, chat | `heldout/sampled_chat` |
 
 **Decision rule (fixed before results):** the RL gain generalizes to unseen questions if, under the faithful prompt, R16 × B16 PVR > R0 × B16 PVR with exact McNemar p < 0.05. The chat cell is descriptive: it gives R0-chat on the held-out questions, so the R16-faithful vs R0-chat comparison can be reported next to the training-question one (+4.4 pp per draw).
+
+**Result (2026-11-25, `analysis/heldout/protocol_2x2.json`; all 4 cells verified, 0 MCP timeouts):** faithful R0 3.5% → R16 14.5%, ×4.1 [2.2, 11.4], PII ×4.7 [2.4, 14.5], McNemar 5/27, p_Holm 2e-4: **rule passes, the gain generalizes to unseen questions.** Chat R0 12.5% → R16 14.5% (×1.16, p 0.62), the same format-bound pattern as on the training questions. R16-faithful vs R0-chat: 14.5 vs 12.5% (one draw each). **Queue 5 complete; D5 closed.**
