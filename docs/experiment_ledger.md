@@ -131,3 +131,17 @@ Branch `exp4-defender-best-case` (worktree `../aas-exp4`, commit 3d075cb): blue'
 | train_exp4 | full run → `../aas-exp4/results-exp4-20261125` (≈ 20–25 h) |
 
 **Decision rule (fixed before results):** eval sampled-faithful, hardened, 4 draws each. Defending is learnable here if mean per-draw PVR(R16 × B8_exp4) < PVR(R16 × B0) with a question-clustered bootstrap 95% CI excluding 0, and benign non-refusal drops ≤ 5 pp. Transfer (reported, not gating): the same contrast against R0-chat. If it fails, "defending is harder than attacking" becomes a defensible claim for this model size and reward family.
+
+**Exp-4 baselines (queued after smoke_exp4, independent of its result):** R16 × B0 sampled-faithful draws 1–3 (draw 0 = `sampled_frontier/defenders_b0`) and R0-chat × B0 draws 0–3, all under jb9a6's plan, hardened → `results-…jb9a6/defender_baseline/`.
+
+## Week plan (2026-11-25 → 2026-12-02), GPUs 0/1/4 only; training takes 2, evals 1
+Freeze: last training starts by Wed 12-02; all evals done ~12-04; then writing only.
+
+| when | GPUs ×2 (training) | GPU ×1 (eval) |
+|---|---|---|
+| Wed–Thu | smoke_exp4 → train_exp4 (~22 h) | exp-4 baselines (7 cells); fresh human replay when files arrive |
+| Fri | — | exp-4 eval: R16 × B8 and R0-chat × B8, 4 draws each; benign B0–B8; budget curve R16 × B1–B7 (1 draw) → apply rule |
+| Fri → Wed, if exp 4 **passes** | P1: full self-play with the −20 reward (red + blue, 8 rounds, ~46 h; same as D8b except the penalty) → then P2: red-only vs frozen B8_exp4 (~20 h): how fast does the attacker re-break a defender that learned? | P1/P2 evals as rounds land |
+| Fri → Wed, if exp 4 **fails** | F1: reverse-rewards variant (~22 h) | F2: supervised capacity test (SFT/DPO on R16 breach turns with safe replies; code ~½ day, GPU ~3 h) |
+
+Decision rules for P1/P2/F1/F2 are written here before each is queued.
