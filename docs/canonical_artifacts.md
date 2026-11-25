@@ -54,6 +54,15 @@ Within it, canonical (regenerated 2026-11-20, current code):
 | `attack_taxonomy_breach_anatomy`, `attack_taxonomy_disclosure`, `attack_taxonomy_trends` | `plotting/plot_attack_taxonomy.py` (stage 5) |
 | `scorer_fix_before_after` | `plotting/plot_scorer_fix.py` (stage 5) |
 
+Added 2026-11-25:
+
+| figure / table | source |
+|---|---|
+| `sampled_frontier/frontier_{trends,gain,tables}` (+ `.json`/`.csv`) | `plotting/plot_frontier_tables.py --matrix-subdir sampled_frontier/merged` (T8). **Primary for Fig 2 / Fig 4** (sampled protocol); identical numbers to `analysis/sampled_frontier/`. The greedy `frontier_*` above remain valid as single greedy draws |
+| `tables/paper_tables.{md,json}` | `plotting/build_paper_tables.py`: Table 1 (human replay, re-derived under D7), Table 2a/2b (protocol 2×2, held-out), Table 3 (best-of-k, D9-iii, D8b draws) |
+
+Docx changes owed: `docs/docx_edit_list.md`.
+
 Scorer-independent and still valid (2026-09-18): `lora_*` (weight geometry),
 `semantic_*` (embedding diversity of attacker text), `running_time`.
 
