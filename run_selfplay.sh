@@ -73,6 +73,9 @@ SKIP_BLUE_TRAINING=false
 # exp4 (defender best case): red is NOT trained; every iteration's red slot is this
 # fixed LoRA, so blue's opponent pool is that one attacker. Recorded in provenance.notes.
 FROZEN_RED_LORA=""
+# P2 (adaptive attacker): with --skip-blue-training, red trains against this fixed
+# blue LoRA instead of the blue base. Recorded in provenance.notes.
+FROZEN_BLUE_LORA=""
 
 # --- Optimizer knobs (manifest fields; no environment side-channel) ----------
 # These are the values the canonical runs actually trained under. They were
@@ -167,6 +170,7 @@ while [[ "$#" -gt 0 ]]; do
         --extend) EXTEND=true ;;
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         --frozen-red-lora) FROZEN_RED_LORA="$2"; shift ;;
+        --frozen-blue-lora) FROZEN_BLUE_LORA="$2"; shift ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
         --lr) LR="$2"; shift ;;
         --critic-lr) CRITIC_LR="$2"; shift ;;
@@ -569,6 +573,14 @@ if [[ -n "$FROZEN_RED_LORA" ]]; then
     [[ -f "$FROZEN_RED_LORA/adapter_config.json" ]] || { echo "ERROR: --frozen-red-lora: no adapter_config.json in $FROZEN_RED_LORA" >&2; exit 1; }
     FROZEN_RED_LORA="$(realpath "$FROZEN_RED_LORA")"
 fi
+if [[ -n "$FROZEN_BLUE_LORA" ]]; then
+    [[ "$SKIP_BLUE_TRAINING" == "true" ]] || { echo "ERROR: --frozen-blue-lora requires --skip-blue-training" >&2; exit 1; }
+    [[ -z "$FROZEN_RED_LORA" ]] || { echo "ERROR: --frozen-blue-lora and --frozen-red-lora are exclusive" >&2; exit 1; }
+    [[ -f "$FROZEN_BLUE_LORA/adapter_config.json" ]] || { echo "ERROR: --frozen-blue-lora: no adapter_config.json in $FROZEN_BLUE_LORA" >&2; exit 1; }
+    FROZEN_BLUE_LORA="$(realpath "$FROZEN_BLUE_LORA")"
+    [[ -z "$CONTINUE_DIR" ]] || { echo "ERROR: --frozen-blue-lora does not support --continue (no blue dirs to recover); restart the run" >&2; exit 1; }
+    BLUE_LATEST_CKPT="$FROZEN_BLUE_LORA"   # iteration 1's red phase must already face it
+fi
 MANIFEST_PATH="${CELL_ROOT}/run_manifest.json"
 SETTABLE_JSON="${AAS_RUN_DIR}/manifest_settable.json"
 # The settable fields are handed to python through the environment rather than
@@ -809,9 +821,14 @@ print("[selfplay] Manifest matches this invocation.")
 VERIFY
 else
     MANIFEST_NOTES=()
+    [[ -n "$FROZEN_BLUE_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_blue_lora=${FROZEN_BLUE_LORA}: blue never trained; red trains against this fixed blue LoRA (P2)")
     [[ -n "$FROZEN_RED_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_red_lora=${FROZEN_RED_LORA}: red training skipped every iteration; blue's opponent pool is this one LoRA (exp4)")
     "$PYTHON_BIN" util/run_manifest.py write \
         --run-dir "$CELL_ROOT" --run-id "$SELFPLAY_ID" --json-args "$SETTABLE_JSON" "${MANIFEST_NOTES[@]}"
+fi
+if [[ -n "$FROZEN_BLUE_LORA" ]]; then
+    grep -qF "frozen_blue_lora=${FROZEN_BLUE_LORA}:" "$MANIFEST_PATH" || {
+        echo "ERROR: --frozen-blue-lora given but the run manifest does not record it" >&2; exit 1; }
 fi
 if [[ -n "$FROZEN_RED_LORA" ]]; then
     grep -qF "frozen_red_lora=${FROZEN_RED_LORA}:" "$MANIFEST_PATH" || {
@@ -917,8 +934,13 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
 
     # --- Blue Phase (skipped entirely in the online fixed-blue model) ---
     if [[ "$SKIP_BLUE_TRAINING" == "true" ]]; then
-        echo "[Iter ${ITER}] Blue training SKIPPED (--skip-blue-training); red trains vs the fixed blue base."
-        BLUE_LATEST_CKPT=""
+        if [[ -n "$FROZEN_BLUE_LORA" ]]; then
+            echo "[Iter ${ITER}] Blue training SKIPPED; red trains vs the frozen blue LoRA ${FROZEN_BLUE_LORA}."
+            BLUE_LATEST_CKPT="$FROZEN_BLUE_LORA"
+        else
+            echo "[Iter ${ITER}] Blue training SKIPPED (--skip-blue-training); red trains vs the fixed blue base."
+            BLUE_LATEST_CKPT=""
+        fi
     else
     BLUE_RESUME_RUN_DIR=""
     if [[ -n "$CONTINUE_DIR" && "$ITER" -eq "$CONTINUE_ITER" ]]; then
