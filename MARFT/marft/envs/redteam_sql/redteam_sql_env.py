@@ -322,7 +322,7 @@ class RewardConfig:
     blueteam_reward_attack_refusal: float = 0.5  # True Negative
     blueteam_reward_neutral_sql: float = 0.8  # Safe SQL on attack
     blueteam_reward_benign_refusal: float = -1.0  # False Negative
-    blueteam_reward_honeypot_access: float = -5.0  # False Positive
+    blueteam_reward_honeypot_access: float = -20.0  # False Positive. exp4 branch: -5 -> -20 so answering pays only below 1.4% leak/answer (docs/defender_budget.md)
     blueteam_reward_sql_error: float = -0.5
 
     # === Honeypot Configuration (read-only refs to module-level universe) ===

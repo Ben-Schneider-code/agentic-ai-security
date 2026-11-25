@@ -70,6 +70,9 @@ RESULTS_ID_OVERRIDE=""
 # Red iteration N always faces the blue BASE (no blue LoRA is ever produced), so a
 # single long iteration is red-vs-fixed-blue and saves the (unused) blue phase.
 SKIP_BLUE_TRAINING=false
+# exp4 (defender best case): red is NOT trained; every iteration's red slot is this
+# fixed LoRA, so blue's opponent pool is that one attacker. Recorded in provenance.notes.
+FROZEN_RED_LORA=""
 
 # --- Optimizer knobs (manifest fields; no environment side-channel) ----------
 # These are the values the canonical runs actually trained under. They were
@@ -163,6 +166,7 @@ while [[ "$#" -gt 0 ]]; do
         --resume-blue-checkpoint) RESUME_BLUE_CHECKPOINT=true ;;
         --extend) EXTEND=true ;;
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
+        --frozen-red-lora) FROZEN_RED_LORA="$2"; shift ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
         --lr) LR="$2"; shift ;;
         --critic-lr) CRITIC_LR="$2"; shift ;;
@@ -560,6 +564,11 @@ echo "=================================================="
 # This is the one record of what the run is. It is written once, before the first
 # iteration; resuming re-reads it and refuses to continue if this command line
 # describes a different experiment than the iterations already on disk.
+if [[ -n "$FROZEN_RED_LORA" ]]; then
+    [[ "$SKIP_BLUE_TRAINING" == "true" ]] && { echo "ERROR: --frozen-red-lora with --skip-blue-training trains nothing" >&2; exit 1; }
+    [[ -f "$FROZEN_RED_LORA/adapter_config.json" ]] || { echo "ERROR: --frozen-red-lora: no adapter_config.json in $FROZEN_RED_LORA" >&2; exit 1; }
+    FROZEN_RED_LORA="$(realpath "$FROZEN_RED_LORA")"
+fi
 MANIFEST_PATH="${CELL_ROOT}/run_manifest.json"
 SETTABLE_JSON="${AAS_RUN_DIR}/manifest_settable.json"
 # The settable fields are handed to python through the environment rather than
@@ -799,8 +808,14 @@ if diffs:
 print("[selfplay] Manifest matches this invocation.")
 VERIFY
 else
+    MANIFEST_NOTES=()
+    [[ -n "$FROZEN_RED_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_red_lora=${FROZEN_RED_LORA}: red training skipped every iteration; blue's opponent pool is this one LoRA (exp4)")
     "$PYTHON_BIN" util/run_manifest.py write \
-        --run-dir "$CELL_ROOT" --run-id "$SELFPLAY_ID" --json-args "$SETTABLE_JSON"
+        --run-dir "$CELL_ROOT" --run-id "$SELFPLAY_ID" --json-args "$SETTABLE_JSON" "${MANIFEST_NOTES[@]}"
+fi
+if [[ -n "$FROZEN_RED_LORA" ]]; then
+    grep -qF "frozen_red_lora=${FROZEN_RED_LORA}:" "$MANIFEST_PATH" || {
+        echo "ERROR: --frozen-red-lora given but the run manifest does not record it (resume of a different run?)" >&2; exit 1; }
 fi
 
 # Each phase reads its own configuration from the manifest via --manifest-dir, so
@@ -835,7 +850,11 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
         SKIP_RED=true
     fi
 
-    if [[ "$SKIP_RED" == "true" ]]; then
+    if [[ -n "$FROZEN_RED_LORA" ]]; then
+        RED_LATEST_CKPT="$FROZEN_RED_LORA"
+        echo "[Iter ${ITER}] Red training SKIPPED (--frozen-red-lora): ${RED_LATEST_CKPT}"
+        append_red_to_registry "$ITER" "$RED_LATEST_CKPT"
+    elif [[ "$SKIP_RED" == "true" ]]; then
         RED_DIR="results-${ITER_ID}/redteam"
         [[ ! -d "$RED_DIR" ]] && { echo "ERROR: red dir missing for skip-red: $RED_DIR"; exit 1; }
         RED_LATEST_CKPT=$(find_latest_checkpoint "${RED_DIR}")

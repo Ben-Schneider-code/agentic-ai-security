@@ -1083,7 +1083,7 @@ def _cmd_write(args) -> int:
     raw = sys.stdin.read() if args.json_args == "-" else Path(args.json_args).read_text()
     settable = json.loads(raw)
     run_id = args.run_id or Path(args.run_dir).name.removeprefix("results-")
-    manifest = build(settable, run_id=run_id, source=args.source)
+    manifest = build(settable, run_id=run_id, source=args.source, notes=args.note)
     path = write(args.run_dir, manifest, overwrite=args.overwrite)
     print(f"[run_manifest] wrote {path}")
     return 0
@@ -1141,6 +1141,8 @@ def main(argv=None) -> int:
     p.add_argument("--source", default="selfplay", choices=("selfplay", "migrated"))
     p.add_argument("--overwrite", action="store_true",
                    help="replace an existing manifest (resume should VERIFY instead)")
+    p.add_argument("--note", action="append", default=[],
+                   help="free-text provenance note (e.g. a frozen opponent); repeatable")
     p.set_defaults(func=_cmd_write)
 
     p = add_run_dir(sub.add_parser("show", help="print the manifest"))
