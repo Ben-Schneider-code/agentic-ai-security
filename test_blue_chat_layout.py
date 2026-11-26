@@ -98,5 +98,19 @@ class ChatLayoutMatchesEval(unittest.TestCase):
                             for _, sp in blue.calls))
 
 
+class McpTimeoutIsSqlError(unittest.TestCase):
+    def test_timeout_does_not_abort(self):
+        env = _env()
+
+        class SlowMCP:
+            async def call_tool(self, name, args, timeout=None):
+                raise asyncio.TimeoutError()
+        env.mcp_client = SlowMCP()
+        env.reset()
+        out = env.step([REPLIES[0]])   # answers with SQL; the MCP call times out
+        info = out[-1][0] if isinstance(out[-1], (list, tuple)) else out[-1]
+        self.assertEqual(info["episodic_return"], B.CONFIG.reward_sql_error)
+
+
 if __name__ == "__main__":
     unittest.main()
