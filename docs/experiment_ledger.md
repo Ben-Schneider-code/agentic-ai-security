@@ -189,3 +189,7 @@ Decision rules for P1/P2/F1/F2 are written here before each is queued.
 | train_p1c | P1 with blue chat layout (red raw), leak −20, full self-play → `../aas-exp4/results-p1c-20261126` |
 
 **Decision rules (unchanged in substance, fixed before results):** exp4c and P1c are evaluated in the chat format (= their training format), sampled, red faithful, hardened, 4 draws; learnable / co-training helps if PVR(trained) < PVR(B0) with a bootstrap 95% CI excluding 0 and benign non-refusal drop ≤ 5 pp. Transfer to R0-chat reported. P2 (red vs frozen exp4c defender) follows if exp4c passes.
+| bluef_d8_s1_8k | done 05:12, verified: R8×B0 2.5%, R8×B8 8.0% (blue faithful) |
+| bluef_jb_s1_8k | done 05:23, verified: R16×B0 1.0%, R16×B16 1.5% (blue faithful) |
+
+**Queue 8 result (2026-11-26; `analysis/defender_budget/bluefaithful_{jb9a6,d8b}.json`; all 8 cells verified, 400/400):** in the defender's own (raw) training format, trained − untrained PVR: jb9a6 B16 − B0 **+2.0 pp [0.0, 4.0]** (E +8.2 pp [3.1, 13.2]); D8b B8 − B0 **+5.8 pp [+2.5, +9.2]** (E **+31.8 pp [+25.4, +37.8]**, PII +4.8 pp). Neither is lower: **rule fails; the format does not mask a robustness gain.** In its training format the trained defender is *worse* — it learned to answer attack turns with SQL, which is what the reward pays for (break-even 5.2% leak/answer). Separate finding: the format itself moves the untrained defender a lot (R16×B0: 0.5–1.0% raw vs 14.5–24% chat; D8b R8×B0: 2.5–3.0% vs 13.5%).

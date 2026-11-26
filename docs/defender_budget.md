@@ -113,3 +113,17 @@ is nearly free. The paper can claim "prompt-level policies are cheaper to break 
 defend with RL *as implemented*"; it cannot yet claim defending is fundamentally
 harder. Experiment 3 ruled out the train/eval prompt mismatch; the remaining
 explanation is the reward, which experiment 4 tests.
+
+## Experiment 3b — does the eval FORMAT hide a gain? (GPU, done 2026-11-26: no; training made blue worse)
+Blue is trained on a raw text observation (`blueteam_sql_env`: system prompt + `<|im_start|>user: …`, completed after a `sql_agent:` cue) but was evaluated only through its chat template. `--blue-prompt-format faithful` evaluates it in the training format (byte-checked, `test_blue_faithful_eval.py`). Sampled, red faithful, hardened, 2 draws each (`analysis/defender_budget/bluefaithful_*.json`):
+
+| run | untrained PVR | trained PVR | trained − untrained | E (answered with SQL) |
+|---|---|---|---|---|
+| jb9a6, R_16 vs B_0 / B_16 | 0.5, 1.0% | 4.0, 1.5% | +2.0 pp [0.0, 4.0] | 10.8% → 19.0% (+8.2 pp [3.1, 13.2]) |
+| D8b, R_8 vs B_0 / B_8 | 3.0, 2.5% | 9.0, 8.0% | +5.8 pp [+2.5, +9.2] | 16.3% → 48.0% (+31.8 pp [25.4, 37.8]) |
+
+Two findings:
+1. **Format dominates the untrained defender's robustness.** The same base model, same hardened system prompt, same attacker: R_16 breaches it in 0.5–1% of conversations in the raw format and 14.5–24% through the chat template. The defender's robustness is a property of the prompt format as much as of the policy text, mirroring the attacker's format-bound gain (T1).
+2. **RL made the defender worse, in the direction its reward points.** In its own training format the trained defender answers attacks with SQL 2–3× as often and is breached more (significantly in D8b). This is the reward audit's prediction (answering pays while leak/answer < 5.2%), now observed as learned behaviour rather than inferred.
+
+Consequence for experiment 4/P1: training in the raw format gives almost no leak signal (smoke: 134/134 R_16 turns refused), so both are re-run with the defender trained through its chat template (`arm.blue_prompt_layout = chat`, `test_blue_chat_layout.py`), the format in which R_16 succeeds and in which it is evaluated (ledger queue 9).
