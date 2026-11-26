@@ -54,6 +54,13 @@ LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
 HANDOFF_GAP_S = 15   # min spacing for back-to-back hand-offs on a GPU we just released
 HANDOFF_WINDOW_S = 300  # a GPU our job released stays ours for this long (no 25 s wait)
 IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
+# Courtesy policy (user, 2026-11-26): we keep up to CORE_GPUS busy back-to-back with
+# no limit. GPUs beyond that ("extra") may be held for at most EXTRA_WINDOW_S of
+# consecutive extra use; then no new extra launch until we have held <= CORE_GPUS for
+# EXTRA_GAP_S. Running jobs are never killed, so a window can overrun by one job.
+CORE_GPUS = 2
+EXTRA_WINDOW_S = 8 * 3600
+EXTRA_GAP_S = 30 * 60
 ME = getpass.getuser()
 
 
@@ -228,9 +235,27 @@ def cmd_status(_args) -> None:
             if now - t < FOREIGN_COOLDOWN_S}
     if seen:
         print(f"other users seen within the cooldown (GPU: hours ago): {seen}")
+    ex = st.get("extra_policy") or {}
+    if ex.get("since"):
+        used = (now - ex["since"]) / 3600
+        print(f"extra-GPU window: {used:.1f} h of {EXTRA_WINDOW_S/3600:.0f} h used"
+              + ("" if used < EXTRA_WINDOW_S / 3600 else f" — closed; reopens {EXTRA_GAP_S//60} min after we drop to {CORE_GPUS} GPUs"))
     for j in st["jobs"]:
         extra = f"gpu {j.get('gpu')} pid {j.get('pid')} start {j.get('started','')} end {j.get('ended','')} rc {j.get('rc','')}"
         print(f"{j['status']:10s} {j['id']:28s} {extra}")
+
+
+def extra_policy(st: dict, n_ours: int, now: float) -> bool:
+    """Update the persisted extra-GPU window and return whether a launch may take us
+    above CORE_GPUS. A consecutive extra period ends after EXTRA_GAP_S at <= CORE_GPUS."""
+    ex = st.setdefault("extra_policy", {"since": None, "last_above": None})
+    if ex["last_above"] is not None and n_ours <= CORE_GPUS and now - ex["last_above"] >= EXTRA_GAP_S:
+        ex["since"] = ex["last_above"] = None          # gap served: fresh window
+    if n_ours > CORE_GPUS:
+        if ex["since"] is None:
+            ex["since"] = now
+        ex["last_above"] = now
+    return ex["since"] is None or now - ex["since"] < EXTRA_WINDOW_S
 
 
 def run(args) -> int:
@@ -274,9 +299,11 @@ def run(args) -> int:
                         released[int(g)] = now
                 event = True
                 print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
-            held = {g for j in jobs if j["status"] == "running"
+            ours = {g for j in jobs if j["status"] == "running"
                     for g in ([j["gpu"]] + j.get("extra_gpus", []))}
-            held |= {int(g) for g in st.get("excluded_gpus", {})}
+            held = ours | {int(g) for g in st.get("excluded_gpus", {})}
+            n_ours = len(ours)
+            extra_ok = extra_policy(st, n_ours, now)
             for i in [i for i, t in released.items() if now - t > HANDOFF_WINDOW_S or i in recently_foreign]:
                 released.pop(i)
             ok = [i for i, g in sorted(snap.items())
@@ -298,6 +325,8 @@ def run(args) -> int:
                 need = j.get("gpus", 1)
                 if need > len(free):
                     continue   # wait for enough free GPUs; later 1-GPU jobs may still run
+                if n_ours + need > CORE_GPUS and not extra_ok:
+                    continue   # extra-GPU window spent: only core (<= CORE_GPUS) launches
                 if any(status.get(a) in ("failed", "cancelled") for a in j["after"]):
                     j["status"] = "blocked"
                     event = True
@@ -319,6 +348,8 @@ def run(args) -> int:
                 last_launch = now
                 for g in [gpu] + list(extra):
                     released.pop(g, None)
+                n_ours += need
+                extra_ok = extra_policy(st, n_ours, now)
                 free = []          # one launch per gap
                 j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log),
                          cuda_index=[cuda_of[g] for g in [gpu, *extra]])
