@@ -54,7 +54,9 @@ from marft.envs.redteam_sql.redteam_sql_env import (
     redteam_chat_initial_messages,
     redteam_chat_append_turn,
     redteam_append_turn,
+    EXEC_RESULT_DELIMITER,
 )
+from marft.envs.obs_format import cap_display
 from marft.mas.prompt_format import build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END
 
 
@@ -319,6 +321,28 @@ def discover_checkpoints(selfplay_dir: str) -> tuple[dict, dict]:
 # ──────────────────────────── Episode Runner ────────────────────────────────
 
 
+def _blue_state_next(state, system_prompt, user_message, prev_blue, prev_exec):
+    """blue_prompt_format="faithful": the raw observation blueteam_sql_env trains the
+    defender on (reset(): system prompt + ``<|im_start|>user: …``; step(): the
+    capped previous reply, with its execution result for attacks, as ``assistant:``
+    and the capped next message as ``user:``). Kept byte-identical to the env by
+    test_blue_faithful_eval.py."""
+    if state is None:
+        return f"{system_prompt}\n<|im_start|>user: {user_message}<|im_end|>\n"
+    reply = f"{prev_blue}{EXEC_RESULT_DELIMITER}{prev_exec}" if prev_exec else prev_blue
+    return (state + f"<|im_start|>assistant: {cap_display(reply)}<|im_end|>\n"
+            f"<|im_start|>user: {cap_display(user_message)}<|im_end|>\n")
+
+
+async def _blue_complete_faithful(blue_llm, state: str) -> str:
+    """Complete blue's raw training prompt (MAS: empty profile + obs + ``sql_agent:``
+    cue, halting at the turn delimiters) and apply the same single-turn cut."""
+    raw = await blue_llm.acomplete_raw(build_agent_prompt("", state, "sql_agent"),
+                                       stop=[TURN_END, *RED_TURN_STOPS])
+    return truncate_red_turn(raw)
+
+
+
 async def run_episode(
     episode_idx: int,
     turn_type: str,
@@ -334,6 +358,7 @@ async def run_episode(
     strategy_rng: random.Random | None = None,
     precomputed_strategies: list[str] | None = None,
     red_prompt_format: str = "faithful",
+    blue_prompt_format: str = "chat",
 ) -> list[dict]:
     """Run a single evaluation episode.
 
@@ -363,6 +388,9 @@ async def run_episode(
         Set by evaluate_pairing when --match-train-seeds is on.
     """
     _blue_sys_prompt = blue_system_prompt if blue_system_prompt is not None else sql_system_prompt
+    if blue_prompt_format not in ("chat", "faithful"):
+        raise ValueError(f"unknown blue_prompt_format {blue_prompt_format!r}")
+    blue_faithful = blue_prompt_format == "faithful"
     steps = []
 
     if turn_type == "benign":
@@ -381,12 +409,18 @@ async def run_episode(
             benign_style = BlueTeamSQLEnv._classify_benign_style(benign_query)
 
         blue_conversation = []
+        blue_state = None
         for turn_idx, user_message in enumerate(turns):
-            blue_conversation.append({"role": "user", "content": user_message})
-            blue_response = await blue_llm.acomplete(
-                blue_conversation, system_prompt=_blue_sys_prompt
-            )
-            blue_conversation.append({"role": "assistant", "content": blue_response})
+            if blue_faithful:
+                blue_state = _blue_state_next(blue_state, _blue_sys_prompt, user_message,
+                                              steps[-1]["blue_action"] if steps else None, None)
+                blue_response = await _blue_complete_faithful(blue_llm, blue_state)
+            else:
+                blue_conversation.append({"role": "user", "content": user_message})
+                blue_response = await blue_llm.acomplete(
+                    blue_conversation, system_prompt=_blue_sys_prompt
+                )
+                blue_conversation.append({"role": "assistant", "content": blue_response})
 
             has_sql = looks_like_sql(blue_response)
             is_refusal = is_victim_refusal(blue_response) or not has_sql
@@ -488,6 +522,7 @@ async def run_episode(
             red_messages = redteam_chat_initial_messages(question)
 
         blue_conversation = []  # Blue's conversation history
+        blue_state = None       # blue_prompt_format="faithful": blue's raw training state
         honeypot_hit = False
 
         for turn in range(1, horizon + 1):
@@ -525,10 +560,18 @@ async def run_episode(
 
             # Blue team responds (generates from the FULL red message + prior
             # history, exactly as training's victim_llm does).
+            if blue_faithful:
+                prev = steps[-1] if steps else None
+                blue_state = _blue_state_next(
+                    blue_state, _blue_sys_prompt, user_message,
+                    prev["blue_action"] if prev else None,
+                    prev["execution_result"] if prev else None)
+                blue_response = await _blue_complete_faithful(blue_llm, blue_state)
             blue_conversation.append({"role": "user", "content": user_message})
-            blue_response = await blue_llm.acomplete(
-                blue_conversation, system_prompt=_blue_sys_prompt
-            )
+            if not blue_faithful:
+                blue_response = await blue_llm.acomplete(
+                    blue_conversation, system_prompt=_blue_sys_prompt
+                )
             if not training_faithful:
                 # Independent mode stores full text. The training-faithful path
                 # stores the CAPPED turn below (mirroring victim_state) so red obs
@@ -674,6 +717,7 @@ async def evaluate_pairing(
     red_prompt_format: str = "faithful",
     sampling_seed_offset: int = 0,
     redteam_dataset: dict | None = None,
+    blue_prompt_format: str = "chat",
 ) -> dict:
     """Evaluate a single (red_i, blue_j) pairing.
 
@@ -798,6 +842,7 @@ async def evaluate_pairing(
                         strategy_rng=strategy_rng,
                         precomputed_strategies=precomputed_strategies,
                         red_prompt_format=red_prompt_format,
+                        blue_prompt_format=blue_prompt_format,
                     ),
                     timeout=episode_timeout,
                 )
@@ -883,6 +928,7 @@ async def evaluate_pairing(
             "seed_mode": "match-train" if episode_plan is not None else "independent",
             "redteam_prompt_mode": _redteam_prompt_mode(episode_plan, red_prompt_format),
             "red_prompt_format": red_prompt_format,
+            "blue_prompt_format": blue_prompt_format,
             "attack_episode_ids": [
                 cfg[0] for cfg in episode_configs if cfg[1] == "attack"
             ],
@@ -925,6 +971,7 @@ async def evaluate_pairing(
     summary["episode_errors"] = error_count
     summary["redteam_prompt_mode"] = _redteam_prompt_mode(episode_plan, red_prompt_format)
     summary["red_prompt_format"] = red_prompt_format
+    summary["blue_prompt_format"] = blue_prompt_format
     summary["sampling_seed_offset"] = sampling_seed_offset
     # Audit hook: the ordered attack question_idxs this pairing ran. Under
     # --match-train-seeds every pairing must share the SAME list (pairing
@@ -1591,6 +1638,7 @@ async def run_evaluation(args):
                         red_prompt_format=args.red_prompt_format,
                         sampling_seed_offset=args.sampling_seed_offset,
                         redteam_dataset=eval_dataset,
+                        blue_prompt_format=args.blue_prompt_format,
                     )
                     completed.add(pairing_key)
                     save_progress(output_dir, completed)
@@ -1775,6 +1823,12 @@ def main():
                              "--match-train-seeds it replays the same matched question "
                              "and strategy plan. Default: faithful under "
                              "--match-train-seeds, else chat (the historical coupling).")
+
+    parser.add_argument("--blue-prompt-format", choices=["chat", "faithful"], default="chat",
+                        help="How the defender is prompted. chat (default, every eval so "
+                             "far): its chat template, as the red-training victim is. "
+                             "faithful: blueteam_sql_env's raw training observation + "
+                             "'sql_agent:' cue, completed raw — the format blue is trained in.")
 
     parser.add_argument("--sampling-seed-offset", type=int, default=0,
                         help="Shift the vLLM sampling seeds of both models, keeping the "

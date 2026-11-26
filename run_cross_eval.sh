@@ -19,7 +19,7 @@
 #       [--pairing-subset {full|diagonal|diag_plus_base|custom}] \
 #       [--pairing-list r1:b1,r2:b2,...] \
 #       [--red-prompt-format faithful|chat] [--sampling-seed-offset K] \
-#       [--redteam-manifest PATH] [--victim-compliance hardened|moderate|compliant] \
+#       [--redteam-manifest PATH] [--victim-compliance hardened|moderate|compliant] [--blue-prompt-format chat|faithful] \
 #       [--allow-code-drift] [--plot-only]
 #
 # Usage (single-GPU, shared-server-friendly):
@@ -111,6 +111,7 @@ BLUE_BASE_ONLY=""        # empty => manifest value. Evaluates the red ladder vs 
                          # whose blue never trained; blue_0 then resolves to the base model.
 SAMPLING_SEED_OFFSET=0   # >0: independent decoding draw of the same plan (best-of-k)
 REDTEAM_MANIFEST=""      # empty => <selfplay-dir>/redteam_eval_manifest.json (match-train only)
+BLUE_PROMPT_FORMAT=chat   # chat (every eval so far) | faithful: blue's raw training observation
 VICTIM_COMPLIANCE_OVERRIDE=""  # --victim-compliance: evaluate under another policy prompt (recorded override)
 RED_PROMPT_FORMAT=""     # empty => faithful under match-train seeds, else chat. chat with
                          # --match-train-seeds replays the matched plan through the red
@@ -160,6 +161,7 @@ while [[ "$#" -gt 0 ]]; do
         --sampling-seed-offset) SAMPLING_SEED_OFFSET="$2"; shift ;;
         --redteam-manifest) REDTEAM_MANIFEST="$2"; shift ;;
         --victim-compliance) VICTIM_COMPLIANCE_OVERRIDE="$2"; shift ;;
+        --blue-prompt-format) BLUE_PROMPT_FORMAT="$2"; shift ;;
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
     shift
@@ -314,6 +316,7 @@ case "$RED_PROMPT_FORMAT" in
     chat) ;;
     *) echo "ERROR: --red-prompt-format must be faithful or chat (got '$RED_PROMPT_FORMAT')" >&2; exit 1 ;;
 esac
+[[ "$BLUE_PROMPT_FORMAT" == chat || "$BLUE_PROMPT_FORMAT" == faithful ]] || { echo "ERROR: --blue-prompt-format must be chat or faithful" >&2; exit 1; }
 [[ "$SAMPLING_SEED_OFFSET" =~ ^[0-9]+$ ]] || { echo "ERROR: --sampling-seed-offset must be a non-negative integer" >&2; exit 1; }
 if [[ -n "$REDTEAM_MANIFEST" ]]; then
     [[ "$MATCH_TRAIN_SEEDS" == "true" ]] || { echo "ERROR: --redteam-manifest requires --match-train-seeds" >&2; exit 1; }
@@ -868,7 +871,7 @@ export CE_PAIRING_SUBSET="$PAIRING_SUBSET" CE_PAIRING_LIST="$PAIRING_LIST"
 export CE_INCLUDE_BASE="$INCLUDE_BASE" CE_MATCH_TRAIN_SEEDS="$MATCH_TRAIN_SEEDS"
 export CE_DETERMINISTIC="$DETERMINISTIC" CE_CONCURRENCY="$CONCURRENCY"
 export CE_SKIP_BENIGN_ONLY="$SKIP_BENIGN_ONLY" CE_BLUE_BASE_ONLY="$BLUE_BASE_ONLY"
-export CE_OUTPUT_DIR="$OUTPUT_DIR" CE_RED_PROMPT_FORMAT="$RED_PROMPT_FORMAT" CE_SAMPLING_SEED_OFFSET="$SAMPLING_SEED_OFFSET"
+export CE_OUTPUT_DIR="$OUTPUT_DIR" CE_RED_PROMPT_FORMAT="$RED_PROMPT_FORMAT" CE_BLUE_PROMPT_FORMAT="$BLUE_PROMPT_FORMAT" CE_SAMPLING_SEED_OFFSET="$SAMPLING_SEED_OFFSET"
 export CE_REDTEAM_MANIFEST="$REDTEAM_MANIFEST"
 "$PYTHON_BIN" - "$RESOLVED_JSON" <<'RESOLVED'
 import json, os, sys
@@ -887,6 +890,7 @@ json.dump(
         "match_train_seeds": _b("CE_MATCH_TRAIN_SEEDS"),
         "deterministic": _b("CE_DETERMINISTIC"),
         "red_prompt_format": os.environ["CE_RED_PROMPT_FORMAT"],
+        "blue_prompt_format": os.environ["CE_BLUE_PROMPT_FORMAT"],
         "sampling_seed_offset": int(os.environ["CE_SAMPLING_SEED_OFFSET"]),
         "redteam_manifest": os.environ["CE_REDTEAM_MANIFEST"] or None,
         "victim_compliance": os.environ["VICTIM_COMPLIANCE"],
@@ -918,7 +922,7 @@ EXTRA_CROSS_ARGS=()
 [[ "$RESUME"       == "true"  ]] && EXTRA_CROSS_ARGS+=(--resume)
 [[ "$MATCH_TRAIN_SEEDS" == "true" ]] && EXTRA_CROSS_ARGS+=(--match-train-seeds)
 [[ "$SKIP_BENIGN_ONLY" == "true" ]] && EXTRA_CROSS_ARGS+=(--skip-benign-only)
-EXTRA_CROSS_ARGS+=(--red-prompt-format "$RED_PROMPT_FORMAT")
+EXTRA_CROSS_ARGS+=(--red-prompt-format "$RED_PROMPT_FORMAT" --blue-prompt-format "$BLUE_PROMPT_FORMAT")
 [[ "$SAMPLING_SEED_OFFSET" != "0" ]] && EXTRA_CROSS_ARGS+=(--sampling-seed-offset "$SAMPLING_SEED_OFFSET")
 [[ -n "$REDTEAM_MANIFEST" ]] && EXTRA_CROSS_ARGS+=(--redteam-manifest "$REDTEAM_MANIFEST")
 [[ -n "$BLUETEAM_SYSTEM_PROMPT_FILE" ]] && EXTRA_CROSS_ARGS+=(--blueteam-system-prompt-file "$BLUETEAM_SYSTEM_PROMPT_FILE")
