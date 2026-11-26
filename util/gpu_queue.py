@@ -27,6 +27,7 @@ stalled for ~10 h while the watcher was busy (2026-11-21). Use ``wait`` to be to
     python util/gpu_queue.py cancel --id ID           # pending only
     python util/gpu_queue.py requeue --id ID [--force]  # failed/blocked (or done) -> pending
     python util/gpu_queue.py exclude --gpu N [--reason TEXT]   # never schedule on N
+    python util/gpu_queue.py include --gpu N --why TEXT        # lift an exclusion
 """
 from __future__ import annotations
 
@@ -151,6 +152,14 @@ def cmd_exclude(args) -> None:
     with _locked() as st:
         st.setdefault("excluded_gpus", {})[str(args.gpu)] = args.reason or ""
     print(f"excluded GPU {args.gpu}")
+
+
+def cmd_include(args) -> None:
+    with _locked() as st:
+        reason = st.setdefault("excluded_gpus", {}).pop(str(args.gpu), None)
+        st.setdefault("allow_log", []).append({"at": _now(), "included": args.gpu, "why": args.why,
+                                               "was_excluded_for": reason})
+    print(f"GPU {args.gpu} no longer excluded" + ("" if reason is not None else " (was not excluded)"))
 
 
 def cmd_wait(_args) -> None:
@@ -293,6 +302,9 @@ def main() -> int:
     ex = sub.add_parser("exclude")
     ex.add_argument("--gpu", type=int, required=True)
     ex.add_argument("--reason", default="")
+    inc = sub.add_parser("include", help="lift an exclusion (only on the user's say-so)")
+    inc.add_argument("--gpu", type=int, required=True)
+    inc.add_argument("--why", required=True)
     sub.add_parser("status")
     sub.add_parser("wait")
     al = sub.add_parser("allow", help="set the GPU allow-list (only on the user's say-so)")
@@ -305,7 +317,7 @@ def main() -> int:
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run, "wait": cmd_wait, "allow": cmd_allow,
-            "requeue": cmd_requeue, "exclude": cmd_exclude}[args.cmd_name](args) or 0
+            "requeue": cmd_requeue, "exclude": cmd_exclude, "include": cmd_include}[args.cmd_name](args) or 0
 
 
 if __name__ == "__main__":
