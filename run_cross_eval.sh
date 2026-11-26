@@ -479,7 +479,8 @@ if [[ "$PAIRING_SUBSET" == "custom" && -n "$PAIRING_LIST" ]]; then
     for iter in "${!BLUE_LORAS[@]}"; do [[ -n "${_NEED_BLUE[$iter]:-}" ]] || unset "BLUE_LORAS[$iter]"; done
     if [[ ${#RED_LORAS[@]} -eq 0 && -n "$_KEEP_RED" ]]; then RED_LORAS[$_KEEP_RED]=$(realpath "$(find_latest_checkpoint "$SELFPLAY_DIR/iter_${_KEEP_RED}/redteam")"); fi
     if [[ ${#BLUE_LORAS[@]} -eq 0 && -n "$_KEEP_BLUE" ]]; then BLUE_LORAS[$_KEEP_BLUE]=$(realpath "$(find_latest_checkpoint "$SELFPLAY_DIR/iter_${_KEEP_BLUE}/blueteam")"); fi
-    echo "  Serving only the pairing list's adapters: red ${!RED_LORAS[*]:-none} | blue ${!BLUE_LORAS[*]:-none}"
+    _SR="${!RED_LORAS[*]}"; _SB="${!BLUE_LORAS[*]}"
+    echo "  Serving only the pairing list's adapters: red ${_SR:-none} | blue ${_SB:-none}"
 fi
 
 N_RED=${#RED_LORAS[@]}
