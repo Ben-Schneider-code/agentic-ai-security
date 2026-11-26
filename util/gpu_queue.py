@@ -81,6 +81,33 @@ def _alive(pid: int) -> bool:
         return False
 
 
+def cuda_index_map() -> dict[int, int]:
+    """nvidia-smi (NVML/PCI) index -> CUDA device index, matched by UUID.
+
+    CUDA skips devices it cannot open, so the numbering diverges from nvidia-smi
+    after a broken card (2026-11-26: nvidia-smi 6 is CUDA-invisible, so CUDA 6 is
+    nvidia-smi 7). The queue schedules by nvidia-smi index (what occupancy is read
+    from) and launches with the CUDA index of that same physical GPU, under
+    CUDA_DEVICE_ORDER=PCI_BUS_ID. A GPU with no CUDA index is never scheduled."""
+    q = subprocess.run(["nvidia-smi", "--query-gpu=index,uuid", "--format=csv,noheader"],
+                       capture_output=True, text=True, check=True)
+    smi = {u.strip().removeprefix("GPU-"): int(i) for i, u in
+           (line.split(",") for line in q.stdout.strip().splitlines())}
+    # One fresh process per CUDA index: device_count() can include a device that
+    # then fails to open, and a failed init poisons the rest of that process.
+    out = {}
+    for ci in range(len(smi)):
+        r = subprocess.run([sys.executable, "-c",
+                            "import torch;print(torch.cuda.get_device_properties(0).uuid)"],
+                           capture_output=True, text=True,
+                           env={**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+                                "CUDA_VISIBLE_DEVICES": str(ci)})
+        u = r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else ""
+        if u in smi:
+            out[smi[u]] = ci
+    return out
+
+
 def snapshot() -> dict[int, dict]:
     """{gpu index: {'foreign': bool, 'mine_pids': set, 'mem': int}}"""
     q = subprocess.run(["nvidia-smi", "--query-gpu=index,uuid,memory.used",
@@ -212,6 +239,8 @@ def run(args) -> int:
     t0 = time.time()
     last_launch = 0.0
     released: dict[int, float] = {}   # GPU -> when OUR job on it ended (back-to-back hand-off)
+    cuda_of = cuda_index_map()
+    print(f"[{_now()}] nvidia-smi -> CUDA index map: {cuda_of}", flush=True)
     LOGS.mkdir(parents=True, exist_ok=True)
     print(f"[{_now()}] runner up (pid {os.getpid()}), free = no foreign process for {FREE_AFTER_S}s", flush=True)
     while True:
@@ -251,7 +280,7 @@ def run(args) -> int:
             for i in [i for i, t in released.items() if now - t > HANDOFF_WINDOW_S or i in recently_foreign]:
                 released.pop(i)
             ok = [i for i, g in sorted(snap.items())
-                  if i in allowed and i not in recently_foreign
+                  if i in allowed and i in cuda_of and i not in recently_foreign
                   and i not in held and not g["mine_pids"]]
             # A GPU our own job just released is handed straight to the next job (no
             # observation wait), so the queue keeps it back-to-back; others wait FREE_AFTER_S.
@@ -280,10 +309,10 @@ def run(args) -> int:
                 log = LOGS / f"{j['id']}.log"
                 rcf = LOGS / f"{j['id']}.rc"
                 rcf.unlink(missing_ok=True)
-                cmd = j["cmd"].replace("{GPU}", str(gpu))
+                cmd = j["cmd"].replace("{GPU}", str(cuda_of[gpu]))
                 for i, g in enumerate(extra, start=2):
-                    cmd = cmd.replace(f"{{GPU{i}}}", str(g))
-                wrapped = f"cd {ROOT} && ( {cmd} ); echo $? > {rcf}"
+                    cmd = cmd.replace(f"{{GPU{i}}}", str(cuda_of[g]))
+                wrapped = f"cd {ROOT} && export CUDA_DEVICE_ORDER=PCI_BUS_ID && ( {cmd} ); echo $? > {rcf}"
                 p = subprocess.Popen(["setsid", "bash", "-lc", wrapped], stdout=open(log, "a"),
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 procs[j["id"]] = p
@@ -291,8 +320,9 @@ def run(args) -> int:
                 for g in [gpu] + list(extra):
                     released.pop(g, None)
                 free = []          # one launch per gap
-                j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log))
-                print(f"[{_now()}] start {j['id']} on GPU {gpu} (pid {p.pid})", flush=True)
+                j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log),
+                         cuda_index=[cuda_of[g] for g in [gpu, *extra]])
+                print(f"[{_now()}] start {j['id']} on GPU {gpu} (CUDA {cuda_of[gpu]}) (pid {p.pid})", flush=True)
             pending = [j for j in jobs if j["status"] in ("pending", "running")]
         if args.exit_on_event and event:
             return 0
