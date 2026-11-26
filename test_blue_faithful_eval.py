@@ -62,6 +62,7 @@ def _env() -> B.BlueTeamSQLEnv:
     env._opponent_sample_count = 0
     env.max_steps = 5
     env.prompt_layout = "raw"
+    env.blue_layout = "raw"
     env.attacker_llm = FakeAttacker()
     env.mcp_client = FakeMCP()
     env._loop = env.attacker_llm.loop

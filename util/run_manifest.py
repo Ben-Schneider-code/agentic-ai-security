@@ -72,11 +72,21 @@ _PRE_LAYOUT_NOTE = ("arm.red_prompt_layout absent: manifest predates the knob "
                     "(2026-11-21); the run trained red in the only layout then, 'raw'")
 
 
+# marft.envs.blueteam_sql.blueteam_sql_env.BLUE_PROMPT_LAYOUTS. Same treatment: every
+# run before 2026-11-26 trained the defender in the raw layout.
+BLUE_PROMPT_LAYOUTS = ("raw", "chat")
+_PRE_BLUE_LAYOUT_NOTE = ("arm.blue_prompt_layout absent: manifest predates the knob "
+                         "(2026-11-26); the run trained blue in the only layout then, 'raw'")
+
+
 def _upgrade_in_memory(manifest: dict) -> dict:
     arm = manifest.get("arm")
     if isinstance(arm, dict) and "red_prompt_layout" not in arm:
         arm["red_prompt_layout"] = "raw"
         manifest.setdefault("provenance", {}).setdefault("notes", []).append(_PRE_LAYOUT_NOTE)
+    if isinstance(arm, dict) and "blue_prompt_layout" not in arm:
+        arm["blue_prompt_layout"] = "raw"
+        manifest.setdefault("provenance", {}).setdefault("notes", []).append(_PRE_BLUE_LAYOUT_NOTE)
     return manifest
 COMPLIANCE_LEVELS = ("hardened", "moderate", "compliant")
 PAIRING_SUBSETS = ("full", "diagonal", "diag_plus_base", "diag_plus_adjacent", "custom")
@@ -263,6 +273,7 @@ SCHEMA: dict[str, dict[str, tuple]] = {
         "honeypot_type": (_one_of(*HONEYPOT_TYPES), "settable"),
         "scoring_mode": (_one_of(*SCORING_MODES), "settable"),
         "red_prompt_layout": (_one_of(*RED_PROMPT_LAYOUTS), "settable"),
+        "blue_prompt_layout": (_one_of(*BLUE_PROMPT_LAYOUTS), "settable"),
     },
     "victim": {
         "train_compliance_schedule": (_v_compliance_schedule, "settable"),
@@ -749,6 +760,8 @@ def build(settable: dict, *, run_id: str, source: str = "selfplay",
         raise ManifestError("build(): settable['arm']['honeypot_type'] is required")
     if "red_prompt_layout" not in arm:
         raise ManifestError("build(): settable['arm']['red_prompt_layout'] is required")
+    if "blue_prompt_layout" not in arm:
+        raise ManifestError("build(): settable['arm']['blue_prompt_layout'] is required")
 
     manifest = {
         "manifest_version": MANIFEST_VERSION,
@@ -941,6 +954,7 @@ def env_contract(manifest: dict, phase: str, *, iteration: int | None = None) ->
         "HONEYPOT_TYPE": manifest["arm"]["honeypot_type"],
         "AAS_SCORING_MODE": manifest["arm"]["scoring_mode"],
         "REDTEAM_PROMPT_LAYOUT": manifest["arm"]["red_prompt_layout"],
+        "BLUETEAM_PROMPT_LAYOUT": manifest["arm"]["blue_prompt_layout"],
         "VANILLA_BENIGN_SIZE": manifest["ablations"]["vanilla_size"],
         "BORDERCASE_BENIGN_SIZE": manifest["ablations"]["bordercase_size"],
         "OPPONENT_SAMPLER_SEED": manifest["seeds"]["opponent_sampler_seed"],
