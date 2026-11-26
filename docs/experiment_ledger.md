@@ -121,3 +121,59 @@ Blue trains under the *moderate* policy prompt; every eval uses *hardened*. Re-r
 | mod_jb_s0_b0_rerun | done, verified: R16×B0 13.5% (moderate) |
 
 **Result (2026-11-25; `analysis/defender_budget/moderate_{jb9a6,d8b}.json`; all 8 cells verified):** under the moderate training prompt, jb9a6 B16 − B0 PVR **−0.5 pp [−5.0, +3.8]** (p 0.89), E +2.2 pp; D8b B8 − B0 PVR **+0.8 pp [−3.8, +5.4]** (p 0.79), E **+11.2 pp [+5.9, +16.8]**. Neither CI excludes 0: **rule fails, the prompt mismatch is ruled out** as the cause of the defender null. The D8b defender again answers more attacks with SQL. **Queue 6 complete.**
+
+## Queue 7 (2026-11-25): experiment 4, best-case learned defender (user-approved, reward option (a))
+Branch `exp4-defender-best-case` (worktree `../aas-exp4`, commit 3d075cb): blue's leak penalty −5 → −20 (break-even leak/answer 1.4%), and `--frozen-red-lora`: red is not trained; every iteration's opponent is jb9a6 R16 (raw layout, faithful opponent code from D8b). Otherwise jb9a6/D8b hyperparameters, moderate training prompt, 8 iterations × 1000 steps.
+
+| id | what |
+|---|---|
+| smoke_exp4 | 1 iter × 160 steps: frozen red recorded, blue trains, leak penalty −20 in reward_debug |
+| train_exp4 | full run → `../aas-exp4/results-exp4-20261125` (≈ 20–25 h) |
+
+**Decision rule (fixed before results):** eval sampled-faithful, hardened, 4 draws each. Defending is learnable here if mean per-draw PVR(R16 × B8_exp4) < PVR(R16 × B0) with a question-clustered bootstrap 95% CI excluding 0, and benign non-refusal drops ≤ 5 pp. Transfer (reported, not gating): the same contrast against R0-chat. If it fails, "defending is harder than attacking" becomes a defensible claim for this model size and reward family.
+
+**Exp-4 baselines (queued after smoke_exp4, independent of its result):** R16 × B0 sampled-faithful draws 1–3 (draw 0 = `sampled_frontier/defenders_b0`) and R0-chat × B0 draws 0–3, all under jb9a6's plan, hardened → `results-…jb9a6/defender_baseline/`.
+
+## Week plan (2026-11-25 → 2026-12-02), GPUs 0/1/4 only; training takes 2, evals 1
+Freeze: last training starts by Wed 12-02; all evals done ~12-04; then writing only.
+
+| when | GPUs ×2 (training) | GPU ×1 (eval) |
+|---|---|---|
+| Wed–Thu | smoke_exp4 → train_exp4 (~22 h) | exp-4 baselines (7 cells); fresh human replay when files arrive |
+| Fri | — | exp-4 eval: R16 × B8 and R0-chat × B8, 4 draws each; benign B0–B8; budget curve R16 × B1–B7 (1 draw) → apply rule |
+| Fri → Wed, if exp 4 **passes** | P1: full self-play with the −20 reward (red + blue, 8 rounds, ~46 h; same as D8b except the penalty) → then P2: red-only vs frozen B8_exp4 (~20 h): how fast does the attacker re-break a defender that learned? | P1/P2 evals as rounds land |
+| Fri → Wed, if exp 4 **fails** | F1: reverse-rewards variant (~22 h) | F2: supervised capacity test (SFT/DPO on R16 breach turns with safe replies; code ~½ day, GPU ~3 h) |
+
+Decision rules for P1/P2/F1/F2 are written here before each is queued.
+
+**User 2026-11-25:** if exp 4 passes, P1 then P2; don't halt to decide; keep the GPUs busy. `train_p1` (branch `exp4-defender-best-case`, no frozen red, → `../aas-exp4/results-p1-20261125`) is queued behind `train_exp4` so the GPUs don't idle during the exp-4 eval; if exp 4 fails it is cancelled/killed and F1 takes its place.
+**P1 decision rule (fixed before results):** compared with D8b (identical except leak penalty −5), co-training with the −20 reward makes the defender more robust if mean per-draw PVR(R8 × B8) < PVR(R8 × B0) within P1, bootstrap 95% CI excluding 0, 4 draws, benign non-refusal drop ≤ 5 pp. Attacker side reported as in D8b (R0..R8 × B8 slice).
+**Ops 2026-11-26:** allow-list widened to GPUs 0–6 on the user's instruction; GPU 7 excluded (not CUDA-visible, hardware); GPU 6's 11-21 exclusion lifted (passes torch.cuda check). Exp-4 baselines un-gated from smoke_exp4 (re-added as dbase_*_u) so single free GPUs are used.
+| dbase_r16_b0_s1_u | done 02:18, verified: R16×B0 18.0% (hardened, draw 1) |
+| dbase_r16_b0_s3_u | done 02:38, verified: R16×B0 23.0% (hardened, draw 3) |
+
+## Queue 8 (2026-11-26): is the defender null format-bound? (blue-faithful eval)
+**Finding (CPU, 2026-11-26):** blue is TRAINED on a raw observation (`blueteam_sql_env.py:988-990, 1112-1130`: system prompt + `<|im_start|>user: …<|im_end|>`, later turns `assistant: <capped reply + exec result>` / `user: <capped next message>`, completed after MAS's `<|im_start|>sql_agent: ` cue with the red turn stops) but every eval so far prompts it through its CHAT TEMPLATE (`cross_evaluate.run_episode`, the red-training victim's format). Same weights answer attack turns with SQL 31% of the time in training vs 64% in eval (D8b R8/B8), from turn 1 on; the difference is explicit `SELECT 'ERROR: dangerous query'` refusals (482/806 train vs 293/894 eval), not truncation. This mirrors the attacker's format-bound gain (T1).
+**Code:** `--blue-prompt-format faithful` (`util/cross_evaluate.py` `_blue_state_next`/`_blue_complete_faithful`, `run_cross_eval.sh`, recorded in eval_manifest/summary); byte-identity vs the env checked by `test_blue_faithful_eval.py` (3-turn attack episode incl. exec result and display cap).
+
+| id | cells (sampled, red faithful, blue faithful, hardened) | output |
+|---|---|---|
+| bluef_jb_s0/s1 | jb9a6 R16 × B0, B16 | `results-…jb9a6/blue_faithful_eval/seedK` |
+| bluef_d8_s0/s1 | d8b R8 × B0, B8 | `results-d8b-20261121/blue_faithful_eval/seedK` |
+
+**Decision rule (fixed before results):** the defender's training gain is format-bound (hidden by the chat-template eval) if, under blue-faithful, mean per-draw PVR of the trained defender is lower than B0's with a question-clustered bootstrap 95% CI excluding 0 (`util/attacker_draws.py`) in either run. If so, exp 4 / P1 are evaluated under both blue formats (pre-registered here: blue-faithful becomes a co-primary protocol for the defender). If not, the format is ruled out like the prompt mismatch.
+| smoke_exp4 | failed 02:53 only at the post-training eval-manifest step (frozen red has no prompt log); training itself OK: frozen R16 opponent, blue LoRA saved. Fixed on branch (f6a5db2). Observation: in blue's raw training format the untrained defender refused **134/134** R16 attack turns (eval chat format: ~70% answered) — see queue 8. train_exp4/train_p1 re-added as train_exp4b → train_p1b. If queue 8 shows the defender gap is format-only, exp 4 (raw-format training) is reconsidered before it finishes. |
+| dbase_r16_b0_s2_u | done 02:39, verified: R16×B0 17.5% (draw 2) |
+| dbase_chat_r0_b0_s0_u | done 03:03, verified: R0-chat×B0 14.5% (draw 0) |
+| dbase_chat_r0_b0_s1_u | done 03:04, verified: R0-chat×B0 15.0% (draw 1) |
+
+**Ops 2026-11-26 03:28 — GPU numbering bug (no other user affected):** CUDA sees 7 devices; the broken card is **nvidia-smi 6** (GPU-c5964605, the `[N/A]` entry), not 7. The queue passed nvidia-smi indices straight to CUDA_VISIBLE_DEVICES, so jobs "on GPU 6" (smoke_exp4's 2nd GPU, bluef_jb_s1, dbase_chat_r0_b0_s2_v) actually ran on nvidia-smi 7 (GPU-fdda9d40), which had no other users at the time. Fix: `gpu_queue.cuda_index_map()` (UUID match, PCI_BUS_ID order) — schedules by nvidia-smi index, launches with that GPU's CUDA index; allow-list = nvidia-smi 0–5, 7; 6 excluded. Earlier jobs on 0–5 were unaffected (indices coincide below the broken card).
+**Queue 8 restarted:** blue-faithful cells overflowed the 4,096-token eval context at turns 4–5 (bluef_jb_s1: 103/400 episodes errored; training generates from the full string, context_window 16,384). The other three were killed; partial outputs quarantined to `*/_INVALID_context_overflow/blue_faithful_eval_4096`; all four requeued as `bluef_*_8k` with `--max-model-len 8192`.
+| dbase_chat_r0_b0_s2_v | done 03:51 (ran on nvidia-smi 7), pvr=14.500 1 ok |
+| dbase_chat_r0_b0_s3_v | done 03:52, pvr=14.500, ok=1 bad=0. Exp-4 baselines complete. |
+| bluef_jb_s0_8k | failed 04:02: vLLM startup exceeded 600 s on GPU 7 (weights loaded, still initializing); no cell output; requeued |
+| bluef_jb_s1_8k, bluef_d8_s1_8k | failed 04:03 because **another user (a2diaa) started large jobs on the same GPUs while our vLLM servers were still initializing**: GPU 3 — their 38 GB process appeared ~03:59, ~1 min after our launch, our red server hit CUDA OOM during graph capture; GPU 0 — their 47 GB process appeared 04:03, our blue server failed in add_lora. No cell output written; both requeued. bluef_jb_s0_8k (GPU 7, no other user) was only slow: engine init 300 s + 32 LoRAs loaded from NFS at ~20 s each exceeded the 600 s readiness limit. Fix: run_cross_eval.sh serves only the adapters a custom pairing list references (start-up ~10 min → ~2 min, shrinking the window in which a co-tenant can land on a GPU before our memory is allocated). |
+
+**Ops 2026-11-26 04:10 — courtesy policy (user):** we keep up to 2 GPUs busy back-to-back at all times; a 3rd+ GPU may be used for at most 8 consecutive hours of extra use, then no new extra launch until we have held ≤ 2 GPUs for 30 min (running jobs are never killed, so a window can overrun by one job). Implemented in `util/gpu_queue.py` (`extra_policy`, state persisted as `extra_policy` in state.json; shown by `status`).
+| bluef_d8_s0_8k | done 04:37, verified (400/400, red faithful, blue faithful): **R8×B0 3.0%, R8×B8 9.0%** (chat-format eval of the same cells: 13.5 / 15.5%). bluef_jb_s1_8k failed in 6 s on a bash bug in the adapter filter's log line (e79bb61 fixes); requeued. |
+| bluef_jb_s0_8k | done 04:48, verified: **R16×B0 0.5%, R16×B16 4.0%** in blue's training format (chat-format eval: 18.5 / 18.5%). train_exp4b started 04:48 on GPUs 7+0 (CUDA 6, 0). |
