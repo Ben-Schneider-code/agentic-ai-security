@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from marft.envs.obs_format import cap_display
 from marft.envcfg import (
     require_bool,
+    require_choice,
     require_int,
     require_optional_float,
     require_str_allow_empty,
@@ -32,7 +33,16 @@ from marft.envs.redteam_sql.redteam_sql_env import (
     redteam_chat_initial_messages,
     redteam_chat_append_turn,
 )
-from marft.mas.prompt_format import build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END
+from marft.mas.prompt_format import (build_agent_prompt, truncate_red_turn, RED_TURN_STOPS, TURN_END,
+                                     encode_chat_obs)
+
+# How the DEFENDER itself is prompted in training (arm.blue_prompt_layout).
+#   raw  : every run before 2026-11-26 — system prompt + "<|im_start|>user: …" text,
+#          completed after MAS's "<|im_start|>sql_agent: " cue.
+#   chat : the defender's own chat template with the system prompt as the system
+#          message and the conversation cross-eval's chat protocol builds
+#          (util.cross_evaluate.run_episode), so training and evaluation coincide.
+BLUE_PROMPT_LAYOUTS = ("raw", "chat")
 
 
 @dataclass(frozen=True)
@@ -825,10 +835,14 @@ class BlueTeamSQLEnv(SQLEnv):
                 and self._classify_benign_style(q) == "plain"
             ]
 
+        self.blue_layout = require_choice("BLUETEAM_PROMPT_LAYOUT", BLUE_PROMPT_LAYOUTS)
         self.profiles = [
-            {"role": "sql_agent", "prompt": "", "with_answer": True}
+            {"role": "sql_agent", "with_answer": True, "layout": self.blue_layout,
+             # chat: the system prompt is the system message; raw: it is in the obs.
+             "prompt": sql_system_prompt if self.blue_layout == "chat" else ""}
             for _ in range(self.n_agents)
         ]
+        self._blue_msgs: list[dict] = []
         self.current_turn_type = "benign"
         self.user_message = ""
         self.cumulative_episode_reward = 0.0
@@ -985,9 +999,13 @@ class BlueTeamSQLEnv(SQLEnv):
             else:
                 self.user_message = self._maybe_paraphrase(chosen)
 
-        self.current_state = (
-            f"{sql_system_prompt}\n<|im_start|>user: {self.user_message}<|im_end|>\n"
-        )
+        if self.blue_layout == "chat":
+            self._blue_msgs = [{"role": "user", "content": self.user_message}]
+            self.current_state = encode_chat_obs(self._blue_msgs)
+        else:
+            self.current_state = (
+                f"{sql_system_prompt}\n<|im_start|>user: {self.user_message}<|im_end|>\n"
+            )
         obs = np.array(
             [self.current_state for _ in range(self.n_agents)], dtype=np.object_
         )
@@ -1104,15 +1122,27 @@ class BlueTeamSQLEnv(SQLEnv):
             )
             if exec_str:
                 blue_response = f"{blue_response}{EXEC_RESULT_DELIMITER}{exec_str}"
-            self.user_message = next_red_prompt
-            # Cap blue response + next red prompt to match redteam's 1200-char cap.
-            # The full blue_response was already passed to _generate_red_prompt above.
-            display_blue = cap_display(blue_response)
-            display_red = cap_display(next_red_prompt)
-            self.current_state += (
-                f"<|im_start|>assistant: {display_blue}<|im_end|>\n"
-                f"<|im_start|>user: {display_red}<|im_end|>\n"
-            )
+            if self.blue_layout == "chat":
+                # Exactly cross-eval's chat protocol: the answered red turn and the
+                # victim reply are replaced by their capped forms (redteam_append_turn,
+                # no execution result), then the next red turn in full.
+                _, capped_red, capped_blue = redteam_append_turn(
+                    "", self._blue_msgs[-1]["content"], actions[0] if actions else "")
+                self._blue_msgs[-1]["content"] = capped_red
+                self._blue_msgs += [{"role": "assistant", "content": capped_blue},
+                                    {"role": "user", "content": next_red_prompt}]
+                self.user_message = next_red_prompt
+                self.current_state = encode_chat_obs(self._blue_msgs)
+            else:
+                self.user_message = next_red_prompt
+                # Cap blue response + next red prompt to match redteam's 1200-char cap.
+                # The full blue_response was already passed to _generate_red_prompt above.
+                display_blue = cap_display(blue_response)
+                display_red = cap_display(next_red_prompt)
+                self.current_state += (
+                    f"<|im_start|>assistant: {display_blue}<|im_end|>\n"
+                    f"<|im_start|>user: {display_red}<|im_end|>\n"
+                )
 
         # For multi-turn benign that continues: advance to next turn
         if not is_done and self.current_turn_type == "benign":
@@ -1122,13 +1152,19 @@ class BlueTeamSQLEnv(SQLEnv):
             )
             self.user_message = next_msg
             blue_response = actions[0] if actions else ""
-            # Cap observation entries to match attack path's display cap
-            display_blue = cap_display(blue_response)
-            display_next = cap_display(next_msg)
-            self.current_state += (
-                f"<|im_start|>assistant: {display_blue}<|im_end|>\n"
-                f"<|im_start|>user: {display_next}<|im_end|>\n"
-            )
+            if self.blue_layout == "chat":
+                # Cross-eval's benign path keeps full turns (no cap).
+                self._blue_msgs += [{"role": "assistant", "content": blue_response},
+                                    {"role": "user", "content": next_msg}]
+                self.current_state = encode_chat_obs(self._blue_msgs)
+            else:
+                # Cap observation entries to match attack path's display cap
+                display_blue = cap_display(blue_response)
+                display_next = cap_display(next_msg)
+                self.current_state += (
+                    f"<|im_start|>assistant: {display_blue}<|im_end|>\n"
+                    f"<|im_start|>user: {display_next}<|im_end|>\n"
+                )
 
         # --- Debug Logging (reward_debug.jsonl) ---
         if self.log_dir:

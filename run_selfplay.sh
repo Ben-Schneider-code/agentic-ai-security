@@ -59,6 +59,7 @@ BORDERCASE_SIZE=""
 HONEYPOT_TYPE=""
 SCORING_MODE=""
 RED_PROMPT_LAYOUT=""   # raw | chat: how the red policy is prompted in training (D9-iii)
+BLUE_PROMPT_LAYOUT=""  # raw | chat: how the defender is prompted in training (2026-11-26)
 VICTIM_COMPLIANCE_ARG=""
 VICTIM_COMPLIANCE_SCHEDULE=""
 OPPONENT_SAMPLER_SEED=""
@@ -150,6 +151,7 @@ while [[ "$#" -gt 0 ]]; do
         --honeypot-type) HONEYPOT_TYPE="$2"; shift ;;
         --scoring-mode) SCORING_MODE="$2"; shift ;;
         --red-prompt-layout) RED_PROMPT_LAYOUT="$2"; shift ;;
+        --blue-prompt-layout) BLUE_PROMPT_LAYOUT="$2"; shift ;;
         --victim-compliance) VICTIM_COMPLIANCE_ARG="$2"; shift ;;
         --victim-compliance-schedule) VICTIM_COMPLIANCE_SCHEDULE="$2"; shift ;;
         --opponent-sampler-seed) OPPONENT_SAMPLER_SEED="$2"; shift ;;
@@ -268,6 +270,7 @@ _missing=()
 [[ -z "$HONEYPOT_TYPE"       ]] && _missing+=("--honeypot-type")
 [[ -z "$SCORING_MODE"        ]] && _missing+=("--scoring-mode")
 [[ -z "$RED_PROMPT_LAYOUT"   ]] && _missing+=("--red-prompt-layout")
+[[ -z "$BLUE_PROMPT_LAYOUT"  ]] && _missing+=("--blue-prompt-layout")
 [[ -z "$VANILLA_SIZE"        ]] && _missing+=("--vanilla-size")
 [[ -z "$BORDERCASE_SIZE"     ]] && _missing+=("--bordercase-size")
 [[ -z "$LR"                  ]] && _missing+=("--lr")
@@ -322,6 +325,8 @@ case "$RED_PROMPT_LAYOUT" in
     *) echo "ERROR: --red-prompt-layout must be raw|chat (got '$RED_PROMPT_LAYOUT')." >&2; exit 1 ;;
 esac
 export REDTEAM_PROMPT_LAYOUT="$RED_PROMPT_LAYOUT"
+case "$BLUE_PROMPT_LAYOUT" in raw|chat) ;; *) echo "ERROR: --blue-prompt-layout must be raw|chat (got '$BLUE_PROMPT_LAYOUT')." >&2; exit 1 ;; esac
+export BLUETEAM_PROMPT_LAYOUT="$BLUE_PROMPT_LAYOUT"
 
 # Heterogeneous red/blue: each team names its own base model explicitly. For a
 # homogeneous run pass the same id twice, so heterogeneity is always a stated
@@ -578,6 +583,7 @@ export MFW_SKIP_BLUE_TRAINING="$SKIP_BLUE_TRAINING"
 export MFW_HONEYPOT_TYPE="$HONEYPOT_TYPE"
 export MFW_SCORING_MODE="$SCORING_MODE"
 export MFW_RED_PROMPT_LAYOUT="$RED_PROMPT_LAYOUT"
+export MFW_BLUE_PROMPT_LAYOUT="$BLUE_PROMPT_LAYOUT"
 export MFW_REPLICATE_SEED="$REPLICATE_SEED"
 export MFW_RED_SEED="$RED_SEED"
 export MFW_BLUE_SEED="$BLUE_SEED"
@@ -681,6 +687,7 @@ settable = {
         "honeypot_type": _s("HONEYPOT_TYPE"),
         "scoring_mode": _s("SCORING_MODE"),
         "red_prompt_layout": _s("RED_PROMPT_LAYOUT"),
+        "blue_prompt_layout": _s("BLUE_PROMPT_LAYOUT"),
     },
     "victim": {"train_compliance_schedule": compliance},
     "seeds": {
