@@ -176,3 +176,4 @@ Decision rules for P1/P2/F1/F2 are written here before each is queued.
 
 **Ops 2026-11-26 04:10 — courtesy policy (user):** we keep up to 2 GPUs busy back-to-back at all times; a 3rd+ GPU may be used for at most 8 consecutive hours of extra use, then no new extra launch until we have held ≤ 2 GPUs for 30 min (running jobs are never killed, so a window can overrun by one job). Implemented in `util/gpu_queue.py` (`extra_policy`, state persisted as `extra_policy` in state.json; shown by `status`).
 | bluef_d8_s0_8k | done 04:37, verified (400/400, red faithful, blue faithful): **R8×B0 3.0%, R8×B8 9.0%** (chat-format eval of the same cells: 13.5 / 15.5%). bluef_jb_s1_8k failed in 6 s on a bash bug in the adapter filter's log line (e79bb61 fixes); requeued. |
+| bluef_jb_s0_8k | done 04:48, verified: **R16×B0 0.5%, R16×B16 4.0%** in blue's training format (chat-format eval: 18.5 / 18.5%). train_exp4b started 04:48 on GPUs 7+0 (CUDA 6, 0). |
