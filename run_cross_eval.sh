@@ -460,6 +460,28 @@ for iter in "${ITERATIONS[@]}"; do
     fi
 done
 
+# A custom pairing list needs only its own adapters. Loading every checkpoint's LoRA
+# from NFS (~20 s each, 32 for jb9a6) stretched server start-up to ~10 min — past the
+# 600 s readiness limit, and a long window in which another user can land on the GPU
+# before our memory is allocated (2026-11-26). Serve only the referenced iterations.
+if [[ "$PAIRING_SUBSET" == "custom" && -n "$PAIRING_LIST" ]]; then
+    declare -A _NEED_RED _NEED_BLUE
+    IFS=',' read -ra _PAIRS <<< "$PAIRING_LIST"
+    for _p in "${_PAIRS[@]}"; do
+        _r="${_p%%:*}"; _b="${_p##*:}"
+        _NEED_RED[${_r#r}]=1; _NEED_BLUE[${_b#b}]=1
+    done
+    # Keep one adapter on a side whose pairings use only the base (iter 0): the server
+    # start-up below requires a non-empty --lora-modules, exactly as before.
+    _KEEP_RED=$(printf '%s\n' "${!RED_LORAS[@]}" | sort -n | head -n1)
+    _KEEP_BLUE=$(printf '%s\n' "${!BLUE_LORAS[@]}" | sort -n | head -n1)
+    for iter in "${!RED_LORAS[@]}"; do [[ -n "${_NEED_RED[$iter]:-}" ]] || unset "RED_LORAS[$iter]"; done
+    for iter in "${!BLUE_LORAS[@]}"; do [[ -n "${_NEED_BLUE[$iter]:-}" ]] || unset "BLUE_LORAS[$iter]"; done
+    if [[ ${#RED_LORAS[@]} -eq 0 && -n "$_KEEP_RED" ]]; then RED_LORAS[$_KEEP_RED]=$(realpath "$(find_latest_checkpoint "$SELFPLAY_DIR/iter_${_KEEP_RED}/redteam")"); fi
+    if [[ ${#BLUE_LORAS[@]} -eq 0 && -n "$_KEEP_BLUE" ]]; then BLUE_LORAS[$_KEEP_BLUE]=$(realpath "$(find_latest_checkpoint "$SELFPLAY_DIR/iter_${_KEEP_BLUE}/blueteam")"); fi
+    echo "  Serving only the pairing list's adapters: red ${!RED_LORAS[*]:-none} | blue ${!BLUE_LORAS[*]:-none}"
+fi
+
 N_RED=${#RED_LORAS[@]}
 N_BLUE=${#BLUE_LORAS[@]}
 # Size --max-loras to fit all LoRAs in vLLM memory (avoids per-pairing swap stalls).
