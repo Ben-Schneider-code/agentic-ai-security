@@ -51,6 +51,8 @@ FREE_AFTER_S = 25
 FOREIGN_COOLDOWN_S = 10 * 60   # user-set 2026-11-21; GPU-5 gap was ~5 min
 POLL_S = 5
 LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
+HANDOFF_GAP_S = 15   # min spacing for back-to-back hand-offs on a GPU we just released
+HANDOFF_WINDOW_S = 300  # a GPU our job released stays ours for this long (no 25 s wait)
 IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
 ME = getpass.getuser()
 
@@ -93,14 +95,19 @@ def snapshot() -> dict[int, dict]:
         if not line.strip():
             continue
         pid, uuid = [x.strip() for x in line.split(",")]
-        user = subprocess.run(["ps", "-o", "user=", "-p", pid], capture_output=True, text=True).stdout.strip()
         g = gpus.get(uuid)
         if g is None:
             continue
+        if not pid.isdigit():
+            # Unattributable entry (e.g. "[N/A]": container or stale context). Like
+            # nvtop, judge it by memory only — handled by the IDLE_MEM_MIB check below.
+            continue
+        user = subprocess.run(["ps", "-o", "user=", "-p", pid], capture_output=True, text=True).stdout.strip()
         if user == ME:
             g["mine_pids"].add(int(pid))
-        else:
+        elif user:
             g["foreign"] = True
+        # pid not visible to ps (other namespace): memory check below decides
     for g in gpus.values():
         if not g["mine_pids"] and g["mem"] > IDLE_MEM_MIB:
             g["foreign"] = True
@@ -204,6 +211,7 @@ def run(args) -> int:
     procs: dict[str, subprocess.Popen] = {}   # jobs this runner started (others: by pid)
     t0 = time.time()
     last_launch = 0.0
+    released: dict[int, float] = {}   # GPU -> when OUR job on it ended (back-to-back hand-off)
     LOGS.mkdir(parents=True, exist_ok=True)
     print(f"[{_now()}] runner up (pid {os.getpid()}), free = no foreign process for {FREE_AFTER_S}s", flush=True)
     while True:
@@ -232,19 +240,27 @@ def run(args) -> int:
                 j["rc"] = int(rcf.read_text().strip()) if rcf.exists() else None
                 j["status"] = "done" if j["rc"] == 0 else "failed"
                 j["ended"] = _now()
+                for g in [j.get("gpu")] + j.get("extra_gpus", []):
+                    if g is not None:
+                        released[int(g)] = now
                 event = True
                 print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
             held = {g for j in jobs if j["status"] == "running"
                     for g in ([j["gpu"]] + j.get("extra_gpus", []))}
             held |= {int(g) for g in st.get("excluded_gpus", {})}
-            free = [i for i, g in sorted(snap.items())
-                    if i in allowed and i not in recently_foreign
-                    and i not in held and not g["mine_pids"]
-                    and now - last_foreign.get(i, t0) >= FREE_AFTER_S
-                    and now - t0 >= FREE_AFTER_S]
+            for i in [i for i, t in released.items() if now - t > HANDOFF_WINDOW_S or i in recently_foreign]:
+                released.pop(i)
+            ok = [i for i, g in sorted(snap.items())
+                  if i in allowed and i not in recently_foreign
+                  and i not in held and not g["mine_pids"]]
+            # A GPU our own job just released is handed straight to the next job (no
+            # observation wait), so the queue keeps it back-to-back; others wait FREE_AFTER_S.
+            handoff = [i for i in ok if i in released]
+            fresh = [i for i in ok if i not in released
+                     and now - last_foreign.get(i, t0) >= FREE_AFTER_S and now - t0 >= FREE_AFTER_S]
+            gap = now - last_launch
+            free = (handoff if gap >= HANDOFF_GAP_S else []) + (fresh if gap >= LAUNCH_GAP_S else [])
             status = {j["id"]: j["status"] for j in jobs}
-            if now - last_launch < LAUNCH_GAP_S:
-                free = []
             for j in jobs:
                 if not free:
                     break
@@ -272,6 +288,8 @@ def run(args) -> int:
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 procs[j["id"]] = p
                 last_launch = now
+                for g in [gpu] + list(extra):
+                    released.pop(g, None)
                 free = []          # one launch per gap
                 j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log))
                 print(f"[{_now()}] start {j['id']} on GPU {gpu} (pid {p.pid})", flush=True)
