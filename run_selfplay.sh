@@ -1021,7 +1021,11 @@ echo "[run_selfplay] Assembling redteam eval-prompt manifest..."
 # contract. Use the eval phase: this artifact exists to serve cross-eval, and the
 # victim hardness is irrelevant to reconstructing attacker prompts.
 eval "$("$PYTHON_BIN" util/run_manifest.py export-sh --run-dir "$CELL_ROOT" --phase eval)"
-if ! "$PYTHON_BIN" util/build_redteam_manifest.py --selfplay-dir "${CELL_ROOT}"; then
+if [[ -n "$FROZEN_RED_LORA" ]]; then
+    # No red training -> no env-logged red prompts. This run is evaluated through an
+    # eval view on the frozen attacker's own run plan (util/build_eval_view.py).
+    echo "[run_selfplay] --frozen-red-lora: no red prompt log; skipping the eval-prompt manifest (evaluate via build_eval_view.py)."
+elif ! "$PYTHON_BIN" util/build_redteam_manifest.py --selfplay-dir "${CELL_ROOT}"; then
     echo "ERROR: failed to build redteam eval-prompt manifest for ${CELL_ROOT}"
     exit 1
 fi
