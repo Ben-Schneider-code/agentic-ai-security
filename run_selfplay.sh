@@ -128,6 +128,7 @@ BENIGN_EVAL_INCLUDE_BASE="true"
 
 # --- Continue defaults ---
 CONTINUE_DIR=""
+ALLOW_CODE_DRIFT=false   # resume only: accept pipeline-code drift since the run started (state why in the ledger)
 CONTINUE_ITER=""
 CONTINUE_ROUND=""
 RESUME_BLUE_CHECKPOINT=false
@@ -160,6 +161,7 @@ while [[ "$#" -gt 0 ]]; do
         --blue-seed) BLUE_SEED="$2"; shift ;;
         --results-id) RESULTS_ID_OVERRIDE="$2"; shift ;;
         --continue) CONTINUE_DIR="$2"; shift ;;
+        --allow-code-drift) ALLOW_CODE_DRIFT=true ;;
         --continue-iteration) CONTINUE_ITER="$2"; shift ;;
         --continue-round) CONTINUE_ROUND="$2"; shift ;;
         --resume-blue-checkpoint) RESUME_BLUE_CHECKPOINT=true ;;
@@ -777,7 +779,8 @@ if [[ -f "$MANIFEST_PATH" ]]; then
         fi
     fi
     echo "[selfplay] Existing manifest found; checking this invocation matches it..."
-    "$PYTHON_BIN" util/run_manifest.py verify --run-dir "$CELL_ROOT" --skip-frozen
+    _DRIFT=(); [[ "$ALLOW_CODE_DRIFT" == "true" ]] && _DRIFT=(--allow-code-drift)
+    "$PYTHON_BIN" util/run_manifest.py verify --run-dir "$CELL_ROOT" --skip-frozen "${_DRIFT[@]}"
     "$PYTHON_BIN" - "$MANIFEST_PATH" "$SETTABLE_JSON" <<'VERIFY'
 import json, sys
 
