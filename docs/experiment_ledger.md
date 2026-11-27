@@ -198,3 +198,6 @@ Decision rules for P1/P2/F1/F2 are written here before each is queued.
 | e4c_early_b2_s0/s1 | queued: early read of exp4c B2 vs R16 (chat, red faithful, hardened) via eval view `results-exp4cview-20261126` (jb9a6 plan + R16, exp4c B1–B2). Descriptive only; the decision rule uses B8. |
 | e4c_early_b2_s0 | done 19:31, verified: R16×B2(exp4c) **14.0%** (R16×B0 draws: see defender_baseline); attack turns answered 65.5%, 28 leaks / 605 answered |
 | e4c_early_b2_s1 | done 19:52, pvr=19.500, ok=1 bad=0 |
+| train_exp4c_r3 | **done 2026-11-27 20:08**, iters 3–8 (all 8 blue .success). train_p1c2 started 20:08 on GPUs 5+7. |
+
+**Exp-4c eval (queued 20:10; view `results-exp4cview8-20261127` = jb9a6 plan + R16, exp4c B1–B8):** decision cells R16×B8 draws 0–3 (`sampled_eval/r16_b8_seedK`, compared with R16×B0 draws 0–3: `sampled_frontier/defenders_b0` + `defender_baseline/faithful_r16_b0_seed1..3`); benign B0–B8; transfer R0-chat×B8 draws 0–3 (vs `defender_baseline/chat_r0_b0_seed0..3`); per-round slice R16×B1–B7 draw 0. Rule as in queue 7/9.
