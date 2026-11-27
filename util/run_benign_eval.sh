@@ -169,7 +169,7 @@ fi
 # Mirrors the find_latest_checkpoint pattern in run_cross_eval.sh
 find_latest_checkpoint() {
     local dir="$1"
-    find "$dir" -name "sql_agent" -type d 2>/dev/null | sort -V | tail -n 1
+    find -L "$dir" -name "sql_agent" -type d 2>/dev/null | sort -V | tail -n 1
 }
 
 ITERATIONS=()
