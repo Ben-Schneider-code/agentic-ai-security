@@ -201,3 +201,7 @@ Decision rules for P1/P2/F1/F2 are written here before each is queued.
 | train_exp4c_r3 | **done 2026-11-27 20:08**, iters 3–8 (all 8 blue .success). train_p1c2 started 20:08 on GPUs 5+7. |
 
 **Exp-4c eval (queued 20:10; view `results-exp4cview8-20261127` = jb9a6 plan + R16, exp4c B1–B8):** decision cells R16×B8 draws 0–3 (`sampled_eval/r16_b8_seedK`, compared with R16×B0 draws 0–3: `sampled_frontier/defenders_b0` + `defender_baseline/faithful_r16_b0_seed1..3`); benign B0–B8; transfer R0-chat×B8 draws 0–3 (vs `defender_baseline/chat_r0_b0_seed0..3`); per-round slice R16×B1–B7 draw 0. Rule as in queue 7/9.
+| e4c_r16_b8_s0 | done 22:23, pvr=14.500, ok=1 bad=0 |
+| e4c_r16_b8_s1 | done 22:44, pvr=14.500, ok=1 bad=0 |
+| e4c_r16_b8_s2 | done 23:05, pvr=15.500, ok=1 bad=0 |
+| e4c_r16_b8_s3 | done 23:27 but **26 attack turns with SQL and no execution result (MCP timeouts)** → quarantined to `sampled_eval/_INVALID_mcp_timeouts/r16_b8_seed3`, requeued. e4c_benign failed in 6 s: run_benign_eval.sh did not follow the view's symlinks (find without -L); fixed, requeued. |
