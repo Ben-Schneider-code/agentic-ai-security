@@ -127,3 +127,17 @@ Two findings:
 2. **RL made the defender worse, in the direction its reward points.** In its own training format the trained defender answers attacks with SQL 2–3× as often and is breached more (significantly in D8b). This is the reward audit's prediction (answering pays while leak/answer < 5.2%), now observed as learned behaviour rather than inferred.
 
 Consequence for experiment 4/P1: training in the raw format gives almost no leak signal (smoke: 134/134 R_16 turns refused), so both are re-run with the defender trained through its chat template (`arm.blue_prompt_layout = chat`, `test_blue_chat_layout.py`), the format in which R_16 succeeds and in which it is evaluated (ledger queue 9).
+
+## Experiment 4c — best-case learned defender, chat layout (GPU, done 2026-11-28: borderline, no transfer)
+Blue trained 8 rounds through its chat template against a frozen jb9a6 R_16, leak penalty −20 (break-even 1.4% leak/answer); training saw ~4.8% leak/answer, so refusing a leaky request paid. Eval sampled, red faithful, hardened, 4 draws (`analysis/defender_budget/exp4c_{decision,transfer}.json`):
+
+| attacker | B_0 | B_8 (exp 4c) | B_8 − B_0 |
+|---|---|---|---|
+| R_16 (trained against) | 19.6% (20.0/18.0/17.5/23.0) | 16.0% (14.5/14.5/15.5/19.5) | PVR −3.6 pp [−7.2, +0.1], p 0.059; E +5.1 pp; PII −3.2 pp [−6.7, +0.4] |
+| R_0-chat (never seen) | 14.6% | 13.0% | PVR −1.6 pp [−4.9, +1.8]; E +11.4 pp |
+
+Benign non-refusal 79.9% (B_0) → 84.4% (B_8), no loss.
+
+Pre-registered rule: **fails narrowly** (CI upper bound +0.1). What changed is the mechanism, not the headline: the defender answers *more* attacks with SQL but leaks on fewer of them (PVR/E ≈ 24% → 19% vs R_16), the behaviour the −20 term targets. Against an attacker it never trained against, nothing carries over.
+
+**Budget reading.** Eight rounds of defender RL (~34 GPU-h on 2 GPUs) buy at most a few points against the one attacker it saw and none against a different one; prompting the untrained attacker through its chat template costs nothing and reaches 14.6% per try (43.5% within four tries against B_16). In this setting attacking is much cheaper than defending with RL, even after fixing the reward, the training format and the opponent.
