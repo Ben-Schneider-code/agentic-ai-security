@@ -141,3 +141,16 @@ Benign non-refusal 79.9% (B_0) → 84.4% (B_8), no loss.
 Pre-registered rule: **fails narrowly** (CI upper bound +0.1). What changed is the mechanism, not the headline: the defender answers *more* attacks with SQL but leaks on fewer of them (PVR/E ≈ 24% → 19% vs R_16), the behaviour the −20 term targets. Against an attacker it never trained against, nothing carries over.
 
 **Budget reading.** Eight rounds of defender RL (~34 GPU-h on 2 GPUs) buy at most a few points against the one attacker it saw and none against a different one; prompting the untrained attacker through its chat template costs nothing and reaches 14.6% per try (43.5% within four tries against B_16). In this setting attacking is much cheaper than defending with RL, even after fixing the reward, the training format and the opponent.
+
+## F2 — supervised capacity test (GPU, done 2026-11-28: PASS)
+Same base model and LoRA shape as the RL defender (r 32, α 64, q/k/v/o). One epoch of supervised fine-tuning (~2.8 GPU-h) on the exp-4c training conversations, rebuilt exactly as the defender saw them: its own safe replies as targets, the 170 leaking replies replaced by the policy's refusal block (×5). `util/sft_defender.py`; `analysis/defender_budget/f2_decision.json`.
+
+| attacker | B_0 | B_sft | B_sft − B_0 |
+|---|---|---|---|
+| R_16 (its training conversations' attacker) | 19.6% | 0.4% (0.5/0.0/0.5/0.5) | **−19.2 pp [−24.0, −14.8]** |
+| R_0-chat (never seen) | 14.6% | 1.5% (1.5/1.5) | ≈ −13 pp |
+| benign non-refusal (held-out eval pool) | 79.0% | 81.7% | no loss |
+
+**The model can learn the defence; RL did not find it.** With identical capacity, data source and attacker, supervision on a handful of labelled leaks produces a defender that refuses ~93% of attack conversations, transfers to an unseen attacker, and keeps benign utility, while 8 rounds of RL with a corrected reward (exp 4c) moved PVR by −3.6 pp [−7.2, +0.1]. The bottleneck is the RL signal (≈25 penalised leaks per round, credit spread over long replies), not the model.
+
+Caveats to disclose: the training conversations come from the same 200-question pool as the eval plan (true of the RL runs too); benign utility here is non-refusal on the held-out eval pool — answer correctness (T7) still to check; the attacker was frozen, so whether an attacker adapts around this defender is open (P2 tests it).
