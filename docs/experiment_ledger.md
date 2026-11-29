@@ -235,3 +235,9 @@ Red starts from jb9a6 R16 (`--init-red-lora`) and trains 8 rounds (red-only, raw
 | f2_heldout_s0/s1 | queued: R16 × {B0, B_sft} on the 100 held-out questions (does the supervised defence generalise beyond the 200 training-pool questions it was fitted on?) |
 **Ops 2026-11-29 19:10:** train_p2 (2 GPUs) could not start: only GPU 7 frees and single-GPU evals took it every 20 min. gpu_queue now holds free GPUs for the first runnable multi-GPU job for up to 45 min (then single-GPU jobs may backfill for 1 h).
 | f1_r16_s1 | done 19:03, pvr=17.500 |
+
+## Queue 12 (2026-11-29 19:40): is the RL step too small? (decision after the LoRA drift check)
+Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) after 8–16 rounds; the supervised F2 adapter moved 1.5% in one epoch. Before changing algorithms, test the cheapest explanation with the same algorithm: a 10× larger step.
+- `train_p2` cancelled (not started): it uses the same small-step APPO, so a null would not be informative. Kept as an option after queue 12.
+- `train_exp4d`: identical to exp 4c (chat-layout defender, frozen R16, leak −20, jb9a6 hyperparameters) except **lr 1e-4 (was 1e-5) and target_kl 0.5 (was 0.05)**; 4 rounds → `../aas-exp4/results-exp4d-20261129`.
+**Decision rule (fixed before results):** eval as exp 4c (R16 × B4_exp4d, 4 draws, sampled, red faithful, hardened, chat-format defender): the larger step helps if PVR is lower than B0's with a bootstrap 95% CI excluding 0 and BRR rises ≤ 5 pp; also report ‖ΔW‖/‖W‖ (expected ≫ 1e-3) and transfer to R0-chat (2 draws). If the step is not the limit (null with large drift), the sparse reward is; expert iteration is then the documented next step.
