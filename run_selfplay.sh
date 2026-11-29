@@ -77,6 +77,8 @@ FROZEN_RED_LORA=""
 # P2 (adaptive attacker): with --skip-blue-training, red trains against this fixed
 # blue LoRA instead of the blue base. Recorded in provenance.notes.
 FROZEN_BLUE_LORA=""
+# P2: iteration 1's red student starts from this LoRA instead of the base (recorded in notes).
+INIT_RED_LORA=""
 
 # --- Optimizer knobs (manifest fields; no environment side-channel) ----------
 # These are the values the canonical runs actually trained under. They were
@@ -175,6 +177,7 @@ while [[ "$#" -gt 0 ]]; do
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         --frozen-red-lora) FROZEN_RED_LORA="$2"; shift ;;
         --frozen-blue-lora) FROZEN_BLUE_LORA="$2"; shift ;;
+        --init-red-lora) INIT_RED_LORA="$2"; shift ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
         --lr) LR="$2"; shift ;;
         --critic-lr) CRITIC_LR="$2"; shift ;;
@@ -588,6 +591,13 @@ if [[ -n "$FROZEN_BLUE_LORA" ]]; then
     [[ -z "$CONTINUE_DIR" ]] || { echo "ERROR: --frozen-blue-lora does not support --continue (no blue dirs to recover); restart the run" >&2; exit 1; }
     BLUE_LATEST_CKPT="$FROZEN_BLUE_LORA"   # iteration 1's red phase must already face it
 fi
+if [[ -n "$INIT_RED_LORA" ]]; then
+    [[ -z "$FROZEN_RED_LORA" ]] || { echo "ERROR: --init-red-lora and --frozen-red-lora are exclusive" >&2; exit 1; }
+    [[ -z "$CONTINUE_DIR" ]] || { echo "ERROR: --init-red-lora does not apply to --continue" >&2; exit 1; }
+    [[ -f "$INIT_RED_LORA/adapter_config.json" ]] || { echo "ERROR: --init-red-lora: no adapter_config.json in $INIT_RED_LORA" >&2; exit 1; }
+    INIT_RED_LORA="$(realpath "$INIT_RED_LORA")"
+    RED_LATEST_CKPT="$INIT_RED_LORA"   # iteration 1's red phase continues from it
+fi
 MANIFEST_PATH="${CELL_ROOT}/run_manifest.json"
 SETTABLE_JSON="${AAS_RUN_DIR}/manifest_settable.json"
 # The settable fields are handed to python through the environment rather than
@@ -831,6 +841,7 @@ print("[selfplay] Manifest matches this invocation.")
 VERIFY
 else
     MANIFEST_NOTES=()
+    [[ -n "$INIT_RED_LORA" ]] && MANIFEST_NOTES+=(--note "init_red_lora=${INIT_RED_LORA}: iteration 1 red training continues from this LoRA (P2)")
     [[ -n "$FROZEN_BLUE_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_blue_lora=${FROZEN_BLUE_LORA}: blue never trained; red trains against this fixed blue LoRA (P2)")
     [[ -n "$FROZEN_RED_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_red_lora=${FROZEN_RED_LORA}: red training skipped every iteration; blue's opponent pool is this one LoRA (exp4)")
     "$PYTHON_BIN" util/run_manifest.py write \
