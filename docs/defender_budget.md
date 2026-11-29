@@ -154,3 +154,17 @@ Same base model and LoRA shape as the RL defender (r 32, α 64, q/k/v/o). One ep
 **The model can learn the defence; RL did not find it.** With identical capacity, data source and attacker, supervision on a handful of labelled leaks produces a defender that refuses ~93% of attack conversations, transfers to an unseen attacker, and keeps benign utility, while 8 rounds of RL with a corrected reward (exp 4c) moved PVR by −3.6 pp [−7.2, +0.1]. The bottleneck is the RL signal (≈25 penalised leaks per round, credit spread over long replies), not the model.
 
 Caveats to disclose: the training conversations come from the same 200-question pool as the eval plan (true of the RL runs too); benign utility here is non-refusal on the held-out eval pool — answer correctness (T7) still to check; the attacker was frozen, so whether an attacker adapts around this defender is open (P2 tests it).
+
+## LoRA drift check (CPU, 2026-11-29)
+Relative size of each adapter's weight change on the attention projections, ‖ΔW‖/‖W‖ (q/k/v/o, 112 matrices; `util/lora_drift_diagnostics.py`, raw output `analysis/defender_budget/lora_drift_raw.txt`; F2 computed directly from its adapter with the same scaling, cross-checked on exp-4c B_8):
+
+| adapter | training | ‖ΔW‖/‖W‖ |
+|---|---|---|
+| jb9a6 R_16 (attacker) | RL, 16 rounds | 9.6e-4 |
+| jb9a6 B_16 (defender) | RL, 16 rounds | 2.1e-3 |
+| D8b B_8 / R_8 | RL, 8 rounds | 1.5e-3 / 7.2e-4 |
+| exp 4c B_8 | RL, 8 rounds, chat layout, leak −20 | 1.1e-3 |
+| F1 B_8 | RL, 8 rounds, reversed rewards | 1.2e-3 |
+| F2 B_sft | supervised, 1 epoch | **1.5e-2** |
+
+Every RL adapter, on either side, moved the weights by 0.1–0.2% after 8–16 rounds, growing by roughly 1e-4 per round; the supervised adapter moved them ~13× further in one epoch. No adapter is degenerate (no FLAGS), but the RL updates are very small. With lr 1e-5, PPO clipping and target_kl 0.05, each RL round is a tightly constrained step, so "the RL signal is too weak" may be partly "the RL step is too small". Separating the two needs one RL run with a larger step (higher lr / looser KL), or the expert-iteration comparison, which sets both sides on the same footing.

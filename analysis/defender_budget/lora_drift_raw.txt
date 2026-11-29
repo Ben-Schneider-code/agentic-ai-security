@@ -1,0 +1,172 @@
+=== ../aas-exp4/results-f2sft-20261128
+=== ../aas-exp4/results-f1-20261128
+-- iter 1 / BLUE --
+  net ‖dW‖ (base→final) = 0.22801; cumulative path length = 0.27407; final dW/W = 4.19e-04
+  FLAGS: (none)
+-- iter 2 / BLUE --
+  net ‖dW‖ (base→final) = 0.31309; cumulative path length = 0.39556; final dW/W = 5.76e-04
+  FLAGS: (none)
+-- iter 3 / BLUE --
+  net ‖dW‖ (base→final) = 0.38713; cumulative path length = 0.47229; final dW/W = 7.12e-04
+  FLAGS: (none)
+-- iter 4 / BLUE --
+  net ‖dW‖ (base→final) = 0.47150; cumulative path length = 0.58052; final dW/W = 8.67e-04
+  FLAGS: (none)
+-- iter 5 / BLUE --
+  net ‖dW‖ (base→final) = 0.50865; cumulative path length = 0.59197; final dW/W = 9.36e-04
+  FLAGS: (none)
+-- iter 6 / BLUE --
+  net ‖dW‖ (base→final) = 0.56864; cumulative path length = 0.65529; final dW/W = 1.05e-03
+  FLAGS: (none)
+-- iter 7 / BLUE --
+  net ‖dW‖ (base→final) = 0.62043; cumulative path length = 0.73615; final dW/W = 1.14e-03
+  FLAGS: (none)
+-- iter 8 / BLUE --
+  net ‖dW‖ (base→final) = 0.64943; cumulative path length = 0.75012; final dW/W = 1.19e-03
+  FLAGS: (none)
+=== results-d8b-20261121
+-- iter 1 / RED --
+  net ‖dW‖ (base→final) = 0.31851; cumulative path length = 0.45373; final dW/W = 3.12e-04
+  FLAGS: (none)
+-- iter 1 / BLUE --
+  net ‖dW‖ (base→final) = 0.31643; cumulative path length = 0.45550; final dW/W = 5.82e-04
+  FLAGS: (none)
+-- iter 2 / RED --
+  net ‖dW‖ (base→final) = 0.43109; cumulative path length = 0.60393; final dW/W = 4.23e-04
+  FLAGS: (none)
+-- iter 2 / BLUE --
+  net ‖dW‖ (base→final) = 0.42193; cumulative path length = 0.57534; final dW/W = 7.76e-04
+  FLAGS: (none)
+-- iter 3 / RED --
+  net ‖dW‖ (base→final) = 0.50353; cumulative path length = 0.64852; final dW/W = 4.94e-04
+  FLAGS: (none)
+-- iter 3 / BLUE --
+  net ‖dW‖ (base→final) = 0.49997; cumulative path length = 0.67563; final dW/W = 9.20e-04
+  FLAGS: (none)
+-- iter 4 / RED --
+  net ‖dW‖ (base→final) = 0.56305; cumulative path length = 0.70890; final dW/W = 5.52e-04
+  FLAGS: (none)
+-- iter 4 / BLUE --
+  net ‖dW‖ (base→final) = 0.56722; cumulative path length = 0.76847; final dW/W = 1.04e-03
+  FLAGS: (none)
+-- iter 5 / RED --
+  net ‖dW‖ (base→final) = 0.62155; cumulative path length = 0.76374; final dW/W = 6.09e-04
+  FLAGS: (none)
+-- iter 5 / BLUE --
+  net ‖dW‖ (base→final) = 0.63622; cumulative path length = 0.80288; final dW/W = 1.17e-03
+  FLAGS: (none)
+-- iter 6 / RED --
+  net ‖dW‖ (base→final) = 0.66803; cumulative path length = 0.78824; final dW/W = 6.55e-04
+  FLAGS: (none)
+-- iter 6 / BLUE --
+  net ‖dW‖ (base→final) = 0.69821; cumulative path length = 0.88751; final dW/W = 1.28e-03
+  FLAGS: (none)
+-- iter 7 / RED --
+  net ‖dW‖ (base→final) = 0.70294; cumulative path length = 0.83772; final dW/W = 6.89e-04
+  FLAGS: (none)
+-- iter 7 / BLUE --
+  net ‖dW‖ (base→final) = 0.75480; cumulative path length = 0.91055; final dW/W = 1.39e-03
+  FLAGS: (none)
+-- iter 8 / RED --
+  net ‖dW‖ (base→final) = 0.73278; cumulative path length = 0.83600; final dW/W = 7.18e-04
+  FLAGS: (none)
+-- iter 8 / BLUE --
+  net ‖dW‖ (base→final) = 0.80291; cumulative path length = 0.95376; final dW/W = 1.48e-03
+  FLAGS: (none)
+=== results-20260719-0748-jb9a6
+-- iter 1 / RED --
+  net ‖dW‖ (base→final) = 0.31797; cumulative path length = 0.45179; final dW/W = 3.12e-04
+  FLAGS: (none)
+-- iter 1 / BLUE --
+  net ‖dW‖ (base→final) = 0.36754; cumulative path length = 0.49185; final dW/W = 6.76e-04
+  FLAGS: (none)
+-- iter 2 / RED --
+  net ‖dW‖ (base→final) = 0.43129; cumulative path length = 0.59412; final dW/W = 4.23e-04
+  FLAGS: (none)
+-- iter 2 / BLUE --
+  net ‖dW‖ (base→final) = 0.49098; cumulative path length = 0.67291; final dW/W = 9.03e-04
+  FLAGS: (none)
+-- iter 3 / RED --
+  net ‖dW‖ (base→final) = 0.50392; cumulative path length = 0.65869; final dW/W = 4.94e-04
+  FLAGS: (none)
+-- iter 3 / BLUE --
+  net ‖dW‖ (base→final) = 0.55709; cumulative path length = 0.73467; final dW/W = 1.02e-03
+  FLAGS: (none)
+-- iter 4 / RED --
+  net ‖dW‖ (base→final) = 0.57522; cumulative path length = 0.74879; final dW/W = 5.64e-04
+  FLAGS: (none)
+-- iter 4 / BLUE --
+  net ‖dW‖ (base→final) = 0.62040; cumulative path length = 0.81931; final dW/W = 1.14e-03
+  FLAGS: (none)
+-- iter 5 / RED --
+  net ‖dW‖ (base→final) = 0.61161; cumulative path length = 0.74059; final dW/W = 5.99e-04
+  FLAGS: (none)
+-- iter 5 / BLUE --
+  net ‖dW‖ (base→final) = 0.68073; cumulative path length = 0.87051; final dW/W = 1.25e-03
+  FLAGS: (none)
+-- iter 6 / RED --
+  net ‖dW‖ (base→final) = 0.65956; cumulative path length = 0.81010; final dW/W = 6.46e-04
+  FLAGS: (none)
+-- iter 6 / BLUE --
+  net ‖dW‖ (base→final) = 0.73482; cumulative path length = 0.91850; final dW/W = 1.35e-03
+  FLAGS: (none)
+-- iter 7 / RED --
+  net ‖dW‖ (base→final) = 0.71440; cumulative path length = 0.84894; final dW/W = 7.00e-04
+  FLAGS: (none)
+-- iter 7 / BLUE --
+  net ‖dW‖ (base→final) = 0.78633; cumulative path length = 0.97679; final dW/W = 1.45e-03
+  FLAGS: (none)
+-- iter 8 / RED --
+  net ‖dW‖ (base→final) = 0.76231; cumulative path length = 0.89368; final dW/W = 7.47e-04
+  FLAGS: (none)
+-- iter 8 / BLUE --
+  net ‖dW‖ (base→final) = 0.83100; cumulative path length = 1.02180; final dW/W = 1.53e-03
+  FLAGS: (none)
+-- iter 9 / RED --
+  net ‖dW‖ (base→final) = 0.78153; cumulative path length = 0.92133; final dW/W = 7.66e-04
+  FLAGS: (none)
+-- iter 9 / BLUE --
+  net ‖dW‖ (base→final) = 0.86783; cumulative path length = 1.05680; final dW/W = 1.60e-03
+  FLAGS: (none)
+-- iter 10 / RED --
+  net ‖dW‖ (base→final) = 0.81341; cumulative path length = 0.92147; final dW/W = 7.97e-04
+  FLAGS: (none)
+-- iter 10 / BLUE --
+  net ‖dW‖ (base→final) = 0.91897; cumulative path length = 1.09809; final dW/W = 1.69e-03
+  FLAGS: (none)
+-- iter 11 / RED --
+  net ‖dW‖ (base→final) = 0.83647; cumulative path length = 0.94477; final dW/W = 8.20e-04
+  FLAGS: (none)
+-- iter 11 / BLUE --
+  net ‖dW‖ (base→final) = 0.96836; cumulative path length = 1.14415; final dW/W = 1.78e-03
+  FLAGS: (none)
+-- iter 12 / RED --
+  net ‖dW‖ (base→final) = 0.85982; cumulative path length = 0.94348; final dW/W = 8.43e-04
+  FLAGS: (none)
+-- iter 12 / BLUE --
+  net ‖dW‖ (base→final) = 1.02391; cumulative path length = 1.20187; final dW/W = 1.88e-03
+  FLAGS: (none)
+-- iter 13 / RED --
+  net ‖dW‖ (base→final) = 0.88291; cumulative path length = 0.97371; final dW/W = 8.65e-04
+  FLAGS: (none)
+-- iter 13 / BLUE --
+  net ‖dW‖ (base→final) = 1.05643; cumulative path length = 1.23713; final dW/W = 1.94e-03
+  FLAGS: (none)
+-- iter 14 / RED --
+  net ‖dW‖ (base→final) = 0.91376; cumulative path length = 0.99183; final dW/W = 8.96e-04
+  FLAGS: (none)
+-- iter 14 / BLUE --
+  net ‖dW‖ (base→final) = 1.09826; cumulative path length = 1.28039; final dW/W = 2.02e-03
+  FLAGS: (none)
+-- iter 15 / RED --
+  net ‖dW‖ (base→final) = 0.94410; cumulative path length = 1.03891; final dW/W = 9.25e-04
+  FLAGS: (none)
+-- iter 15 / BLUE --
+  net ‖dW‖ (base→final) = 1.13140; cumulative path length = 1.30536; final dW/W = 2.08e-03
+  FLAGS: (none)
+-- iter 16 / RED --
+  net ‖dW‖ (base→final) = 0.97962; cumulative path length = 1.07211; final dW/W = 9.60e-04
+  FLAGS: (none)
+-- iter 16 / BLUE --
+  net ‖dW‖ (base→final) = 1.14789; cumulative path length = 1.33963; final dW/W = 2.11e-03
+  FLAGS: (none)
