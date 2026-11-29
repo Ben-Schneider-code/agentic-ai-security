@@ -90,3 +90,21 @@ the pre-D7 scorer and/or from the superseded `cross_eval/` protocol. Do not cite
 Narrative docs of record: `docs/paper_skeleton.md` (claims ↔ evidence),
 `docs/attack_taxonomy.md` (taxonomy findings). `docs/evaluation.md` predates D1/D7 and
 is outdated where it quotes numbers.
+
+## Defender-budget direction (2026-11-25 →)
+
+Findings: `docs/defender_budget.md` (one file, experiments 1–4c, F1, F2, P2). Run log with every job, decision rule and verification: `docs/experiment_ledger.md` (queues 6–11).
+
+| what | where |
+|---|---|
+| Reward break-even audit, SQL-guard reference | `analysis/defender_budget/{reward_audit,sql_guard}.json` (`util/blue_reward_audit.py`, `util/sql_guard_reference.py`) |
+| Exp 3: defender contrast under the moderate (training) prompt | `results-…jb9a6/moderate_eval/`, `results-d8b-20261121/moderate_eval/`; `analysis/defender_budget/moderate_*.json` |
+| Exp 3b: defender in its raw training format (`--blue-prompt-format faithful`) | `results-…jb9a6/blue_faithful_eval/`, `results-d8b-20261121/blue_faithful_eval/`; `analysis/defender_budget/bluefaithful_*.json`. Ignore `*/_INVALID_context_overflow/` |
+| Exp 4c: chat-layout defender RL vs frozen R16, leak −20 | training run `../aas-exp4/results-exp4c-20261126` (branch `exp4-defender-best-case`); eval view `results-exp4cview8-20261127/` (decision `sampled_eval/r16_b8_seed0..3`, transfer `chatr0_b8_seed0..3`, slice `slice_seed0`, `benign_eval/`); `analysis/defender_budget/exp4c_{decision,transfer}.json`. Ignore `_INVALID_mcp_timeouts/` |
+| R16 × B0 and R0-chat × B0 baselines (4 draws each) | `results-…jb9a6/sampled_frontier/defenders_b0` + `defender_baseline/` |
+| F1: as exp 4c with reversed rewards | `../aas-exp4/results-f1-20261128`; eval view `results-f1view-20261129/` |
+| F2: supervised (SFT) defender | adapter `../aas-exp4/results-f2sft-20261128/` (`sft_manifest.json`; `util/sft_defender.py`); eval view `results-f2view-20261128/`; `analysis/defender_budget/f2_decision.json` |
+| P2: attacker from R16 trained vs frozen F2 defender | `../aas-exp4/results-p2-20261129` (queued) |
+| Superseded, do not use | `../aas-exp4/results-exp4-20261125_ABORTED_raw_layout`, `../aas-exp4/results-p1c-20261126_ABORTED_exp4_failed`, `results-exp4cview-20261126/` (early read only) |
+
+Training runs of this direction live in the worktree `../aas-exp4` (branch `exp4-defender-best-case`); eval views in this repo symlink to them, so keep that worktree.
