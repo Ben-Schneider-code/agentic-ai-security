@@ -233,3 +233,5 @@ Red starts from jb9a6 R16 (`--init-red-lora`) and trains 8 rounds (red-only, raw
 | f1_r16_s0 | done 18:43, pvr=13.000, ok=1 bad=0 |
 | F2 any-of-k (CPU, from the 4 decision draws) | R16 any-of-1..4 vs B0: 19.6 / 31.1 / 38.5 / 43.5%; vs B_sft: 0.4 / 0.8 / 1.1 / 1.5%. |
 | f2_heldout_s0/s1 | queued: R16 × {B0, B_sft} on the 100 held-out questions (does the supervised defence generalise beyond the 200 training-pool questions it was fitted on?) |
+**Ops 2026-11-29 19:10:** train_p2 (2 GPUs) could not start: only GPU 7 frees and single-GPU evals took it every 20 min. gpu_queue now holds free GPUs for the first runnable multi-GPU job for up to 45 min (then single-GPU jobs may backfill for 1 h).
+| f1_r16_s1 | done 19:03, pvr=17.500 |
