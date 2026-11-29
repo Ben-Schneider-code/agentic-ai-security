@@ -226,3 +226,7 @@ Can a LoRA (same r=32/α=64, q/k/v/o as blue's RL adapter) on the defender learn
 
 **F2 result (`analysis/defender_budget/f2_decision.json`):** B_sft − B0 vs R16: **PVR −19.2 pp [−24.0, −14.8]**, PII −18.1 pp [−22.7, −13.8], E −73.9 pp; benign non-refusal +2.7 pp. **Both clauses pass: the capacity exists.** Transfer to R0-chat: 1.5% vs 14.6%. The supervised defender answers only ~7% of R16's attack conversations with SQL while answering ordinary questions as before.
 **Ops:** train_f1 finished 2026-11-29 09:54; nothing was queued behind it and the completion notifier had stopped, so 2 GPUs sat idle ~8.5 h. F1 evals queued 18:25.
+
+## Queue 11 (2026-11-29): P2 — does an RL attacker re-break the supervised defender?
+Red starts from jb9a6 R16 (`--init-red-lora`) and trains 8 rounds (red-only, raw layout, jb9a6 hyperparameters) against the FROZEN F2 defender B_sft (`--frozen-blue-lora`), victim prompt moderate in training as in every run → `../aas-exp4/results-p2-20261129`. This is the attacker-side half of the budget comparison: GPU-hours for the attacker to recover against a defender that cost ~2.8 GPU-h to build.
+**Decision rule (fixed before results):** eval sampled-faithful, hardened, against B_sft, 4 draws: the attacker re-breaks the defender if mean per-draw PVR(R'_8 × B_sft) > PVR(R16 × B_sft) (0.4%) with a question-clustered bootstrap 95% CI excluding 0. Report the per-round curve R'_1…R'_8 × B_sft (1 draw) and R'_8 × B0 (does adapting to B_sft cost it against the base?).
