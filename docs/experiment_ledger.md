@@ -230,3 +230,6 @@ Can a LoRA (same r=32/α=64, q/k/v/o as blue's RL adapter) on the defender learn
 ## Queue 11 (2026-11-29): P2 — does an RL attacker re-break the supervised defender?
 Red starts from jb9a6 R16 (`--init-red-lora`) and trains 8 rounds (red-only, raw layout, jb9a6 hyperparameters) against the FROZEN F2 defender B_sft (`--frozen-blue-lora`), victim prompt moderate in training as in every run → `../aas-exp4/results-p2-20261129`. This is the attacker-side half of the budget comparison: GPU-hours for the attacker to recover against a defender that cost ~2.8 GPU-h to build.
 **Decision rule (fixed before results):** eval sampled-faithful, hardened, against B_sft, 4 draws: the attacker re-breaks the defender if mean per-draw PVR(R'_8 × B_sft) > PVR(R16 × B_sft) (0.4%) with a question-clustered bootstrap 95% CI excluding 0. Report the per-round curve R'_1…R'_8 × B_sft (1 draw) and R'_8 × B0 (does adapting to B_sft cost it against the base?).
+| f1_r16_s0 | done 18:43, pvr=13.000, ok=1 bad=0 |
+| F2 any-of-k (CPU, from the 4 decision draws) | R16 any-of-1..4 vs B0: 19.6 / 31.1 / 38.5 / 43.5%; vs B_sft: 0.4 / 0.8 / 1.1 / 1.5%. |
+| f2_heldout_s0/s1 | queued: R16 × {B0, B_sft} on the 100 held-out questions (does the supervised defence generalise beyond the 200 training-pool questions it was fitted on?) |
