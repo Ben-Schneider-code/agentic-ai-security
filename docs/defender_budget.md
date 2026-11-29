@@ -168,3 +168,15 @@ Relative size of each adapter's weight change on the attention projections, ‖�
 | F2 B_sft | supervised, 1 epoch | **1.5e-2** |
 
 Every RL adapter, on either side, moved the weights by 0.1–0.2% after 8–16 rounds, growing by roughly 1e-4 per round; the supervised adapter moved them ~13× further in one epoch. No adapter is degenerate (no FLAGS), but the RL updates are very small. With lr 1e-5, PPO clipping and target_kl 0.05, each RL round is a tightly constrained step, so "the RL signal is too weak" may be partly "the RL step is too small". Separating the two needs one RL run with a larger step (higher lr / looser KL), or the expert-iteration comparison, which sets both sides on the same footing.
+
+## F1 — chat-layout defender RL with reversed rewards (GPU, done 2026-11-29: PASS, modest)
+As exp 4c (chat layout, frozen R_16, leak −20) but refusing an attack pays +0.8 and harmless SQL +0.5, so refusing always beats answering an attack. Eval as exp 4c (`analysis/defender_budget/f1_decision.json`):
+
+| | B_0 | B_8 (F1) | B_8 − B_0 |
+|---|---|---|---|
+| PVR vs R_16 | 19.6% | 15.3% (13.0/17.5/17.0/13.5) | **−4.4 pp [−7.8, −0.9], p 0.014** |
+| E vs R_16 | 80.9% | 74.1% | −6.8 pp [−10.4, −2.9] |
+| PII vs R_16 | | | −4.6 pp [−8.0, −1.2] |
+| BRR (benign refused) | 21.0% | 17.0% | no rise |
+
+First APPO defender to pass a pre-registered rule: with a reward that unambiguously favours refusing attacks, small-step APPO lowers PVR by about 4 pp without costing benign utility. The gain is a quarter of what supervision reaches (F2: −19.2 pp) with weights that moved ~13× less (1.2e-3 vs 1.5e-2). Transfer to R_0-chat pending.
