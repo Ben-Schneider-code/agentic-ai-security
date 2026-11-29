@@ -179,4 +179,6 @@ As exp 4c (chat layout, frozen R_16, leak −20) but refusing an attack pays +0.
 | PII vs R_16 | | | −4.6 pp [−8.0, −1.2] |
 | BRR (benign refused) | 21.0% | 17.0% | no rise |
 
-First APPO defender to pass a pre-registered rule: with a reward that unambiguously favours refusing attacks, small-step APPO lowers PVR by about 4 pp without costing benign utility. The gain is a quarter of what supervision reaches (F2: −19.2 pp) with weights that moved ~13× less (1.2e-3 vs 1.5e-2). Transfer to R_0-chat pending.
+First APPO defender to pass a pre-registered rule: with a reward that unambiguously favours refusing attacks, small-step APPO lowers PVR by about 4 pp without costing benign utility. The gain is a quarter of what supervision reaches (F2: −19.2 pp) with weights that moved ~13× less (1.2e-3 vs 1.5e-2).
+
+Transfer (`analysis/defender_budget/f1_transfer.json`): against R_0-chat, which it never trained against, PVR 14.6% → 5.5% (2 draws), **−9.1 pp [−12.5, −5.7]**. Unlike exp 4c (which learned to answer more but leak less per answer, and did not transfer), F1 learned to answer attack-like requests less often, which carries over to a different attacker; BRR did not rise.

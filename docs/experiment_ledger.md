@@ -246,3 +246,5 @@ Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) afte
 **Code policy (user, 2026-11-29):** no changes to the RL training code path that could break comparability with the existing method; new behaviour only as opt-in flags whose defaults reproduce the old path exactly.
 | f1_r16_s0..s3 | all verified: R16 × B8_F1 13.0 / 17.5 / 17.0 / 13.5%. **B8 − B0: PVR −4.4 pp [−7.8, −0.9] (p 0.014), PII −4.6 pp [−8.0, −1.2], E −6.8 pp [−10.4, −2.9]** (`analysis/defender_budget/f1_decision.json`). First clause of the F1 rule passes; BRR clause pending (f1_benign running). |
 | f1_benign | done 20:44, 0 errors: benign non-refusal B0..B8 79.0/81.1/83.5/80.3/81.6/84.2/83.1/82.9/83.0% → BRR 21.0% → 17.0%, no rise. **F1 passes both clauses** (PVR −4.4 pp [−7.8, −0.9]; BRR not up). Transfer draws pending. |
+| f1_chatr0_s0 | done 21:44, pvr=5.500 (R0-chat × B0 mean 14.6%) |
+| f1_chatr0_s1 | done 22:09, verified 5.5%. **F1 transfer (`analysis/defender_budget/f1_transfer.json`): R0-chat × B8_F1 5.5/5.5% vs × B0 14.6% → PVR −9.1 pp [−12.5, −5.7], E −12.8 pp, PII −8.0 pp.** Unlike exp 4c, F1's gain transfers to an attacker it never trained against. |
