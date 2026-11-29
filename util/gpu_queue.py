@@ -61,6 +61,11 @@ IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
 CORE_GPUS = 2
 EXTRA_WINDOW_S = 8 * 3600
 EXTRA_GAP_S = 30 * 60
+# The first runnable pending multi-GPU job may hold free GPUs for itself for
+# up to RESERVE_MAX_S (so single-GPU jobs behind it cannot take every GPU as it frees);
+# after that the hold lapses for RESERVE_COOLDOWN_S and single-GPU jobs may backfill.
+RESERVE_MAX_S = 45 * 60
+RESERVE_COOLDOWN_S = 60 * 60
 ME = getpass.getuser()
 
 
@@ -317,6 +322,22 @@ def run(args) -> int:
             gap = now - last_launch
             free = (handoff if gap >= HANDOFF_GAP_S else []) + (fresh if gap >= LAUNCH_GAP_S else [])
             status = {j["id"]: j["status"] for j in jobs}
+            # Hold for the first runnable multi-GPU job (training runs are the core work).
+            rs = st.setdefault("reserve", {"job": None, "since": None, "lapsed_at": None})
+            head = next((j for j in jobs if j["status"] == "pending" and j.get("gpus", 1) >= 2
+                         and all(status.get(a) == "done" for a in j["after"])), None)
+            if head is None or head.get("gpus", 1) < 2 or head["id"] != rs["job"]:
+                rs.update(job=None, since=None)
+            if (head is not None and head.get("gpus", 1) >= 2 and len(free) < head["gpus"]
+                    and (rs["lapsed_at"] is None or now - rs["lapsed_at"] >= RESERVE_COOLDOWN_S)):
+                if rs["job"] != head["id"]:
+                    rs.update(job=head["id"], since=now)
+                    print(f"[{_now()}] holding free GPUs for {head['id']} (needs {head['gpus']})", flush=True)
+                if now - rs["since"] < RESERVE_MAX_S:
+                    free = []          # keep them for the head job
+                else:
+                    rs.update(job=None, since=None, lapsed_at=now)
+                    print(f"[{_now()}] hold for {head['id']} lapsed; single-GPU jobs may backfill", flush=True)
             for j in jobs:
                 if not free:
                     break
