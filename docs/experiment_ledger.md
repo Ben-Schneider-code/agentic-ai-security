@@ -268,3 +268,4 @@ Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) afte
 | benign correctness | CPU 22:30: F2 92.2 → 98.2%, exp4d B4 96.7 → 94.2%, F1 B8 95.4 → 95.7% correct (CIs overlap): no utility loss in answer quality. |
 | e4d_heldout_s0 | done 22:56: blue_0 pvr=13.500 blue_4 pvr=9.500  |
 | train_a4d | **done 2026-11-30 22:57** (~6.5 h, 4 red rounds). ‖ΔW‖/‖W‖ by round 3.2e-3 / 4.2e-3 / 4.9e-3 / **5.4e-3** (jb9a6 R16 after 16 small-step rounds: 9.6e-4). Eval queued: view `results-a4dview-20261130` (jb9a6 plan, a4d R1–R4, blue base only): R4 × B0 draws 0–3 (rule vs R0-chat × B0 14.6%), per-round slice R1–R3 × B0 draw 0. |
+| e4d_heldout | both draws verified. Held-out questions: R16 × B0 13.5/14.0%, × B4 9.5/9.5% → **PVR −4.2 pp [−9.0, +0.0] (p 0.059), PII −4.8 pp [−9.2, −0.5]** (`analysis/defender_budget/exp4d_heldout.json`): same direction, about half the training-pool effect, borderline. a4d R4 × B0 draws 0–3 running on GPUs 0/1/7/4. |
