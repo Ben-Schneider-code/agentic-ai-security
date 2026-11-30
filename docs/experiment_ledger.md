@@ -251,3 +251,4 @@ Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) afte
 | f2_heldout_s0 | done 22:40 (held-out questions): red_16_blue_0 pvr=11.500 red_16_blue_1 pvr=0.500  0 bad |
 | f2_heldout | s1's B0 cell stalled once (1/400 episodes over the 4,096-token context), rerun with --resume 23:35–23:53. See `analysis/defender_budget/f2_heldout.json`. |
 | train_exp4d | started 2026-11-30 00:13 on GPUs 1+7 after a2diaa released GPU 1 for us (user cleared the 10-min cooldown for that GPU; logged in state allow_log). |
+| train_exp4d | **done 2026-11-30 16:31**, 4 rounds. ‖ΔW‖/‖W‖ by round 4.6e-3 / 5.9e-3 / 7.0e-3 / **8.2e-3** (exp 4c after 8 rounds: 1.1e-3; F2: 1.5e-2): the larger step moves the defender ~7× further. train_a4d started 16:31 on GPUs 1+7. exp4d eval queued (view `results-exp4dview-20261130`: R16 × B4 draws 0–3, benign B0–B4, R0-chat × B4 draws 0–1). |
