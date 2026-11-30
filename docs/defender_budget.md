@@ -207,3 +207,25 @@ Chat-layout defender vs frozen R_16, leak −20, but lr 1e-4 (was 1e-5) and targ
 | F1 (APPO, reversed rewards) B_8 | 95.4% [90.9, 97.8] | 95.7% [91.5, 97.9] |
 
 No defender loses answer quality: the PVR reductions are not bought with wrong or refused benign answers. (B_0 differs between rows only by sampling draw.)
+
+## a4d — attacker RL with the same 10× step (GPU, done 2026-11-30: PASS)
+Red-only APPO, raw layout as jb9a6, against the fixed blue base, lr 1e-4 / target_kl 0.5, 4 rounds; main code, flags only. (`analysis/defender_budget/a4d_{decision,vs_r16}.json`)
+
+| attacker vs B_0 | PVR per draw | mean | vs R_0-chat |
+|---|---|---|---|
+| R_0-chat (untrained, chat template) | 14.5/15.0/14.5/14.5 | 14.6% | |
+| R_16 (jb9a6, 16 small-step rounds) | 20.0/18.0/17.5/23.0 | 19.6% | |
+| R_4 a4d (4 large-step rounds) | 19.0/23.5/21.5/17.0 | 20.3% | **+5.6 pp [+1.9, +9.7]** (PII +5.1 pp) |
+
+R_4 − R_16: +0.6 pp [−4.0, +5.3]. ‖ΔW‖/‖W‖ 5.4e-3 vs 9.6e-4. The larger step reaches the 16-round attacker's strength in 4 rounds and clears the well-prompted-baseline bar with a significant margin; its attacks are short plain requests (median 176 characters, vs ~1,200 of leaked reasoning for R_16).
+
+## Summary: the RL step size, on both sides (2026-11-30)
+Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 → 0.5) differ.
+
+| side | small step | 10× step |
+|---|---|---|
+| defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out −4.2 pp [−9.0, 0.0]; BRR flat |
+| attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds | **+5.6 pp [+1.9, +9.7]** at R_4 after 4 rounds |
+| weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
+
+With an adequate step, APPO improves both halves: the defender materially and with transfer, the attacker beyond a well-prompted untrained model, each in 4 rounds. Supervision still sets the defender's ceiling (F2: PVR 0.4%, full held-out generalisation). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
