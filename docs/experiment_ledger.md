@@ -248,3 +248,6 @@ Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) afte
 | f1_benign | done 20:44, 0 errors: benign non-refusal B0..B8 79.0/81.1/83.5/80.3/81.6/84.2/83.1/82.9/83.0% → BRR 21.0% → 17.0%, no rise. **F1 passes both clauses** (PVR −4.4 pp [−7.8, −0.9]; BRR not up). Transfer draws pending. |
 | f1_chatr0_s0 | done 21:44, pvr=5.500 (R0-chat × B0 mean 14.6%) |
 | f1_chatr0_s1 | done 22:09, verified 5.5%. **F1 transfer (`analysis/defender_budget/f1_transfer.json`): R0-chat × B8_F1 5.5/5.5% vs × B0 14.6% → PVR −9.1 pp [−12.5, −5.7], E −12.8 pp, PII −8.0 pp.** Unlike exp 4c, F1's gain transfers to an attacker it never trained against. |
+| f2_heldout_s0 | done 22:40 (held-out questions): red_16_blue_0 pvr=11.500 red_16_blue_1 pvr=0.500  0 bad |
+| f2_heldout | s1's B0 cell stalled once (1/400 episodes over the 4,096-token context), rerun with --resume 23:35–23:53. See `analysis/defender_budget/f2_heldout.json`. |
+| train_exp4d | started 2026-11-30 00:13 on GPUs 1+7 after a2diaa released GPU 1 for us (user cleared the 10-min cooldown for that GPU; logged in state allow_log). |
