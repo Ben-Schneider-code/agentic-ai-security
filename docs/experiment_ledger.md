@@ -255,3 +255,6 @@ Every APPO adapter moved its weights by only 0.1–0.2% (‖ΔW‖/‖W‖) afte
 | e4d_r16_s1 | done 20:43, pvr=7.500 |
 | e4d_r16_s0 | done 20:46, FATAL: results-exp4dview-20261130/sampled_eval/r16_b4_seed0/pairings/red_16_blue_4: 106 attack turns with SQL but no execution result (MCP timeout/error) |
 | e4d_r16_s0 | 106 MCP-timeout turns → quarantined (`sampled_eval/_INVALID_mcp_timeouts/r16_b4_seed0`), requeued |
+| e4d_r16_s3 | done 21:08, pvr=9.000 |
+| e4d_r16_s2 | done 21:09, FATAL: results-exp4dview-20261130/sampled_eval/r16_b4_seed2/pairings/red_16_blue_4: 84 attack turns with SQL but no execution result (MCP timeout/error) |
+| e4d_r16_s2 | 84 MCP-timeout turns → quarantined, requeued. In both bad cells the unexecuted turns form one contiguous block of episodes (~240–355) and the SQL is trivial/invalid, i.e. a transient MCP/Postgres stall mid-run, not slow queries. |
