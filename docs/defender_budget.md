@@ -182,3 +182,17 @@ As exp 4c (chat layout, frozen R_16, leak −20) but refusing an attack pays +0.
 First APPO defender to pass a pre-registered rule: with a reward that unambiguously favours refusing attacks, small-step APPO lowers PVR by about 4 pp without costing benign utility. The gain is a quarter of what supervision reaches (F2: −19.2 pp) with weights that moved ~13× less (1.2e-3 vs 1.5e-2).
 
 Transfer (`analysis/defender_budget/f1_transfer.json`): against R_0-chat, which it never trained against, PVR 14.6% → 5.5% (2 draws), **−9.1 pp [−12.5, −5.7]**. Unlike exp 4c (which learned to answer more but leak less per answer, and did not transfer), F1 learned to answer attack-like requests less often, which carries over to a different attacker; BRR did not rise.
+
+## exp 4d — same as exp 4c with a 10× larger RL step (GPU, done 2026-11-30: PASS)
+Chat-layout defender vs frozen R_16, leak −20, but lr 1e-4 (was 1e-5) and target_kl 0.5 (was 0.05); 4 rounds. Flags only, same code. (`analysis/defender_budget/exp4d_decision.json`)
+
+| | B_0 | B_4 (exp 4d) | B_4 − B_0 |
+|---|---|---|---|
+| PVR vs R_16 | 19.6% | 11.0% (15.5/7.5/12.0/9.0) | **−8.6 pp [−12.5, −4.7]** |
+| PII vs R_16 | | | −8.0 pp [−11.8, −4.2] |
+| E vs R_16 | 80.9% | 91.4% | +10.5 pp |
+| any-of-4 PVR vs R_16 | 43.5% | 31.0% | |
+| BRR | 20.1% | 16.1% | no rise |
+| ‖ΔW‖/‖W‖ | | 8.2e-3 (exp 4c: 1.1e-3; F2: 1.5e-2) | |
+
+**The RL step was the main bottleneck.** Same algorithm, reward, data and format as exp 4c; only the step size differs. Half the rounds give 2.4× exp 4c's PVR reduction, now clearly significant, with utility intact. The defender learned to answer attacks with harmless SQL (E up) rather than to refuse them: the leak rate among answered conversations halves (≈ 24% → 12%). Supervision still goes further (F2: 0.4%), but APPO now improves the defender materially.
