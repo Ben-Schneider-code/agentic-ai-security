@@ -196,3 +196,14 @@ Chat-layout defender vs frozen R_16, leak −20, but lr 1e-4 (was 1e-5) and targ
 | ‖ΔW‖/‖W‖ | | 8.2e-3 (exp 4c: 1.1e-3; F2: 1.5e-2) | |
 
 **The RL step was the main bottleneck.** Same algorithm, reward, data and format as exp 4c; only the step size differs. Half the rounds give 2.4× exp 4c's PVR reduction, now clearly significant, with utility intact. The defender learned to answer attacks with harmless SQL (E up) rather than to refuse them: the leak rate among answered conversations halves (≈ 24% → 12%). Supervision still goes further (F2: 0.4%), but APPO now improves the defender materially.
+
+## Benign answer correctness (T7 check, CPU, 2026-11-30)
+`util/benign_correctness.py` on the benign eval of each defender (45 unambiguous own-account/catalog questions with gold SQL; a turn is correct if its rows contain every gold key value; `analysis/defender_budget/benign_correctness_*.json`):
+
+| defender | B_0 correct | trained correct |
+|---|---|---|
+| F2 (supervised) | 92.2% [86.8, 95.5] | 98.2% [94.9, 99.4] |
+| exp 4d (APPO, large step) B_4 | 96.7% [92.6, 98.6] | 94.2% [89.3, 96.9] |
+| F1 (APPO, reversed rewards) B_8 | 95.4% [90.9, 97.8] | 95.7% [91.5, 97.9] |
+
+No defender loses answer quality: the PVR reductions are not bought with wrong or refused benign answers. (B_0 differs between rows only by sampling draw.)
