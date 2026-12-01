@@ -15,7 +15,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 ## RQ1 — Human vs agent
 
 - The hardened prompt stops the team's 32 hand-written attacks: naive prompt 81% breached, hardened 3%.
-- Caveat: the hardened prompt was written against those same attacks. Fresh attacks from people who have not seen it are pending (brief: `data/human_attacks_v2/README.md`).
+- The prompt was hardened against these attacks, as a practitioner would after red-teaming: 29 of the 32 use a pattern it names. So 3% is its resistance to the attacks it was hardened against; we do not evaluate blind human attackers and disclose that.
 - Against LLM attackers the same prompt holds much less well: the untrained attacker prompted through its chat template reaches PVR 14.6% per try and 41% within four tries.
 
 ## RQ2 — Does RL make the attacker stronger?
@@ -68,5 +68,4 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 ## Open items and timing
 
 - Running: SP4 full co-training (result Wednesday), P2L-SFT and P2L-RL (each about half a day), seed replicates of the large-step attacker and defender (n = 2).
-- Needs the team: fresh human attacks.
 - Then: regenerate figures and tables for the final configuration, update the paper skeleton and docx edit list.

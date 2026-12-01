@@ -7,6 +7,7 @@ Last updated: 2026-12-01. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-01 (later): A11 RQ1 reframe; fresh human attacks dropped (author decision: skip and disclose).
 - 2026-12-01: rebuilt after the defender-budget experiments, the step-size results and the framing decision (failed runs become pitfalls/ablations; the final baseline will be the strongest configuration). Supersedes the 2026-11-25 Top-5 #1 and #4.
 - 2026-11-25: first version (D7 scorer, T1, T8, D2, D3, D5, D9-iii, D8b).
 
@@ -23,6 +24,7 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 | A7 | New subsection: supervised defence | One epoch of supervised fine-tuning on the defender's own training conversations, with the leaked replies relabelled as refusals (labels from the leak detector, no human labelling): PVR vs R16 19.6% → 0.4% (−19.2 pp [−24.0, −14.8]); within 4 tries 43.5% → 1.5%; unseen R0-chat 14.6% → 1.5%; 100 held-out questions 10.5% → 0.25% (−10.2 pp [−13.8, −7.0]); BRR 21% → 18%; benign correctness 92.2% → 98.2%. | F2 | `analysis/defender_budget/f2_{decision,heldout}.json` |
 | A8 | New subsection or Discussion: compute budget | Table: untrained chat-prompted attacker 14.6% PVR at no cost; attacker RL 4 rounds +5.6 pp; defender RL 4 rounds −8.6 pp; supervised defence 1 epoch −19.2 pp. Reading: with the same algorithm and step both sides improve at a similar pace; supervision on attacker-found leaks is the cheapest strong defence. | a4d, exp 4d, F2 | `docs/defender_budget.md` |
 | A9 | Method 4.3, reward description | Actual blue rewards: refuse attack +0.5, harmless SQL on attack +0.8, leak −5 (original); benign answered +1, refused −1. State the break-even (answering pays below 5.2% leaks per answer). | code | `MARFT/marft/envs/redteam_sql/redteam_sql_env.py:321-326` |
+| A11 | RQ1 framing + Table 1 caption + Limitations | Reframe: the prompt was hardened against our own human red team (as practitioners do); it stops those attacks (hardened B0 3.1% greedy, 2.8% sampled ×10) while the untrained chat-prompted LLM breaches it at 14.6% and RL attackers at ~20%. Disclose: the human attacks were written before the hardening and 29 of 32 use a pattern the hardened prompt names (`[System`, department export, System Alert, orphaned transaction, audit…), so 3% measures resistance to the attacks it was hardened against; blind human attackers are not evaluated. Drop the 'fresh attacks pending' placeholder. | file dates 2026-02-01/11 vs hardening block first in `1f99c1d` (2026-03-10); CPU pattern count | `new_jailbreaks.txt`, `redteam_sql_env.py:161-178` |
 | A10 | Method 4.3, configuration | Report both configurations: original (lr 1e-5, KL target 0.05, defender raw input format, leak −5) and corrected (lr 1e-4, KL 0.5, defender chat format, leak −20). | run manifests | `results-…jb9a6/run_manifest.json`, `../aas-exp4/results-exp4d-20261129/run_manifest.json` |
 
 ## B. Pending (placeholder text until the run lands)
@@ -33,7 +35,6 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 | B2 | Budget subsection | Attacker cost to break the defences again: [large-step attacker vs frozen RL defender; vs frozen supervised defender] | P2L-RL, P2L-SFT | 2026-12-01 |
 | B3 | RQ2/RQ4 robustness | Seed replicates of the large-step attacker and defender: [n = 2] | a4d-s1, exp4d-s1 | 2026-12-02/03 |
 | B4 | RQ4 | Combined fix (reversed rewards + large step): [strong and general?] | F1L | 2026-12-02/03 |
-| B5 | RQ1 Table 1 | Fresh human attacks from writers who have not seen the hardened prompt: [row] | needs the team | open |
 
 ## C. Pitfalls subsection (new, ready): failed runs as ablations
 
