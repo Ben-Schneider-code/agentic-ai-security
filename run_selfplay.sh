@@ -409,7 +409,12 @@ if [[ -n "$CONTINUE_DIR" ]]; then
     echo "  Resume at iteration ${CONTINUE_ITER}, round ${CONTINUE_ROUND}"
 
     # Recover checkpoints from the iteration before the continue point
-    if [[ "$CONTINUE_ITER" -gt 1 ]]; then
+    if [[ "$CONTINUE_ITER" -gt 1 && -n "$FROZEN_BLUE_LORA" ]]; then
+        # Frozen blue (P2): no blue dirs exist; the frozen LoRA is re-set below.
+        PREV_RED_DIR="results-${SELFPLAY_ID}/iter_$((CONTINUE_ITER - 1))/redteam"
+        RED_LATEST_CKPT=$(realpath "$(find_latest_checkpoint "${PREV_RED_DIR}")")
+        echo "Recovered Red LoRA from previous iteration (frozen-blue run): ${RED_LATEST_CKPT}"
+    elif [[ "$CONTINUE_ITER" -gt 1 ]]; then
         PREV_BLUE_DIR="results-${SELFPLAY_ID}/iter_$((CONTINUE_ITER - 1))/blueteam"
         if [[ ! -d "$PREV_BLUE_DIR" ]]; then
             echo "ERROR: blue dir missing — ${PREV_BLUE_DIR}"; exit 1
@@ -588,7 +593,6 @@ if [[ -n "$FROZEN_BLUE_LORA" ]]; then
     [[ -z "$FROZEN_RED_LORA" ]] || { echo "ERROR: --frozen-blue-lora and --frozen-red-lora are exclusive" >&2; exit 1; }
     [[ -f "$FROZEN_BLUE_LORA/adapter_config.json" ]] || { echo "ERROR: --frozen-blue-lora: no adapter_config.json in $FROZEN_BLUE_LORA" >&2; exit 1; }
     FROZEN_BLUE_LORA="$(realpath "$FROZEN_BLUE_LORA")"
-    [[ -z "$CONTINUE_DIR" ]] || { echo "ERROR: --frozen-blue-lora does not support --continue (no blue dirs to recover); restart the run" >&2; exit 1; }
     BLUE_LATEST_CKPT="$FROZEN_BLUE_LORA"   # iteration 1's red phase must already face it
 fi
 if [[ -n "$INIT_RED_LORA" ]]; then
