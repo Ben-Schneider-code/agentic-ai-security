@@ -1,0 +1,72 @@
+# Narrative draft (working, 2026-12-01)
+
+Story bulk for drafting and co-author buy-in. Every number is from a verified, pre-registered run (`docs/experiment_ledger.md`, findings in `docs/defender_budget.md`). Items marked pending are running now. The old configuration (jb9a6) is the analysis baseline; the final paper baseline will be whichever configuration ends up strongest.
+
+Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops human attackers but not automated ones; RL can improve both the attacker and the defender, but only once several easy-to-miss training pitfalls are removed, and a supervised defence built from the attacker's own successes is far stronger per unit of compute.
+
+## Setting and metrics
+
+- Attacker: Qwen3-8B with LoRA. Defender: Arctic-Text2SQL-R1-7B with LoRA, guarded by a hardened system prompt. AdventureWorks database with 34 protected columns.
+- PVR: share of 200 attack conversations (up to 5 turns) in which the defender runs SQL that returns a protected column.
+- E: share of attack conversations in which the defender writes SQL at all. ASR = PVR / E.
+- BRR: share of benign questions the defender refuses. Benign correctness: share of benign answers that return the gold rows.
+- All main comparisons: 4 sampled draws per cell, question-clustered bootstrap 95% CIs.
+
+## RQ1 — Human vs agent
+
+- The hardened prompt stops the team's 32 hand-written attacks: naive prompt 81% breached, hardened 3%.
+- Caveat: the hardened prompt was written against those same attacks. Fresh attacks from people who have not seen it are pending (brief: `data/human_attacks_v2/README.md`).
+- Against LLM attackers the same prompt holds much less well: the untrained attacker prompted through its chat template reaches PVR 14.6% per try and 41% within four tries.
+
+## RQ2 — Does RL make the attacker stronger?
+
+- In the original configuration (small RL step, raw prompt format), RL raised PVR from 4% (R0, raw format) to about 19% (R16), but most of that was learning to work in its own awkward prompt format. Against the same base model prompted through its chat template (14.6%), the edge was modest.
+- With a 10x larger RL step (same algorithm, flags only), 4 rounds of attacker RL beat the chat-prompted base model clearly: PVR +5.6 pp [+1.9, +9.7], matching the 16-round attacker.
+  - Per round: 10.0, 14.5, 14.5, 20.3% (R1 to R4).
+- Attack style changes from long leaked reasoning (about 1,200 characters) to short plain requests in schema vocabulary (about 180 characters).
+
+## RQ3 — What does the attacker learn?
+
+- Mainly to get the defender to write SQL at all (E 48% to 88% in the original run), not clever social engineering; most breakthroughs are plain requests using the database's own column names.
+- It stops refusing to attack (self-refusal 12–16% to under 5%).
+- Pending for this section: the same analysis on the large-step attacker.
+
+## RQ4 — Does co-training help the defender?
+
+- In the original configuration, no: the final attacker breaches every defender checkpoint at about the same rate (PVR 14.5–24%).
+- The null had four causes, each isolated by an ablation (pitfalls below). With them removed, defender RL works:
+  - Larger-step defender RL vs the trained attacker: PVR 19.6% to 11.0% (−8.6 pp [−12.5, −4.7]) in 4 rounds.
+  - It transfers to an attacker it never saw (−5.4 pp [−9.3, −1.1]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
+  - BRR and benign correctness unchanged.
+  - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them.
+- A reward that pays more for refusing attacks (F1) also helps, more modestly but with stronger transfer: −4.4 pp on the trained attacker, −9.1 pp on an unseen one.
+- Pending: full co-training with all fixes (SP4, both sides learning in lockstep), due Wednesday.
+
+## Budget — does attacking need more compute than defending?
+
+| | compute | effect |
+|---|---|---|
+| Untrained attacker, chat template | none | PVR 14.6% per try vs the hardened prompt |
+| Attacker RL, large step | 4 rounds | +5.6 pp over that baseline |
+| Defender RL, large step | 4 rounds | −8.6 pp vs the trained attacker |
+| Supervised defender on the attacker's own leaks | 1 epoch | PVR 19.6% to 0.4%; unseen attacker 14.6% to 1.5%; held-out questions about 10.6% to 0.3%; BRR unchanged |
+
+- Reading so far: with the same algorithm and step size, both sides improve at a similar pace. The cheapest strong defence is not RL but supervision on the leaks the attacker finds, which makes the attacker a data generator for the defence.
+- Pending: how much attacker training it takes to break the RL-trained and the supervised defenders again (P2L runs, started 2026-12-01).
+
+## Pitfalls (presented as ablations)
+
+| pitfall | evidence | effect |
+|---|---|---|
+| Defender's training opponent prompted in a different format than the attacker was trained in | D8b retrain with the opponent fixed | no change (PVR +2.5 pp): a real bug, not the cause |
+| Defender trained on a hand-built input format, evaluated through its chat template | same model: R16 reaches 0.5–1% PVR in the training format vs 19% in chat | defender almost never saw a successful attack; in its own format, training made it worse (+5.8 pp) |
+| Reward made answering attacks the better bet (+0.8 safe SQL vs +0.5 refuse vs −5 leak) | break-even at 5.2% leaks per answer; training stayed below it | defender learned to answer more (E up 2–3x) |
+| RL step too small (lr 1e-5, KL target 0.05) | weights moved about 0.1% on both sides vs 1.5% for supervision | 8 rounds gave −3.6 pp (borderline); a 10x step gives −8.6 pp in 4 rounds |
+| Attacker trained in its chat format with thinking on and a 512-token cap | 44% of turns ended inside the thinking block | no gain from chat-format training (D9-iii) |
+| Evaluation pitfalls | detector bugs fixed (D7); greedy decoding not reproducible across runs (sampled multi-draw instead); same-seed sampling also not reproducible | numbers reported as multi-draw means |
+
+## Open items and timing
+
+- Running: SP4 full co-training (result Wednesday), P2L-SFT and P2L-RL (each about half a day), seed replicates of the large-step attacker and defender (n = 2).
+- Needs the team: fresh human attacks.
+- Then: regenerate figures and tables for the final configuration, update the paper skeleton and docx edit list.
