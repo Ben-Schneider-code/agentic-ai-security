@@ -299,3 +299,5 @@ exp 4d (large step) gave the biggest PVR cut on R16 (−8.6 pp) but weaker held-
 | baselines | R0-chat × exp4d B4 draw 2 and R0-chat × B_sft draw 2: pvr=5.500 pvr=0.500  |
 | f2_chatr0_s3_x | done 07:44, pvr=0.500. train_sp4_r2 started 07:44 on GPUs 7+4. |
 | train_p2l_sft_c | iters 1–2 done (10:59–16:02 on GPUs 2+3); iter 3 failed: student vLLM on GPU 3 (shared with a2diaa) died at start-up. Branch patched so frozen-blue runs can --continue (commit in ../aas-exp4); resumed as train_p2l_sft_r3. Note: the patch was applied while SP4 runs from the same script — SP4's post-loop steps may misbehave; its iteration checkpoints are unaffected. |
+| p2lsft_early_r2 | done 17:45: red_1_blue_1 pvr=1.000 red_2_blue_1 pvr=0.000  (R16 × B_sft 0.4%, R0-chat × B_sft 1.0%) |
+**Ops 2026-12-01 17:50:** allow-list narrowed to GPUs 4 and 7 (user: leave GPUs free for a co-tenant); queued 2-GPU runs now run one at a time on 4+7 after SP4. Restore with `gpu_queue.py allow --gpus 0 1 2 3 4 5 7`.
