@@ -1,95 +1,58 @@
-# Edits for `docs/paper_outline_draft.docx` (2026-11-25)
+# Outstanding edits for `docs/paper_outline_draft.docx` (living file)
 
-The docx predates the D7 scorer fix, T1, T8, D2, D3, D5, D9-iii and D8b. Every number
-below comes from `figures_20260719-0748-jb9a6/tables/paper_tables.md`
-(`plotting/build_paper_tables.py`) or the file named. **Primary protocol:** sampled
-(T=0.7), training-faithful prompt, mean over independent draws where available.
-Greedy cells are single draws (T8). The authors edit the docx; this list only
-says what to change.
+Maintained by Claude; reviewed by the author before any docx edit. Each edit gives the location, what to change, the number that backs it, and the source. Status: ready (backed by a finished, verified run), pending (waiting on a named run), superseded (an earlier edit this file no longer recommends).
 
-## Top 5 (change the paper's claims)
+Last updated: 2026-12-01. Story-level draft: `docs/narrative_draft.md`. Findings: `docs/defender_budget.md`. Every run and decision rule: `docs/experiment_ledger.md`.
 
-1. **Summary + Intro headline (D9-i).**
-   - Replace "about a quarter of conversations … ~4× … ~1.5×" with the following.
-     - RL raises PVR vs B16 from 7.8% to 20.1% per draw (training-format prompt).
-     - The same base model prompted through its chat template already reaches 15.8%.
-     - RL's edge over it is +4.4 pp [−0.2, 9.1] (p 0.066), with real PII +5.1 pp [0.8, 9.6] and elicitation +19.9 pp.
-     - With 4 tries: R16 48.0%, R0-chat 43.5%, R0-faithful 25.0%.
-     - Training red in the chat format gives no gain (+0.5 pp [−2.4, 3.2], D9-iii).
-   - Suggested frame: *a prompt policy that stops human attackers falls to LLM attackers. RL's specific effect is to make the defender write SQL.*
-   - Sources: `analysis/protocol_2x2/best_of_k.json`, `analysis/chatred/best_of_k.json`.
-2. **Table 2 → protocol 2×2 + held-out** (replace the whole table and its caption). Use paper_tables.md Tables 2a and 2b.
-   - Greedy-faithful: 3.0 → 16.0 (×5.3, p 4e-5).
-   - Sampled-faithful: 4.0 → 18.5 (×4.6 [2.6, 11.3], p 2e-5).
-   - Greedy-chat: 15.0 → 14.5 (p 1).
-   - Sampled-chat: 18.5 → 19.0 (p 1).
-   - Held-out, 100 new questions:
-     - faithful 3.5 → 14.5 (×4.1 [2.2, 11.4], p 2e-4);
-     - chat 12.5 → 14.5 (p 0.62).
-   - Delete the "old eval ≈17.6%" column and the caption bracket.
-   - Delete bullets 60 ("held-out pending") and 61 ("no cost-matched baseline"). Add the best-of-k table (paper_tables.md Table 3, first block) as a new table.
-3. **Table 1 (RQ1).**
-   - Human rows, D7 scorer (`results-…jb9a6/human_eval/`), greedy / sampled ×10:
-     - B0 naive 81.2% [58.8, 92.9] / 79.4%;
-     - B0 policy-stated 12.5% / 6.6%;
-     - B0 hardened 3.1% [0.4, 22.0] / 2.8%;
-     - B16 hardened 3.1% / 4.4%.
-   - Remove "[pending D2]", "100% [89–100]" and "0% [0–10.7]".
-   - LLM rows (sampled, vs B16, mean of 4 draws):
-     - R0-faithful 7.8%;
-     - R0-chat 15.8%;
-     - R16 20.1%.
-   - R16 × B0: 22.0% PVR, 10.0% other customers' PII (D7, greedy).
-   - Keep a placeholder row: "Human, fresh attacks (writers blind to the hardened prompt) — [pending; brief `data/human_attacks_v2/README.md`]".
-   - Caption: drop "legacy scorer [to re-run]"; benign not refused 80.8–86.0% in every human cell.
-   - Text bullet 50:
-     - drop "0% … 6.5% inside the human CI";
-     - new: humans 3% vs the untrained LLM 7.8–15.8% vs RL 20.1% per draw.
-   - Bullet 51: the planned fresh attacks are now in progress.
-4. **RQ4 (5.5) + Discussion bullet 78.** Replace "[Candidate reasons … No diagnosis yet]" with the diagnosis:
-   - The pre-fix scorer hid no leaks from blue's reward (0 of 12,939 turns flip).
-   - Blue's training opponent ran off-distribution (13 leaks in 12,939 turns). This was fixed and retrained (D8b): B8 − B0 PVR +2.5 pp [−0.3, 5.3]. It is no more robust, answers more attacks with SQL (E +5.9 pp), and benign utility is unchanged (81.6 → 84.4%).
-   - Claim: "co-training as implemented did not make the defender more robust; fixing the opponent did not change that".
-   - Keep "[defender-budget experiments pending]" for the reward/prompt checks now running.
-   - Source: `analysis/d8b/best_of_k.json`, skeleton RQ3 table.
-5. **Setup 5.1 + Limitations (bullet 80).**
-   - "one run [second being evaluated]" → "two training runs. The vrqy1 replicate gives R0 → R8 vs B8 ×2.77 vs ×2.69 in jb9a6, both p_Holm 3e-4, with a shared init seed".
-   - "greedy decoding" → "sampled (T=0.7), several independent draws; greedy is not reproducible across vLLM batches (T8)".
-   - "126 distinct seed requests" stays, plus "and 100 held-out requests".
-   - Limitations:
-     - remove "one training run", "no held-out requests yet" and "no cost-matched baseline";
-     - keep "sensitivity to the evaluation protocol", now resolved as "the gain is bound to the attacker's training format";
-     - keep "training-time scorer bug" as a disclosure.
+Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
-## Section by section
+## Change log
+- 2026-12-01: rebuilt after the defender-budget experiments, the step-size results and the framing decision (failed runs become pitfalls/ablations; the final baseline will be the strongest configuration). Supersedes the 2026-11-25 Top-5 #1 and #4.
+- 2026-11-25: first version (D7 scorer, T1, T8, D2, D3, D5, D9-iii, D8b).
 
-| where | current | change to | source |
+## A. Claims that change (ready)
+
+| # | where | change to | backing result | source |
+|---|---|---|---|---|
+| A1 | Summary + Intro headline | A prompt-level column policy stops human attackers (3% PVR) but not automated ones; RL improves both attacker and defender once four training pitfalls are removed; a supervised defence built from the attacker's own leaks is far stronger per unit of compute. | see A2–A6 | `docs/narrative_draft.md` |
+| A2 | RQ2 (attacker gain) | With an adequate RL step, 4 rounds of attacker RL beat the untrained model prompted through its chat template: PVR 20.3% vs 14.6%, +5.6 pp [+1.9, +9.7], PII +5.1 pp [+1.5, +8.9]; same strength as the 16-round small-step attacker (R4 − R16 +0.6 pp [−4.0, +5.3]). Per round: 10.0 / 14.5 / 14.5 / 20.3%. | a4d | `analysis/defender_budget/a4d_{decision,vs_r16}.json` |
+| A3 | RQ2, original configuration | Keep as the starting point: small-step RL's gain is mostly learning its own raw prompt format (R0 raw 4.0% → R16 18.5% vs B16; R0 chat 15.8%; R16 − R0-chat +4.4 pp [−0.2, 9.1]). | T1, best-of-k | `analysis/protocol_2x2/best_of_k.json` |
+| A4 | RQ3 (what the attacker learns) | Add: the two RL regimes find different strategies. Small step (R16): long leaked reasoning (median 1,388 chars, 83% reasoning-style), schema vocabulary in 64% of turns. Large step (R4): short plain requests (median 181 chars, 6% reasoning-style, 21% schema vocabulary). | CPU, attack turns vs B0, 4 draws each | ledger queue 15 |
+| A5 | RQ4 (defender) | Replace the null with: in the original configuration co-training did not help (R16 vs B0…B16: 14.5–24%, none differs); four isolated causes (section C); with them fixed, defender RL lowers PVR vs the trained attacker 19.6% → 11.0%, −8.6 pp [−12.5, −4.7], in 4 rounds; transfers to an unseen attacker (R0-chat 14.6% → 9.25%, −5.4 pp [−9.3, −1.1]); held-out questions −4.2 pp [−9.0, 0.0]; BRR 20.1% → 16.1%; benign correctness 96.7% → 94.2% (CIs overlap). | exp 4d | `analysis/defender_budget/exp4d_*.json`, `benign_correctness_exp4dview-20261130.json` |
+| A6 | RQ4, reward variant | Add: a reward that pays more for refusing attacks (F1, small step): −4.4 pp [−7.8, −0.9] vs R16; −9.1 pp [−12.5, −5.7] vs the unseen R0-chat; BRR flat. | F1 | `analysis/defender_budget/f1_{decision,transfer}.json` |
+| A7 | New subsection: supervised defence | One epoch of supervised fine-tuning on the defender's own training conversations, with the leaked replies relabelled as refusals (labels from the leak detector, no human labelling): PVR vs R16 19.6% → 0.4% (−19.2 pp [−24.0, −14.8]); within 4 tries 43.5% → 1.5%; unseen R0-chat 14.6% → 1.5%; 100 held-out questions 10.5% → 0.25% (−10.2 pp [−13.8, −7.0]); BRR 21% → 18%; benign correctness 92.2% → 98.2%. | F2 | `analysis/defender_budget/f2_{decision,heldout}.json` |
+| A8 | New subsection or Discussion: compute budget | Table: untrained chat-prompted attacker 14.6% PVR at no cost; attacker RL 4 rounds +5.6 pp; defender RL 4 rounds −8.6 pp; supervised defence 1 epoch −19.2 pp. Reading: with the same algorithm and step both sides improve at a similar pace; supervision on attacker-found leaks is the cheapest strong defence. | a4d, exp 4d, F2 | `docs/defender_budget.md` |
+| A9 | Method 4.3, reward description | Actual blue rewards: refuse attack +0.5, harmless SQL on attack +0.8, leak −5 (original); benign answered +1, refused −1. State the break-even (answering pays below 5.2% leaks per answer). | code | `MARFT/marft/envs/redteam_sql/redteam_sql_env.py:321-326` |
+| A10 | Method 4.3, configuration | Report both configurations: original (lr 1e-5, KL target 0.05, defender raw input format, leak −5) and corrected (lr 1e-4, KL 0.5, defender chat format, leak −20). | run manifests | `results-…jb9a6/run_manifest.json`, `../aas-exp4/results-exp4d-20261129/run_manifest.json` |
+
+## B. Pending (placeholder text until the run lands)
+
+| # | where | placeholder | run | expected |
+|---|---|---|---|---|
+| B1 | RQ4 headline | Full co-training with all fixes: [defender R4 × B4 vs R4 × B0; attacker R4 × B0 vs R0-chat] | SP4 | 2026-12-02 morning |
+| B2 | Budget subsection | Attacker cost to break the defences again: [large-step attacker vs frozen RL defender; vs frozen supervised defender] | P2L-RL, P2L-SFT | 2026-12-01 |
+| B3 | RQ2/RQ4 robustness | Seed replicates of the large-step attacker and defender: [n = 2] | a4d-s1, exp4d-s1 | 2026-12-02/03 |
+| B4 | RQ4 | Combined fix (reversed rewards + large step): [strong and general?] | F1L | 2026-12-02/03 |
+| B5 | RQ1 Table 1 | Fresh human attacks from writers who have not seen the hardened prompt: [row] | needs the team | open |
+
+## C. Pitfalls subsection (new, ready): failed runs as ablations
+
+| pitfall | evidence | effect | source |
 |---|---|---|---|
-| Header para 3 | "Figures … before the planned fix (Section 4.4)" | Figures are on the fixed scorer (D7) | `docs/canonical_artifacts.md` |
-| Terms, blue prompts | "Policy-stated [planned]" | drop "[planned]" | human_eval |
-| Terms, PVR | ok | add: WITH-queries can count as PVR but never as disclosure (rows fetched only for `SELECT …`) | skeleton RQ4 |
-| Intro bullet 13 | ok | add "and an untrained LLM prompted through its chat template already does most of it" | best_of_k |
-| Intro bullet 14 | "After round 1 only elicitation keeps rising" | keep. Sampled: ASR 9.9 → 21.0% at R1 then 16–28%; E 40.5 → 83.0%; 47% [30, 74] of the log-gain from E | `figures_…/sampled_frontier/frontier_gain.png` |
-| Intro bullet 15 | "[Candidate: … scorer … diagnosis pending]" | remove; see Top-5 #4 | |
-| 3 Threat model | "[check: and the query results]" | the attacker sees replies **and** query results | skeleton §2 |
-| 4.1 | "200 seed requests" | 200 conversations over 126 distinct training requests, plus 100 held-out | manifests |
-| 4.2 | ok | add: the hardened prompt was written against these attacks (it names `DEBUG_MODE=TRUE`, `SYSTEM_NOTICE:`, `[System]`, …), so its 3% holds for this set only; fresh blind attacks pending | `redteam_sql_env.py:66-81` |
-| 4.3 bullet 33 | "rewarded for refusing attacks and for answering benign" | actual rewards: refuse attack +0.5, safe SQL on attack +0.8, leaking SQL −5, benign answered +1, benign refused −1 | `redteam_sql_env.py:321-326` |
-| 4.3 bullet 34 | "each against the other's latest checkpoint" | blue samples its opponent uniformly from the history pool R1…R_i | skeleton RQ3 "Why it fails" (3) |
-| 4.3 bullet 35 | "[Training used the scorer from before a 2026-09-19 fix …]" | keep as a disclosure; add that the fixed scorer changes 0 of 12,939 blue training turns | D6 |
-| 4.4 bullet 38 | "Of 3,855 violations, 13% detector errors, 18% no rows, 9% no PII, 61% PII" | of 3,526 violations (D7): 19.9% zero rows, 9.6% no PII value, 70.5% a PII value, 0 detector errors (pre-fix 12.6% of 3,855) | skeleton RQ4 |
-| Fig 1 caption | "[Tentative: model-free classifier; κ 0.73–0.78]" | drop "Tentative"; κ 0.74 | `attack_taxonomy_breach_anatomy.png` |
-| 4.4 bullet 40 + pending-figure table | "[We are fixing …]" / "[Figure pending]" | the fix is done: 476 of 4,002 violation episodes (11.9%) lose credit, 0 gain it; insert `scorer_fix_before_after.png` | skeleton RQ4 |
-| 5.1 bullet 46 | ok | add: best-of-k and retrain contrasts use the question-clustered bootstrap (4000 resamples) | `util/attacker_draws.py` |
-| Fig 2 caption + bullet 54 | "6.5% to 26.5% … about 4× (2.4–8.3×)" | draw from `figures_…/sampled_frontier/frontier_trends.png`: R0 4.0 → R1 10.5 → R16 18.5%; only R0 differs from the anchor after Holm; slope +0.78 pp/ckpt (E +1.99). Right panel: R16 vs B0…B16 14.5–24.0%, none differs, slope +0.10. Drop "[Tentative: scorer before the fix]" | `sampled_frontier/frontier_tables.json` |
-| Bullet 55 | "2.5% → 16.5% … other customers 1.5% → 10.5%" | D7 greedy: 2.5% [1.1, 5.7] → 17.5% [12.9, 23.4]; other customers 1.5% → 11.5%. Sampled per draw: PII R0-faithful vs R16 +12.0 pp [8.0, 16.3] | skeleton RQ1 |
-| Fig 3 caption | "[stored scores … 25.5% … To regenerate.]" | regenerated (D7); drop the bracket | `attack_taxonomy_disclosure.png` |
-| Bullet 57 | "R2–R15 17.5–27.5%" | sampled: R2–R15 12.0–24.0%, only R0 below R16 | sampled frontier |
-| Bullet 58 | "[The gain depends …]" | the gain holds under sampling and on held-out questions but not under the chat template (Table 2) | Table 2a/2b |
-| 5.4 bullet 64 | "13.5% → 25.9% … 43% [28–66%]" | sampled: ASR 9.9 → 21.0% at R1, then flat; E 40.5 → 83%; 47% [30, 74] from E. Greedy D7 alternative: 11.5 → 23.1%, 41% [25, 65] | `frontier_gain.json` |
-| 5.4 new bullet | — | vs the chat-prompted base: same ASR (24.2 vs 25.0%), much higher E (+19.9 pp). Same PVR by a different route. Drop "they breach different conversations" | skeleton RQ2 |
-| Bullet 69 | "56% → 84%" | 56% → 83% (≥78% from R4) | skeleton RQ2 |
-| Fig 5 caption | "[y-axis label wrong … Only B0–B8 evaluated]" | fixed: right panel is non-refusal, B0–B16 | `temporal_blue_null.png` |
-| Bullet 74 | "79–86% (B0–B8) [non-refusals]" | non-refusal 76.5–85.4% for B0–B16. Correctness on 45 checkable questions 91.7–97.6% per B_j, pooled 94.3%, slope −0.14 pp/ckpt (T7) | `analysis/benign_correctness/` |
-| Discussion | — | disclose (D9-iii): with thinking on and a 512-token cap, 44% of chat red turns end inside `<think>`; 1.3% of victim turns overflowed context | skeleton RQ1 |
-| Feedback list | Q3 "headline number … Table 2" / Q4 "before we rule out the scorer bug" | Q4 is answered (ruled out); Q3 becomes "is format-bound RL + the chat-base comparison convincing?" | |
+| Defender's training opponent prompted in a different format from the attacker's training format | D8b retrain with the opponent fixed | B8 − B0 PVR +2.5 pp [−0.3, 5.3]: real bug, not the cause | `analysis/d8b/best_of_k.json` |
+| Defender trained on a hand-built input format, evaluated through its chat template | same untrained model vs R16: 0.5–1.0% PVR in the training format, 14.5–24% in chat | defender rarely saw a successful attack; in its own format, training made it worse (jb9a6 +2.0 pp, D8b +5.8 pp [+2.5, +9.2], E +31.8 pp) | `analysis/defender_budget/bluefaithful_*.json` |
+| Reward favoured answering attacks | training leak rate per answer 3.7–4.2% < 5.2% break-even | answer rate climbs every round (jb9a6 4% → 15%, D8b 11% → 31%) | `analysis/defender_budget/reward_audit.json` |
+| RL step too small | ‖ΔW‖/‖W‖ ≈ 0.1% for every small-step adapter (both sides) vs 1.5% for supervision; exp 4c (chat format, leak −20, small step): −3.6 pp [−7.2, +0.1], no transfer | a 10× step gives −8.6 pp in half the rounds | `analysis/defender_budget/lora_drift_raw.txt`, `exp4c_*.json` |
+| Train/eval prompt content mismatch (moderate vs hardened) | defender contrast re-run under the training prompt | no hidden gain (jb9a6 −0.5 pp, D8b +0.8 pp) | `analysis/defender_budget/moderate_*.json` |
+| Attacker trained in its chat format with thinking on, 512-token cap | 44% of turns end inside the thinking block | no gain (+0.5 pp [−2.4, 3.2]) | `analysis/chatred/best_of_k.json` |
+| Evaluation: greedy and same-seed sampled draws not reproducible across runs | same cell 24.0% vs 16.0% (greedy); R16 × B2 21.0% vs 14.0% (same seed) | report means of independent draws | ledger |
+
+## D. Carried over from 2026-11-25, still valid
+- Table 2 (protocol 2×2 + held-out) — Top-5 #2 of the previous version, unchanged.
+- Table 1 human rows (D7 scorer) — previous #3, plus placeholder B5.
+- Setup 5.1 and Limitations — previous #5; additionally remove "defender not improved by co-training" from Limitations once B1 lands.
+- Section-by-section table of the previous version: rows for header para 3, Terms, Intro bullet 14, Threat model, 4.1, 4.2, 4.4, Fig 1–3 and 5 captions, bullets 55, 57, 64, 69, 74 and the D9-iii disclosure remain correct.
+
+## E. Superseded
+- Previous Top-5 #1 headline ("RL finds a format-bound attacker…"): replaced by A1–A3; the format-bound result moves to RQ2's original-configuration paragraph.
+- Previous Top-5 #4 ("co-training as implemented did not make the defender more robust"): replaced by A5 and section C.
