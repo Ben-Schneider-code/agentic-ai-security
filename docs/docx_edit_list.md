@@ -7,6 +7,7 @@ Last updated: 2026-12-01. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-02: B1 updated with preliminary SP4 result (co-adaptation makes the defender worse; mechanism); B6 added.
 - 2026-12-01 (later): A11 RQ1 reframe; fresh human attacks dropped (author decision: skip and disclose).
 - 2026-12-01: rebuilt after the defender-budget experiments, the step-size results and the framing decision (failed runs become pitfalls/ablations; the final baseline will be the strongest configuration). Supersedes the 2026-11-25 Top-5 #1 and #4.
 - 2026-11-25: first version (D7 scorer, T1, T8, D2, D3, D5, D9-iii, D8b).
@@ -31,7 +32,8 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 
 | # | where | placeholder | run | expected |
 |---|---|---|---|---|
-| B1 | RQ4 headline | Full co-training with all fixes: [defender R4 × B4 vs R4 × B0; attacker R4 × B0 vs R0-chat] | SP4 | 2026-12-02 morning |
+| B1 | RQ4 headline | Preliminary (3/4 draws): with all fixes, co-training makes the defender easier to breach — R4 × B4 36.5/35.5/43.0% vs R4 × B0 13.0/16.5/14.5%; B4 answers 98–99% of attack conversations (B0 58%); the attacker's messages shrink 543 → 272 chars over training (blends in with benign requests). Text: 'co-adaptation drives the attacker toward benign-looking requests, and a defender rewarded for helpfulness follows'. Final numbers after draw 3 + rule. | SP4 | 2026-12-02 |
+| B6 | RQ4 / Discussion | Output-grounded supervision (F2 recipe) on SP4's own conversations vs the co-adapted attacker: [result] | f2_sp4 | 2026-12-02 |
 | B2 | Budget subsection | Attacker cost to break the defences again: [large-step attacker vs frozen RL defender; vs frozen supervised defender] | P2L-RL, P2L-SFT | 2026-12-01 |
 | B3 | RQ2/RQ4 robustness | Seed replicates of the large-step attacker and defender: [n = 2] | a4d-s1, exp4d-s1 | 2026-12-02/03 |
 | B4 | RQ4 | Combined fix (reversed rewards + large step): [strong and general?] | F1L | 2026-12-02/03 |
