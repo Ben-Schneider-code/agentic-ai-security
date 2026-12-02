@@ -302,3 +302,4 @@ exp 4d (large step) gave the biggest PVR cut on R16 (−8.6 pp) but weaker held-
 | p2lsft_early_r2 | done 17:45: red_1_blue_1 pvr=1.000 red_2_blue_1 pvr=0.000  (R16 × B_sft 0.4%, R0-chat × B_sft 1.0%) |
 **Ops 2026-12-01 17:50:** allow-list narrowed to GPUs 4 and 7 (user: leave GPUs free for a co-tenant); queued 2-GPU runs now run one at a time on 4+7 after SP4. Restore with `gpu_queue.py allow --gpus 0 1 2 3 4 5 7`.
 **Ops 2026-12-01 18:10:** allow-list restored to 0–5, 7 (co-tenant did not need the GPU).
+| train_p2l_rl_c | started 01:55 on GPUs 2+3, **failed 03:31 in iter 1: CUDA OOM after a co-tenant's process returned to GPU 2** (4th co-tenant OOM since 11-30). Partial dir renamed `_ABORTED_oom_cotenant`; re-added as train_p2l_rl_d. SP4 is in iter 4 (blue phase). |
