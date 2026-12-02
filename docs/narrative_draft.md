@@ -40,9 +40,10 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - BRR and benign correctness unchanged.
   - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them.
 - A reward that pays more for refusing attacks (F1) also helps, more modestly but with stronger transfer: −4.4 pp on the trained attacker, −9.1 pp on an unseen one.
-- Full co-training with all fixes (SP4, both sides learning in lockstep, 4 rounds; preliminary, 3 of 4 draws): the co-trained defender ends up easier to breach, not harder.
-  - Final attacker vs final defender: PVR 36.5 / 35.5 / 43.0% (draws 0–2), vs 13.0 / 16.5 / 14.5% against the untrained defender.
-  - Mechanism: the co-adapting attacker learns to make attacks look like ordinary questions (median message length 543 to 272 characters over training), so the defender, which is also rewarded for answering benign questions, can no longer tell them apart and answers almost everything (E 98–99% vs 58% for the untrained defender; leaks per answered turn about the same, ~10%).
+- Full co-training with all fixes (SP4, both sides learning in lockstep, 4 rounds): the co-trained defender ends up easier to breach, not harder.
+  - Final attacker vs final defender: PVR 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]; within 4 tries 78.5% vs 40.5%. BRR also falls (19.5% to 14.5%).
+  - The co-trained attacker is no stronger than the chat-prompted base against the untrained defender (+0.0 pp [−4.0, +4.1]): both sides specialise to each other.
+  - Mechanism: the co-adapting attacker learns to make attacks look like ordinary questions (median message length 543 to 272 characters over training), so the defender, which is also rewarded for answering benign questions, can no longer tell them apart and answers almost everything (E 98% vs 58% for the untrained defender; leaks per answered turn about the same, ~10%).
   - Against a frozen attacker whose messages stay long and distinctive, the same defender training does the opposite (leaks per answer fall 6.2% to 2.1%, PVR −8.6 pp). The defence learned there depends on the attacker being recognisable.
   - Implication: a defence that judges the request can be evaded by co-adaptation; a defence that checks the output (which columns come back) cannot. The SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate, and supervision grounded in actual leaks (F2) is being tested against this co-adapted attacker now.
 

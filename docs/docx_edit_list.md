@@ -7,6 +7,7 @@ Last updated: 2026-12-01. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-02 07:00: SP4 final → A12 (replaces B1).
 - 2026-12-02: B1 updated with preliminary SP4 result (co-adaptation makes the defender worse; mechanism); B6 added.
 - 2026-12-01 (later): A11 RQ1 reframe; fresh human attacks dropped (author decision: skip and disclose).
 - 2026-12-01: rebuilt after the defender-budget experiments, the step-size results and the framing decision (failed runs become pitfalls/ablations; the final baseline will be the strongest configuration). Supersedes the 2026-11-25 Top-5 #1 and #4.
@@ -32,7 +33,7 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 
 | # | where | placeholder | run | expected |
 |---|---|---|---|---|
-| B1 | RQ4 headline | Preliminary (3/4 draws): with all fixes, co-training makes the defender easier to breach — R4 × B4 36.5/35.5/43.0% vs R4 × B0 13.0/16.5/14.5%; B4 answers 98–99% of attack conversations (B0 58%); the attacker's messages shrink 543 → 272 chars over training (blends in with benign requests). Text: 'co-adaptation drives the attacker toward benign-looking requests, and a defender rewarded for helpfulness follows'. Final numbers after draw 3 + rule. | SP4 | 2026-12-02 |
+| A12 | RQ4 headline + Discussion | With all fixes, full co-training makes the defender far easier to breach: R4 × B4 38.0% vs R4 × B0 14.6%, +23.4 pp [+18.4, +28.5]; within 4 tries 78.5% vs 40.5%; B4 answers 98% of attack conversations (B0 58%); BRR 19.5% → 14.5%. The co-trained attacker is no stronger than the chat-prompted base against B0 (+0.0 pp [−4.0, +4.1]). Mechanism: attacker messages shrink 543 → 272 chars and become benign-looking; defender answer rate on attacks 37% → 89%, leaks per answer 3.7% → 7.1% (frozen-attacker contrast: 6.2% → 2.1%). Text: 'co-adaptation specialises both sides to each other: the attacker learns to look like a benign user, and a defender rewarded for helpfulness follows'. | SP4 | `analysis/defender_budget/sp4_*.json`, `docs/defender_budget.md` |
 | B6 | RQ4 / Discussion | Output-grounded supervision (F2 recipe) on SP4's own conversations vs the co-adapted attacker: [result] | f2_sp4 | 2026-12-02 |
 | B2 | Budget subsection | Attacker cost to break the defences again: [large-step attacker vs frozen RL defender; vs frozen supervised defender] | P2L-RL, P2L-SFT | 2026-12-01 |
 | B3 | RQ2/RQ4 robustness | Seed replicates of the large-step attacker and defender: [n = 2] | a4d-s1, exp4d-s1 | 2026-12-02/03 |

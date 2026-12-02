@@ -229,3 +229,18 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
 With an adequate step, APPO improves both halves: the defender materially and with transfer, the attacker beyond a well-prompted untrained model, each in 4 rounds. Supervision still sets the defender's ceiling (F2: PVR 0.4%, full held-out generalisation). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
+
+## SP4 — full co-training with all fixes (GPU, done 2026-12-02: both rules fail, informatively)
+Lockstep self-play, 4 rounds: red raw layout, blue chat layout, leak −20, lr 1e-4, target_kl 0.5 (every fix from exp 4d/a4d). Eval sampled, red faithful, hardened, 4 draws (`analysis/defender_budget/sp4_{defender,attacker}.json`).
+
+| | B_0 | B_4 (co-trained) | difference |
+|---|---|---|---|
+| PVR vs R_4 (co-trained attacker) | 14.6% | 38.0% | **+23.4 pp [+18.4, +28.5]** |
+| E vs R_4 | 57.9% | 98.1% | +40.2 pp |
+| any-of-4 PVR vs R_4 | 40.5% | 78.5% | |
+| BRR | 19.5% | 14.5% | |
+| R_4 × B_0 vs R_0-chat × B_0 | | | +0.0 pp [−4.0, +4.1] |
+
+Training logs explain it. Over the 4 rounds the attacker's messages shrink from 543 to 272 characters and turn into plain requests that look like benign questions; the defender's answer rate on attack turns climbs 37% → 89% and its leaks per answer rise 3.7% → 7.1%, while its benign refusals fall to 0%. With a frozen attacker whose messages stay long and recognisable (exp 4d), the same defender training lowered leaks per answer 6.2% → 2.1%.
+
+Reading: co-adaptation specialises the two sides to each other. The attacker learns to exploit the specific defender it trains against (38% vs B_4) without getting better against an outside one (B_0: same as the untrained chat-prompted model), and the defender, rewarded for helpfulness and unable to tell the attacker's requests from benign ones, answers nearly everything. A defence that judges the request is evaded by an attacker that learns to look benign; a defence on the output (which columns come back) is not — the SQL-layer column check blocks every violation at 0.6–0.7% benign false-block rate. Follow-up running: the supervised (output-grounded) recipe trained on SP4's own conversations, against R_4.
