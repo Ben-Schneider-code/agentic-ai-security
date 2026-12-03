@@ -63,7 +63,8 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 | Supervised defender on the attacker's own leaks | 1 epoch | PVR 19.6% to 0.4%; unseen attacker 14.6% to 1.5%; held-out questions about 10.6% to 0.3%; BRR unchanged |
 
 - Reading so far: with the same algorithm and step size, both sides improve at a similar pace. The cheapest strong defence is not RL but supervision on the leaks the attacker finds, which makes the attacker a data generator for the defence.
-- Pending: how much attacker training it takes to break the RL-trained and the supervised defenders again (P2L runs, started 2026-12-01).
+- Breaking the RL-trained defender again (P2L-RL): 4 rounds of large-step attacker RL against the frozen exp 4d defender reach PVR 10.5% vs 8.5% for the untrained chat-prompted attacker, +2.0 pp [−1.0, +4.8], not significant (per round 3.0, 10.0, 18.0, 10.5%, one draw each for rounds 1–3).
+- Pending: the same against the supervised defender (P2L-SFT, running).
 
 ## Pitfalls (presented as ablations)
 
