@@ -362,3 +362,4 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | p2lrl_r4_s1 | done 14:05, verified: **P2L-RL R4 × exp4d B4 12.0%** (R0-chat × exp4d B4 8.5%, 4 draws). |
 | p2lrl_r4_s2 | done 14:21: pvr=8.000 |
 | p2lrl_r4_s3 | done 14:36: pvr=13.000 |
+| p2lrl_slice | done 15:19: red_1_blue_4 pvr=3.000 red_2_blue_4 pvr=10.000 red_3_blue_4 pvr=18.000  |
