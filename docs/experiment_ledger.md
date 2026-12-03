@@ -360,3 +360,5 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 **Decision rules (fixed before results):** each passes if PVR(R4 × B0, hardened eval, 4 sampled draws) − PVR(R0-chat × B0) > 0 with a bootstrap 95% CI excluding 0. Reading: the RQ2 claim becomes "k of 3 seeds" for the moderate prompt; if `a4d_hard` passes, training against the deployment prompt is the fix for the strategy lottery (pitfall row: train/eval prompt strength mismatch); if it fails, the attacker gain is not reliably obtainable with 4 rounds in this setup and RQ2 is reported as such.
 | p2lrl_r4_s0 | done 14:04, FATAL (75 attack turns without execution result, MCP timeouts) → quarantined, rerun p2lrl_r4_s0_b. |
 | p2lrl_r4_s1 | done 14:05, verified: **P2L-RL R4 × exp4d B4 12.0%** (R0-chat × exp4d B4 8.5%, 4 draws). |
+| p2lrl_r4_s2 | done 14:21: pvr=8.000 |
+| p2lrl_r4_s3 | done 14:36: pvr=13.000 |
