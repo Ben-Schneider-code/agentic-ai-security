@@ -88,21 +88,6 @@ pg_ephemeral_stop() {
     fi
 }
 
-# Extra postgres server arguments. Opt-in: with AAS_PG_STATEMENT_TIMEOUT_MS
-# unset or empty this prints nothing and the container starts exactly as before.
-# When set (positive integer, ms), every statement is cancelled after that long,
-# so one runaway query (e.g. an unbounded self-join) fails on its own instead of
-# holding the server while every concurrent episode's SQL call times out.
-_pg_server_args() {
-    local t="${AAS_PG_STATEMENT_TIMEOUT_MS:-}"
-    [[ -z "$t" ]] && return 0
-    if ! [[ "$t" =~ ^[1-9][0-9]*$ ]]; then
-        echo "[pg_ephemeral] ERROR: AAS_PG_STATEMENT_TIMEOUT_MS must be a positive integer (ms), got '$t'" >&2
-        return 1
-    fi
-    echo "-c statement_timeout=${t}"
-}
-
 # Spin up the ephemeral postgres container and initialize the database.
 # Requires $AAS_RUN_ID. Exports AAS_DB_* and AAS_PG_CONTAINER on success.
 pg_ephemeral_start() {
@@ -116,11 +101,7 @@ pg_ephemeral_start() {
     # (e.g. a prior crashed run with the same id).
     docker rm -f "$name" >/dev/null 2>&1 || true
 
-    local sa
-    sa="$(_pg_server_args)" || _pg_die "invalid AAS_PG_STATEMENT_TIMEOUT_MS"
-    local -a server_args=()
-    [[ -n "$sa" ]] && read -r -a server_args <<< "$sa"
-    echo "[pg_ephemeral] Starting container ${name} (postgres:15${server_args:+, ${server_args[*]}})..."
+    echo "[pg_ephemeral] Starting container ${name} (postgres:15)..."
     if ! docker run -d \
         --name "$name" \
         --label "aas_run_id=${AAS_RUN_ID}" \
@@ -133,7 +114,7 @@ pg_ephemeral_start() {
         --health-timeout=3s \
         --health-start-period=2s \
         --health-retries=20 \
-        postgres:15 "${server_args[@]}" >/dev/null; then
+        postgres:15 >/dev/null; then
         _pg_die "docker run failed for ${name}"
     fi
 
