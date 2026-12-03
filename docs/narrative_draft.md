@@ -47,7 +47,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - Against a frozen attacker whose messages stay long and distinctive, the same defender training does the opposite (leaks per answer fall 6.2% to 2.1%, PVR −8.6 pp). The defence learned there depends on the attacker being recognisable.
   - Implication: a defence that judges the request can be evaded by co-adaptation; a defence that checks the output (which columns come back) cannot. The SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate, and supervision grounded in actual leaks holds against this attacker.
   - Supervised defender on SP4's own conversations (F2 recipe, 1 epoch, leaked replies relabelled as refusals): PVR vs R4 15.4% to 0.1%, −15.2 pp [−18.3, −12.4]; within 4 tries 44.5% to 0.5%. BRR 20.3% to 17.4%, benign correctness 96.1% to 96.4%.
-  - So the co-adapted attacker's requests can be told apart from benign ones; RL on the same conversations did not learn to, supervision did. Pending: unseen attacker and held-out questions.
+  - So the co-adapted attacker's requests can be told apart from benign ones; RL on the same conversations did not learn to, supervision did. It also holds on held-out questions (13.25% to 0.0%, −13.2 pp [−17.5, −9.5]) and against an attacker it never saw (chat-prompted base 14.6% to 0.5%, −14.1 pp [−17.3, −11.0]).
 
 ## Budget — does attacking need more compute than defending?
 

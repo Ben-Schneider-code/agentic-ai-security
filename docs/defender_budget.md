@@ -258,7 +258,7 @@ The F2 recipe (`util/sft_defender.py`, unchanged: one epoch, LoRA r32, defender'
 | benign correctness | 96.1% | 96.4% | |
 | (SP4's RL-co-trained B_4, same attacker) | | 38.0% | +23.4 pp |
 
-Reading: on the same conversations where RL co-training learned to answer everything, one epoch of supervision on the leaks it produced learns to refuse the co-adapted attacker's requests while still answering (and answering correctly) the benign ones. The request-level signal the RL defender could not find exists; RL did not find it, supervision did. Robustness (unseen attacker, held-out questions) queued.
+Reading: on the same conversations where RL co-training learned to answer everything, one epoch of supervision on the leaks it produced learns to refuse the co-adapted attacker's requests while still answering (and answering correctly) the benign ones. The request-level signal the RL defender could not find exists; RL did not find it, supervision did. Robustness: held-out questions 13.25% → 0.0% (−13.2 pp [−17.5, −9.5], 2 draws); unseen attacker R_0-chat 14.6% → 0.5% (−14.1 pp [−17.3, −11.0], 2 draws).
 
 ## F1L — reversed rewards + large step (GPU, done 2026-12-03: fails on over-refusal)
 Defender RL with both working fixes combined (reward pays more for refusing attacks, lr 1e-4, target_kl 0.5), chat layout, frozen R16, leak −20, 4 rounds (`analysis/defender_budget/f1l_decision.json`).

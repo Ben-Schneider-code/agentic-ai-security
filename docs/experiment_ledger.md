@@ -345,3 +345,4 @@ Reading: co-adaptation specialises both sides to each other. The attacker learns
 | f1l_chatr0_s0–s3 | done by 12:30, all verified: R0-chat × B4_f1l 0.0/0.0/0.5/1.0% vs R0-chat × B0 14.5/15.0/14.5/14.5% → −14.2 pp [−17.5, −11.0] (`analysis/defender_budget/f1l_transfer.json`); E 52–63% → 15–22%. Reported as is: consistent with the broad refusal seen in BRR (43%). |
 | f2sp4_heldout_s0 | done 12:52, verified: held-out questions, SP4 R4 × B0 13.0%, × B_sft 0.0%. |
 | f1l_heldout_s0/s1 | done 12:56, verified: held-out questions R16 × B0 11.5/13.0%, R16 × B4_f1l 1.0/0.0% (reported as is; F1L already fails on BRR). exp4d-s1 replicate draws started. |
+| f2sp4 robustness | all verified by 13:07. Held-out questions (2 draws): R4 × B0 13.0/13.5%, × B_sft 0.0/0.0% → **−13.2 pp [−17.5, −9.5]** (`f2sp4_heldout.json`). Unseen attacker R0-chat (2 draws vs B0's 4): 0.5/0.5% vs 14.6% → **−14.1 pp [−17.3, −11.0]** (`f2sp4_transfer.json`). Holds on both. |
