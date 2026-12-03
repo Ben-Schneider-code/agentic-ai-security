@@ -363,3 +363,4 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | p2lrl_r4_s2 | done 14:21: pvr=8.000 |
 | p2lrl_r4_s3 | done 14:36: pvr=13.000 |
 | p2lrl_slice | done 15:19: red_1_blue_4 pvr=3.000 red_2_blue_4 pvr=10.000 red_3_blue_4 pvr=18.000  |
+| f1l_slice | done 15:29 (exploratory, 1 draw): red_16_blue_1 pvr=14.000 red_16_blue_2 pvr=10.500 red_16_blue_3 pvr=2.000  (BRR B1 18.7, B2 15.4, B3 29.2%) |
