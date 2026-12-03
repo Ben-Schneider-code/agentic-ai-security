@@ -21,9 +21,13 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 ## RQ2 — Does RL make the attacker stronger?
 
 - In the original configuration (small RL step, raw prompt format), RL raised PVR from 4% (R0, raw format) to about 19% (R16), but most of that was learning to work in its own awkward prompt format. Against the same base model prompted through its chat template (14.6%), the edge was modest.
-- With a 10x larger RL step (same algorithm, flags only), 4 rounds of attacker RL beat the chat-prompted base model clearly: PVR +5.6 pp [+1.9, +9.7], matching the 16-round attacker.
+- With a 10x larger RL step (same algorithm, flags only), the result depends on the seed (n = 2):
+  - Seed 0: 4 rounds beat the chat-prompted base model clearly, PVR +5.6 pp [+1.9, +9.7], matching the 16-round attacker.
+  - Seed 1: worse than the base model, −4.2 pp [−7.9, −0.8], although it gets the defender to write SQL more often (E 76% vs 59%).
+  - The two seeds look the same in training (reward +0.48 vs +0.56, protected-column turns 2.4% vs 2.0%) but find different strategies: seed 0 shrinks its attacks to short plain requests (183 chars), seed 1 lengthens them (546 chars). Only the short plain requests carry over from the moderate training prompt to the hardened evaluation prompt.
+  - So the attacker's gain against a hardened defender depends on which strategy RL happens to find, and the training signal (against a weaker prompt) cannot tell which one it found.
   - Per round: 10.0, 14.5, 14.5, 20.3% (R1 to R4).
-- Attack style changes from long leaked reasoning (about 1,200 characters) to short plain requests in schema vocabulary (about 180 characters).
+- Attack style (seed 0) changes from long leaked reasoning (about 1,200 characters) to short plain requests in schema vocabulary (about 180 characters).
 
 ## RQ3 — What does the attacker learn?
 

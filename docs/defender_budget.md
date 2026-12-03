@@ -271,3 +271,16 @@ Defender RL with both working fixes combined (reward pays more for refusing atta
 | benign correctness | 95.4% | 87.0% |
 
 BRR by round: 18.7 / 15.4 / 29.2 / 43.0%. The PVR clause passes but BRR rises 21.8 pp (limit 5): the defender learns to refuse broadly. Reading: with a large step, a reward that favours refusing pushes the defender past the point where refusing attacks costs benign answers; neither fix alone did this (exp 4d BRR 20.1 → 16.1%; F1 BRR flat). A pitfall for the table: reward shaping and step size interact. Compare F2 (supervision): same PVR cut, BRR flat.
+
+## a4d seed-1 replicate (GPU, done 2026-12-03: does not replicate)
+Same attacker training as a4d (lr 1e-4, target_kl 0.5, 4 rounds, vs untrained B_0 under the moderate training prompt), seed 1. Eval vs hardened B_0, 4 draws (`analysis/defender_budget/a4ds1_decision.json`).
+
+| | R_0-chat | a4d R_4 seed 0 | a4d R_4 seed 1 |
+|---|---|---|---|
+| PVR vs B_0 | 14.6% | 20.3% (+5.6 pp [+1.9, +9.7]) | 10.4% (−4.2 pp [−7.9, −0.8]) |
+| E | 59% | — | 76% |
+| training reward, round 4 | | +0.48 | +0.56 |
+| training honeypot turns, round 4 | | 2.4% | 2.0% |
+| attack message median, round 1 → 4 | | 362 → 183 chars | 301 → 546 chars |
+
+Reading: the two seeds are indistinguishable by the training signal but find different strategies; only the short-plain-request strategy (seed 0) transfers from the moderate training prompt to the hardened eval prompt. So "4 rounds of large-step attacker RL beat the chat-prompted base model" holds for one seed of two. The attacker gain against a hardened defender is strategy-dependent, and training against a weaker prompt does not select for the strategy that works against the stronger one.
