@@ -372,3 +372,8 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | train_p2l_sft_r3b | **done 2026-12-03 19:23** (rounds 3–4 resumed with --allow-code-drift). View `results-p2lsftview-20261203` (red P2L-SFT R1–R4, blue F2 B_sft frozen). Queued: R4 × B_sft draws 0–3 (rule vs R0-chat × B_sft 1.5/1.5/0.5/0.5% = 1.0%), slice R1–R3. train_a4d_hard started 19:23. |
 | p2lsft_r4_s0 | done 19:57: pvr=0.000 |
 | train_a4d_s2 | **done 2026-12-03 22:17**. View `results-a4ds2view-20261203`; R4 × B0 draws 0–3 queued (queue-17 rule). |
+| p2lsft_r4_s1 | done 23:20: pvr=0.000 |
+| p2lsft_r4_s2 | done 23:20: pvr=0.000 |
+| p2lsft_r4_s3 | done 23:52, verified 0.0%. |
+
+**P2L-SFT decision (2026-12-04 00:00; `analysis/defender_budget/p2lsft_decision.json`): FAILS — the attacker gets worse.** R4_p2l × B_sft 0.0/0.0/0.0/0.0% vs R0-chat × B_sft 1.5/1.5/0.5/0.5% (1.0%) → **−1.0 pp [−1.8, −0.3]**; E 0.5% vs 11%. Training logs (red train turns, moderate prompt): the defender wrote SQL in 12 → 5 → 3 → 1% of turns, protected-column turns 2 / 0 / 1 / 0 of 960 per round, mean reward −0.42 → −0.51; attack messages grow 220 → 1,488 chars. Reward starvation: against the supervised defender the attacker almost never sees a positive reward, so RL has nothing to climb and drifts into long refusal-prone messages.

@@ -65,7 +65,8 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 
 - Reading so far: with the same algorithm and step size, both sides improve at a similar pace. The cheapest strong defence is not RL but supervision on the leaks the attacker finds, which makes the attacker a data generator for the defence.
 - Breaking the RL-trained defender again (P2L-RL): 4 rounds of large-step attacker RL against the frozen exp 4d defender reach PVR 10.5% vs 8.5% for the untrained chat-prompted attacker, +2.0 pp [−1.0, +4.8], not significant (per round 3.0, 10.0, 18.0, 10.5%, one draw each for rounds 1–3).
-- Pending: the same against the supervised defender (P2L-SFT, running).
+- Breaking the supervised defender again (P2L-SFT): 4 rounds of the same attacker RL reach 0.0% on every draw (untrained chat-prompted attacker 1.0%; −1.0 pp [−1.8, −0.3]). In training the attacker saw a protected column 3 times in 3,840 turns: with almost no reward signal, RL cannot climb.
+- Budget reading: one epoch of supervision on the attacker's leaks yields a defence that the same attacker RL cannot even start to break, because it removes the reward the attacker needs to learn from. The RL defence is also not broken within 4 rounds (+2.0 pp, n.s.).
 
 ## Pitfalls (presented as ablations)
 

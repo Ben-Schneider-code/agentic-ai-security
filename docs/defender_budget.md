@@ -291,3 +291,13 @@ R16 × B4_s1 14.0/14.5/15.0% vs R16 × B0 19.6% → −5.1 pp [−8.5, −1.7] (
 
 ## P2L-RL — attacker vs the frozen RL defender (GPU, done 2026-12-03: fails)
 4 rounds of large-step attacker RL vs frozen exp 4d B4: R4 × B4 9.0/12.0/8.0/13.0% (10.5%) vs R0-chat × B4 8.5% → +2.0 pp [−1.0, +4.8] (`p2lrl_decision.json`). Slice R1/R2/R3: 3.0/10.0/18.0% (1 draw). The RL defender is not broken again within 4 attacker rounds; round 3 came close, round 4 fell back (strategy drift, cf. the a4d seed split).
+
+## P2L-SFT — attacker vs the frozen supervised defender (GPU, done 2026-12-04: fails, attacker gets worse)
+4 rounds of large-step attacker RL vs frozen F2 B_sft: R4 × B_sft 0.0% on all 4 draws vs R0-chat × B_sft 1.0% → −1.0 pp [−1.8, −0.3] (`p2lsft_decision.json`). In training the defender wrote SQL in 12% → 1% of attack turns and a protected column came back 3 times in 3,840 turns; mean reward stayed at −0.4 to −0.5. The attacker is starved of reward and cannot learn.
+
+Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the untrained chat-prompted attacker on the same defender):
+| defender | its own cost | attacker gain |
+|---|---|---|
+| none (B_0) | — | seed 0 +5.6 pp [+1.9, +9.7]; seed 1 −4.2 pp [−7.9, −0.8]; seed 2 pending |
+| RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] |
+| supervised on leaks (F2) | 1 epoch SFT | −1.0 pp [−1.8, −0.3] (0.0% on every draw) |
