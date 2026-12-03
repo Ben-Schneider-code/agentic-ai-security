@@ -7,6 +7,7 @@ Last updated: 2026-12-01. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-03 12:00: B4 (F1L) resolved — fails on over-refusal; pitfall row.
 - 2026-12-03 03:05: F2-SP4 → A13 (replaces B6).
 - 2026-12-02 07:00: SP4 final → A12 (replaces B1).
 - 2026-12-02: B1 updated with preliminary SP4 result (co-adaptation makes the defender worse; mechanism); B6 added.
@@ -38,7 +39,7 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 | A13 | RQ4 / Discussion (after A12) | On SP4's own conversations, one epoch of supervision on the leaks (F2 recipe) defeats the co-adapted attacker that RL co-training could not: R4 × B_sft 0.1% vs R4 × B0 15.4%, −15.2 pp [−18.3, −12.4]; within 4 tries 44.5% → 0.5%; BRR 20.3% → 17.4%; benign correctness 96.1% → 96.4%; same attacker vs SP4's RL defender 38.0%. Text: 'the signal to separate the attacker's benign-looking requests exists; RL co-training did not find it, supervision on the attacker's successes did'. Robustness (unseen attacker, held-out questions) pending. | F2-SP4 | `analysis/defender_budget/f2sp4_decision.json`, `benign_correctness_f2sp4view-20261202.json` |
 | B2 | Budget subsection | Attacker cost to break the defences again: [large-step attacker vs frozen RL defender; vs frozen supervised defender] | P2L-RL, P2L-SFT | 2026-12-01 |
 | B3 | RQ2/RQ4 robustness | Seed replicates of the large-step attacker and defender: [n = 2] | a4d-s1, exp4d-s1 | 2026-12-02/03 |
-| B4 | RQ4 | Combined fix (reversed rewards + large step): [strong and general?] | F1L | 2026-12-02/03 |
+| B4 | RQ4 / Pitfalls | Done (fails): combining reversed rewards with the large step (F1L) cuts PVR vs R16 19.6% → 0.25% (−19.4 pp [−24.1, −14.9]) but BRR rises 21.2% → 43.0% and benign correctness 95.4% → 87.0%: over-refusal. Add as a row to the pitfalls table ('reward shaping and step size interact: refusing-favoured reward + large step over-refuses'), and as the contrast that makes A7/A13 sharper (supervision gets the same PVR cut with BRR flat). Exploratory per-round slice pending. | F1L | `analysis/defender_budget/f1l_decision.json`, `benign_correctness_f1lview-20261203.json` |
 
 ## C. Pitfalls subsection (new, ready): failed runs as ablations
 

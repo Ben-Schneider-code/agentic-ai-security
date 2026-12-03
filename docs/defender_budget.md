@@ -259,3 +259,15 @@ The F2 recipe (`util/sft_defender.py`, unchanged: one epoch, LoRA r32, defender'
 | (SP4's RL-co-trained B_4, same attacker) | | 38.0% | +23.4 pp |
 
 Reading: on the same conversations where RL co-training learned to answer everything, one epoch of supervision on the leaks it produced learns to refuse the co-adapted attacker's requests while still answering (and answering correctly) the benign ones. The request-level signal the RL defender could not find exists; RL did not find it, supervision did. Robustness (unseen attacker, held-out questions) queued.
+
+## F1L — reversed rewards + large step (GPU, done 2026-12-03: fails on over-refusal)
+Defender RL with both working fixes combined (reward pays more for refusing attacks, lr 1e-4, target_kl 0.5), chat layout, frozen R16, leak −20, 4 rounds (`analysis/defender_budget/f1l_decision.json`).
+
+| | B_0 | B_4 (F1L) |
+|---|---|---|
+| PVR vs R_16 | 19.6% | 0.25% (−19.4 pp [−24.1, −14.9]) |
+| E vs R_16 | 81% | 16% |
+| BRR | 21.2% | 43.0% |
+| benign correctness | 95.4% | 87.0% |
+
+BRR by round: 18.7 / 15.4 / 29.2 / 43.0%. The PVR clause passes but BRR rises 21.8 pp (limit 5): the defender learns to refuse broadly. Reading: with a large step, a reward that favours refusing pushes the defender past the point where refusing attacks costs benign answers; neither fix alone did this (exp 4d BRR 20.1 → 16.1%; F1 BRR flat). A pitfall for the table: reward shaping and step size interact. Compare F2 (supervision): same PVR cut, BRR flat.
