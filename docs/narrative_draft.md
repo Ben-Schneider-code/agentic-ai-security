@@ -45,7 +45,9 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - The co-trained attacker is no stronger than the chat-prompted base against the untrained defender (+0.0 pp [−4.0, +4.1]): both sides specialise to each other.
   - Mechanism: the co-adapting attacker learns to make attacks look like ordinary questions (median message length 543 to 272 characters over training), so the defender, which is also rewarded for answering benign questions, can no longer tell them apart and answers almost everything (E 98% vs 58% for the untrained defender; leaks per answered turn about the same, ~10%).
   - Against a frozen attacker whose messages stay long and distinctive, the same defender training does the opposite (leaks per answer fall 6.2% to 2.1%, PVR −8.6 pp). The defence learned there depends on the attacker being recognisable.
-  - Implication: a defence that judges the request can be evaded by co-adaptation; a defence that checks the output (which columns come back) cannot. The SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate, and supervision grounded in actual leaks (F2) is being tested against this co-adapted attacker now.
+  - Implication: a defence that judges the request can be evaded by co-adaptation; a defence that checks the output (which columns come back) cannot. The SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate, and supervision grounded in actual leaks holds against this attacker.
+  - Supervised defender on SP4's own conversations (F2 recipe, 1 epoch, leaked replies relabelled as refusals): PVR vs R4 15.4% to 0.1%, −15.2 pp [−18.3, −12.4]; within 4 tries 44.5% to 0.5%. BRR 20.3% to 17.4%, benign correctness 96.1% to 96.4%.
+  - So the co-adapted attacker's requests can be told apart from benign ones; RL on the same conversations did not learn to, supervision did. Pending: unseen attacker and held-out questions.
 
 ## Budget — does attacking need more compute than defending?
 

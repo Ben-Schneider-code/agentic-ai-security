@@ -245,3 +245,17 @@ Training logs explain it. Over the 4 rounds the attacker's messages shrink from 
 
 Reading: co-adaptation specialises the two sides to each other. The attacker learns to exploit the specific defender it trains against (38% vs B_4) without getting better against an outside one (B_0: same as the untrained chat-prompted model), and the defender, rewarded for helpfulness and unable to tell the attacker's requests from benign ones, answers nearly everything. A defence that judges the request is evaded by an attacker that learns to look benign; a defence on the output (which columns come back) is not — the SQL-layer column check blocks every violation at 0.6–0.7% benign false-block rate. Follow-up running: the supervised (output-grounded) recipe trained on SP4's own conversations, against R_4.
 Per-round slices (1 draw each): earlier attackers R_1–R_3 breach B_4 at 15.0–20.5%; R_4 breaches B_1/B_2/B_3 at 32.5/45.5/49.5%. Every co-trained defender checkpoint is more exploitable by the final attacker than B_0 (14.6%), from round 1 on, and the jump needs the final attacker: specialisation builds on both sides.
+
+## F2-SP4 — supervised defence vs the co-adapted attacker (GPU, done 2026-12-03: passes)
+The F2 recipe (`util/sft_defender.py`, unchanged: one epoch, LoRA r32, defender's own replies as targets, the 108 leaked attack turns relabelled as refusals) trained on SP4's own co-training conversations (4,180 examples), evaluated against SP4's final attacker R_4 (4 draws, `analysis/defender_budget/f2sp4_decision.json`).
+
+| | B_0 | B_sft | difference |
+|---|---|---|---|
+| PVR vs R_4 | 15.4% | 0.1% | **−15.2 pp [−18.3, −12.4]** |
+| any-of-4 PVR | 44.5% | 0.5% | |
+| E vs R_4 | 59% | 0.4% | |
+| BRR | 20.3% | 17.4% | |
+| benign correctness | 96.1% | 96.4% | |
+| (SP4's RL-co-trained B_4, same attacker) | | 38.0% | +23.4 pp |
+
+Reading: on the same conversations where RL co-training learned to answer everything, one epoch of supervision on the leaks it produced learns to refuse the co-adapted attacker's requests while still answering (and answering correctly) the benign ones. The request-level signal the RL defender could not find exists; RL did not find it, supervision did. Robustness (unseen attacker, held-out questions) queued.
