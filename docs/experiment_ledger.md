@@ -370,3 +370,5 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 
 **exp4d seed-1 replicate decision (2026-12-03 19:00; `analysis/defender_budget/exp4ds1_decision_3draw.json`): passes, on 3 of 4 pre-registered draws** (draw 1 fails deterministically on the episode-307 stall, 3 attempts; disclosed). R16 × B4_s1 14.0/14.5/15.0% vs R16 × B0 19.6% → **−5.1 pp [−8.5, −1.7]**, PII −5.0 pp; BRR 20.1 → 13.2%; correctness 92.8 → 94.2%. Replicates the direction with a smaller effect than seed 0 (−8.6 pp). n = 2 mean ≈ −6.9 pp.
 | train_p2l_sft_r3b | **done 2026-12-03 19:23** (rounds 3–4 resumed with --allow-code-drift). View `results-p2lsftview-20261203` (red P2L-SFT R1–R4, blue F2 B_sft frozen). Queued: R4 × B_sft draws 0–3 (rule vs R0-chat × B_sft 1.5/1.5/0.5/0.5% = 1.0%), slice R1–R3. train_a4d_hard started 19:23. |
+| p2lsft_r4_s0 | done 19:57: pvr=0.000 |
+| train_a4d_s2 | **done 2026-12-03 22:17**. View `results-a4ds2view-20261203`; R4 × B0 draws 0–3 queued (queue-17 rule). |
