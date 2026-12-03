@@ -36,7 +36,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 - In the original configuration, no: the final attacker breaches every defender checkpoint at about the same rate (PVR 14.5–24%).
 - The null had four causes, each isolated by an ablation (pitfalls below). With them removed, defender RL works:
   - Larger-step defender RL vs the trained attacker: PVR 19.6% to 11.0% (−8.6 pp [−12.5, −4.7]) in 4 rounds.
-  - It transfers to an attacker it never saw (−5.4 pp [−9.3, −1.1]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
+  - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
   - BRR and benign correctness unchanged.
   - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them.
 - A reward that pays more for refusing attacks (F1) also helps, more modestly but with stronger transfer: −4.4 pp on the trained attacker, −9.1 pp on an unseen one.
