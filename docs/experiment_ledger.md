@@ -381,3 +381,6 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | p2lsft_slice | done 00:14, verified: R1 / R2 / R3 × B_sft 1.0 / 0.0 / 2.0% (R4 0.0%, 4 draws). |
 | train_a4d_hard | **done 2026-12-04 04:02.** |
 **Ops 2026-12-04 04:02 → 12-05 17:20: queue empty, ~37 h with no jobs.** Nothing was queued behind train_a4d_hard and the completion notifier was not a tracked background task, so I was never re-invoked to verify the last cells and queue the next jobs. Our GPUs were then taken by co-tenants (lprfenau 0/3/4/5, a38das 1/7, a2diaa 2). Queued 17:22: a4ds2_r4_s1_b; a4d_hard R4 × B0 draws 0–3 + slice (view `results-a4dhardview-20261205`); train_exp4d_s2 (defender replicate, n = 3, `../aas-exp4/results-exp4d-s2-20261205`); train_a4dhard_s1 (hardened-prompt attacker replicate, `results-a4dhard-s1-20261205`). Same rules as their originals (queue 12 / queue 17).
+| a4ds2_r4_s1_b | done 19:15 (GPU 5), verified 14.0%. |
+
+**a4d seed-2 replicate decision (2026-12-05 19:20; `analysis/defender_budget/a4ds2_decision.json`): FAILS.** R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, +2.0] (p 0.37); E 76–84% vs 59%. Queue-17 reading: moderate-prompt large-step attacker RL beats the chat-prompted base in 1 of 3 seeds. a4d_hard evals queued.

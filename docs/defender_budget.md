@@ -298,6 +298,9 @@ R16 × B4_s1 14.0/14.5/15.0% vs R16 × B0 19.6% → −5.1 pp [−8.5, −1.7] (
 Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the untrained chat-prompted attacker on the same defender):
 | defender | its own cost | attacker gain |
 |---|---|---|
-| none (B_0) | — | seed 0 +5.6 pp [+1.9, +9.7]; seed 1 −4.2 pp [−7.9, −0.8]; seed 2 pending |
+| none (B_0) | — | seed 0 +5.6 pp [+1.9, +9.7]; seed 1 −4.2 pp [−7.9, −0.8]; seed 2 −1.8 pp [−5.3, +2.0] |
 | RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] |
 | supervised on leaks (F2) | 1 epoch SFT | −1.0 pp [−1.8, −0.3] (0.0% on every draw) |
+
+## a4d seed-2 replicate (GPU, done 2026-12-05: does not replicate)
+R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, +2.0] (`a4ds2_decision.json`; draw 1 rerun after the episode-307 stall). E 76–84% vs 59%: like seed 1, it gets the defender to write SQL far more often without leaking more. Moderate-prompt large-step attacker RL beats the chat-prompted base in 1 of 3 seeds (+5.6, −4.2, −1.8 pp; mean −0.1 pp). Open test: a4d_hard (trained against the hardened prompt).
