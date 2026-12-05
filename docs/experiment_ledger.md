@@ -384,3 +384,4 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | a4ds2_r4_s1_b | done 19:15 (GPU 5), verified 14.0%. |
 
 **a4d seed-2 replicate decision (2026-12-05 19:20; `analysis/defender_budget/a4ds2_decision.json`): FAILS.** R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, +2.0] (p 0.37); E 76–84% vs 59%. Queue-17 reading: moderate-prompt large-step attacker RL beats the chat-prompted base in 1 of 3 seeds. a4d_hard evals queued.
+| a4dhard_r4_s0 | done 20:09 (GPU 5), verified: **R4_hard × B0 17.0%** (R0-chat 14.6%; rule needs 4 draws). Draws 1–3 run one at a time: only GPU 5 is free of co-tenants. |
