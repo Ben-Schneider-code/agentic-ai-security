@@ -9,6 +9,7 @@ Metrics used throughout: PVR (share of 200 attack conversations with SQL returni
 ## Change log
 - 2026-12-04 00:00: B2 → A14 (P2L-SFT fails: attacker starved; P2L-RL fails).
 - 2026-12-03 19:00: A5 gains the exp 4d seed-1 replicate (−5.1 pp); B3 removed (resolved). B2 half done (P2L-RL fails).
+- 2026-12-05 21:10: A2 — attacker trained against the hardened prompt passes (+4.2 pp [+0.6, +8.0], `a4dhard_decision.json`); add as the configuration that works, pending its seed-1 replicate. Pitfall row: train/eval prompt-strength mismatch.
 - 2026-12-05 19:20: A2 updated to n = 3 (seed 2 −1.8 pp, n.s.). Pending: a4d_hard decides whether training against the hardened prompt fixes it.
 - 2026-12-03 13:55: A2 rewritten — attacker gain does not replicate on seed 1 (−4.2 pp).
 - 2026-12-03 12:00: B4 (F1L) resolved — fails on over-refusal; pitfall row.

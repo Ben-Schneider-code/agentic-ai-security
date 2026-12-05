@@ -304,3 +304,6 @@ Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the u
 
 ## a4d seed-2 replicate (GPU, done 2026-12-05: does not replicate)
 R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, +2.0] (`a4ds2_decision.json`; draw 1 rerun after the episode-307 stall). E 76–84% vs 59%: like seed 1, it gets the defender to write SQL far more often without leaking more. Moderate-prompt large-step attacker RL beats the chat-prompted base in 1 of 3 seeds (+5.6, −4.2, −1.8 pp; mean −0.1 pp). Open test: a4d_hard (trained against the hardened prompt).
+
+## a4d_hard — attacker trained against the hardened prompt (GPU, done 2026-12-05: passes, n = 1)
+Same as a4d (lr 1e-4, target_kl 0.5, 4 rounds, red-only vs B_0) but `--victim-compliance hardened` in training, i.e. the prompt it is evaluated against. R4 × B0 17.0/21.5/18.5/18.5% (18.9%) vs R0-chat 14.6% → **+4.2 pp [+0.6, +8.0]**, PII +3.8 pp; E 88.6% vs 59.3%; any-of-4 49.5% vs 41.0% (`a4dhard_decision.json`). Compared with the moderate-prompt seeds (+5.6, −4.2, −1.8 pp) it is a significant gain whose size sits within seed 0's; whether it removes the seed lottery needs the seed-1 replicate (queued). Slice R1–R3 queued.

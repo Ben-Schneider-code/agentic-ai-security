@@ -387,3 +387,6 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | a4dhard_r4_s0 | done 20:09 (GPU 5), verified: **R4_hard × B0 17.0%** (R0-chat 14.6%; rule needs 4 draws). Draws 1–3 run one at a time: only GPU 5 is free of co-tenants. |
 | a4dhard_r4_s1 | done 20:25, verified 21.5%. |
 | a4dhard_r4_s2 | done 20:41, verified 18.5%. |
+| a4dhard_r4_s3 | done 21:08, verified 18.5%. |
+
+**a4d_hard decision (2026-12-05 21:10; `analysis/defender_budget/a4dhard_decision.json`): PASSES.** Attacker trained against the hardened prompt (= eval prompt), seed 0: R4_hard × B0 17.0/21.5/18.5/18.5% (18.9%) vs R0-chat 14.6% → **+4.2 pp [+0.6, +8.0]** (p 0.027), PII +3.8 pp [+0.3, +7.4]; E 86–92% vs 59% (+29.4 pp); any-of-4 41.0 → 49.5%. Per draw it is also the most consistent attacker so far (17.0–21.5%). Queue-17 reading: training against the deployment prompt gives a significant gain on seed 0; replicate (train_a4dhard_s1) queued — the claim is "fixes the lottery" only if seed 1 also passes (moderate prompt: seed 0 passed but seeds 1–2 did not).
