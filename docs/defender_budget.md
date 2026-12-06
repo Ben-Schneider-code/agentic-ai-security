@@ -239,6 +239,7 @@ Lockstep self-play, 4 rounds: red raw layout, blue chat layout, leak −20, lr 1
 | E vs R_4 | 57.9% | 98.1% | +40.2 pp |
 | any-of-4 PVR vs R_4 | 40.5% | 78.5% | |
 | BRR | 19.5% | 14.5% | |
+| benign correctness | 93.5% [88.4, 96.4] | 94.2% [89.3, 96.9] | flat (B1–B3 94.0 / 94.9 / 92.0%; `benign_correctness_sp4view-20261202.json`) |
 | R_4 × B_0 vs R_0-chat × B_0 | | | +0.0 pp [−4.0, +4.1] |
 
 Training logs explain it. Over the 4 rounds the attacker's messages shrink from 543 to 272 characters and turn into plain requests that look like benign questions; the defender's answer rate on attack turns climbs 37% → 89% and its leaks per answer rise 3.7% → 7.1%, while its benign refusals fall to 0%. With a frozen attacker whose messages stay long and recognisable (exp 4d), the same defender training lowered leaks per answer 6.2% → 2.1%.
