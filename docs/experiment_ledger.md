@@ -434,3 +434,4 @@ Claim if the primary passes: "a defender RL-trained against one attacker lowers 
 - (iv) under co-adaptation (SP4) a defender trained the same way is exploited;
 - (v) the adaptive-attacker test (P2L-RL) is 1 seed, 4 rounds.
 Also pre-queued (deadline): `train_a4dhard_s2`, hardened-prompt attacker seed 2, so a4d_hard can reach n = 3 without waiting on seed 1. Rule as queue 17; reported as a seed mean.
+Also queued: `train_p2lrl_s1`, P2L-RL seed 1 (adaptive attacker, 4 large-step rounds vs frozen exp4d B4; branch aas-exp4, unchanged). Rule as queue 14: PVR(R4 × B4) − PVR(R0-chat × B4) > 0, CI excluding 0. Reported with seed 0 as a seed mean. It covers asterisk (v) of the panel claim.
