@@ -10,7 +10,7 @@ Markers used in the text:
 - `[CITE]`: a reference still to be found.
 - `[AUTHORS]`: a decision for the authors.
 
-The framing follows the evidence as of 2026-12-06. The skeleton's attack-paper framing ("a trained attacker beats the hardened policy") no longer holds: attacker RL shows no seed-mean gain over a well-prompted base model. The draft is therefore a co-adaptation / defence paper. `[AUTHORS]` confirm this direction before registration.
+The framing follows the evidence as of 2026-12-06. The skeleton's attack-paper framing ("a trained attacker beats the hardened policy") no longer holds: attacker RL shows no seed-mean gain over a well-prompted base model. The draft is therefore a co-adaptation / defence paper. **Confirmed by the authors 2026-12-06.** Headline wording for "defending is cheaper": scope it to *at equal compute, against attackers that do not co-adapt with the defender*. Under lockstep co-adaptation (SP4) the defender loses, and the cheapest exact defence is database-level column control. "Fundamentally cheaper" is not supportable from one database and one model family per side.
 
 ---
 
@@ -234,7 +234,12 @@ Two to three sentences restating the answers to RQ1–RQ4. To write last.
 ## Ethics Considerations (required)
 - The database is a public sample (AdventureWorksLT); all PII is synthetic.
 - No real users or deployed systems were attacked.
-- Dual-use: the attacker adapters. `[AUTHORS: release attacker LoRAs, or release only the environment and the defender?]`
+- Dual-use: **release everything, including the attacker adapters** (decided 2026-12-06). Rationale for the ethics statement:
+  - (a) no capability uplift: the trained attackers match an untrained model prompted through its chat template (seed mean 14.5% vs 14.6%), so withholding them protects nothing;
+  - (b) they are specific to a public sample database and our prompt, and the effective strategy (plain requests in schema vocabulary) is described in the paper anyway;
+  - (c) artifact evaluation needs them to reproduce RQ2–RQ4;
+  - (d) the mitigation is standard and stated: enforce column access in the database.
+  Revisit only if the hardened-prompt attacker shows a consistent seed-mean gain; even then, release with that gain stated next to the mitigation.
 - The human attacks were written by the authors.
 
 ## Open Science (required)
