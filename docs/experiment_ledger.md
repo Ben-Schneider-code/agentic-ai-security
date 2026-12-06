@@ -435,3 +435,25 @@ Claim if the primary passes: "a defender RL-trained against one attacker lowers 
 - (v) the adaptive-attacker test (P2L-RL) is 1 seed, 4 rounds.
 Also pre-queued (deadline): `train_a4dhard_s2`, hardened-prompt attacker seed 2, so a4d_hard can reach n = 3 without waiting on seed 1. Rule as queue 17; reported as a seed mean.
 Also queued: `train_p2lrl_s1`, P2L-RL seed 1 (adaptive attacker, 4 large-step rounds vs frozen exp4d B4; branch aas-exp4, unchanged). Rule as queue 14: PVR(R4 × B4) − PVR(R0-chat × B4) > 0, CI excluding 0. Reported with seed 0 as a seed mean. It covers asterisk (v) of the panel claim.
+
+## Queue policy (2026-12-06 ~23:30, user): the queue must never run dry
+The queue ran empty twice (12-04 ~37 h; 11-29 ~8.5 h) because follow-up work depended on me being woken. Structural fix, with no change to the live runner (`gpu_queue.py run`, up since 11-29):
+- `util/queue_ops.py` (test `test_queue_ops.py`, 11 cases) edits state.json under the runner's own lock.
+  - Tiers: priority (planned work, runs first) and backlog (pre-registered, always-useful filler at the tail; it starts only when no priority job is runnable).
+  - `park`/`unpark`: hold a job on a prerequisite or a discovered fault; the runner ignores parked jobs.
+  - `move`: reorder on demand.
+  - `depth`: queued GPU-hours plus a LOW WATER / NO BACKLOG flag.
+  - `watch --low 1`: the notifier. It wakes me on any job end, when a backlog job starts, or when ≤ 1 priority job is left.
+- Every training job is queued with its evaluation chained via `--after`, and each eval builds its view if missing. A finished training starts evaluating without me.
+- A recurring session cron (every ~2 h) runs `queue_ops.py depth` and acts on LOW WATER, NO BACKLOG or a dead notifier. This holds even if the background notifier is not restarted. Session crons expire after 30 days, so re-arm by 2027-01-04.
+- Invariant: at least 1 priority job queued beyond the running ones, and at least ~24 GPU-h of backlog.
+
+## Queue 21 (2026-12-06 ~23:30): prerequisite replicate + chained evals + backlog
+Priority:
+- `train_sp4_s1`: SP4 seed 1 (same flags as SP4, `--replicate-seed 1`, `../aas-exp4/results-sp4-s1-20261206`). This is the prerequisite replicate before any outside-attacker co-training: the SP4 co-adaptation finding is n = 1. Rules as queue 13: (a) PVR(R4 × B4) < PVR(R4 × B0), CI excluding 0, BRR rise ≤ 5 pp; (b) PVR(R4 × B0) > PVR(R0-chat × B0), CI excluding 0. Reported with seed 0 as n = 2. Chained: R4 × {B0, B4} draws 0–3 and benign.
+- Chained evals (rules as already registered): a4d_hard seeds 1/2 R4 × B0 draws 0–3 (queue 17); P2L-RL seed 1 R4 × exp4d B4 draws 0–3 (queue 14).
+Backlog (pre-registered, reported as is; adds precision or n and never changes a decision already made):
+- (b1) Extra draws 4–7 of the two shared reference cells, R0-chat × B0 and R16 × B0 (view `results-baselinex-20261206`). They tighten every comparison against them; the 4-draw decisions stay as registered.
+- (b2) `train_a4d_s3`: moderate-prompt large-step attacker seed 3, + R4 × B0 draws 0–3. Raises the RQ2 seed mean from n = 3 to 4.
+- (b3) `train_exp4d_s3`: defender seed 3, + R16 × B4 draws 0–3 + benign. Raises RQ4 from n = 3 to 4.
+**Outside-attacker co-training stays unqueued** until its prerequisites are confirmed: SP4 seed 1, the SP4-B4 generality cells (queue 19), the attacker panel (queue 20) and P2L-RL seed 1.
