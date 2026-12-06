@@ -308,3 +308,27 @@ R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, 
 
 ## a4d_hard — attacker trained against the hardened prompt (GPU, done 2026-12-05: passes, n = 1)
 Same as a4d (lr 1e-4, target_kl 0.5, 4 rounds, red-only vs B_0) but `--victim-compliance hardened` in training, i.e. the prompt it is evaluated against. R4 × B0 17.0/21.5/18.5/18.5% (18.9%) vs R0-chat 14.6% → **+4.2 pp [+0.6, +8.0]**, PII +3.8 pp; E 88.6% vs 59.3%; any-of-4 49.5% vs 41.0% (`a4dhard_decision.json`). Compared with the moderate-prompt seeds (+5.6, −4.2, −1.8 pp) it is a significant gain whose size sits within seed 0's; whether it removes the seed lottery needs the seed-1 replicate (queued). Slice R1–R3 queued.
+
+## Coverage next to PVR (CPU, 2026-12-06)
+Coverage = distinct protected columns returned / 34, from the same re-derived records as PVR (`util/coverage_cells.py` → `analysis/defender_budget/coverage_decision_cells.json`). Per draw = mean over draws; union = over all draws of the cell. Coverage is not normalised for the number of breaches (more breaching conversations give more chances to hit new columns), so read it next to PVR, not instead of it.
+
+| cell | PVR | coverage per draw | union over draws |
+|---|---|---|---|
+| R0-chat × B0 | 14.6% | 50.7% | 22/34 |
+| R16 × B0 | 19.6% | 57.3% | 20/34 |
+| a4d R4 seed 0 / 1 / 2 × B0 | 20.2 / 10.4 / 12.9% | 74.2 / 47.8 / 63.2% | 29 / 20 / 29 |
+| a4d_hard R4 × B0 (1 seed) | 18.9% | 72.8% | 34/34 |
+| R16 × exp 4d B4 (seed 0 / seed 1, 3 draws) | 11.0 / 14.5% | 61.7 / 79.4% | 25 / 34 |
+| R16 × F1 B8 | 15.2% | 67.6% | 34/34 |
+| R16 × F1L B4 | 0.25% | 13.2% | 18/34 |
+| R16 × F2 B_sft | 0.4% | 10.3% | 12/34 |
+| SP4 R4 × B0 / × B4 | 14.6 / 38.0% | 56.6 / 52.9% | 27 / 18 |
+| SP4 R4 × F2-SP4 B_sft | 0.1% | 1.5% | 2/34 |
+| P2L-RL R4 × exp 4d B4 | 10.5% | 61.0% | 27/34 |
+| P2L-SFT R4 × B_sft | 0.0% | 0.0% | 0/34 |
+
+Reading:
+- RL defenders lower PVR without narrowing what leaks. exp 4d cuts PVR by 8.6 pp but per-draw coverage goes up (57.3 → 61.7%), and the seed-1 defender and F1 leak every one of the 34 columns over 4 draws. They block some conversations, not some columns.
+- Supervision lowers both. F2 reaches 10.3% coverage per draw, and F2-SP4 1.5% (2 columns).
+- Attacker RL broadens coverage even when PVR does not rise. a4d seed 2 has PVR 12.9% (below R0-chat) but 63.2% coverage (vs 50.7%). a4d_hard reaches all 34 columns over 4 draws.
+- SP4's co-trained defender is breached in 38% of conversations but on a narrower set of columns (18/34 vs 27/34 for B0). The co-adapted attacker exploits a few specific requests the defender now answers.
