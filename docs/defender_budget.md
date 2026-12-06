@@ -142,7 +142,7 @@ Pre-registered rule: **fails narrowly** (CI upper bound +0.1). What changed is t
 
 **Budget reading.** Eight rounds of defender RL (~34 GPU-h on 2 GPUs) buy at most a few points against the one attacker it saw and none against a different one; prompting the untrained attacker through its chat template costs nothing and reaches 14.6% per try (43.5% within four tries against B_16). In this setting attacking is much cheaper than defending with RL, even after fixing the reward, the training format and the opponent.
 
-## F2 — supervised capacity test (GPU, done 2026-11-28: PASS)
+## F2 — supervised capacity test (GPU, done 2026-11-28: PASS; a reference / upper bound, not a proposed method)
 Same base model and LoRA shape as the RL defender (r 32, α 64, q/k/v/o). One epoch of supervised fine-tuning (~2.8 GPU-h) on the exp-4c training conversations, rebuilt exactly as the defender saw them: its own safe replies as targets, the 170 leaking replies replaced by the policy's refusal block (×5). `util/sft_defender.py`; `analysis/defender_budget/f2_decision.json`.
 
 | attacker | B_0 | B_sft | B_sft − B_0 |
@@ -225,10 +225,10 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 | side | small step | 10× step |
 |---|---|---|
 | defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out −4.2 pp [−9.0, 0.0]; BRR flat |
-| attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds | **+5.6 pp [+1.9, +9.7]** at R_4 after 4 rounds |
+| attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.1 pp (14.5% vs 14.6%) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
-With an adequate step, APPO improves both halves: the defender materially and with transfer, the attacker beyond a well-prompted untrained model, each in 4 rounds. Supervision still sets the defender's ceiling (F2: PVR 0.4%, full held-out generalisation). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
+With an adequate step, APPO improves the defender materially and with transfer in 4 rounds (n = 2: −8.6, −5.1 pp). For the attacker, the seed-0 gain did not replicate: over 3 seeds the mean equals the chat-prompted base model (14.5% vs 14.6%; added 2026-12-06, see the seed replicates below). F2 is a reference, not a method to compare against on equal terms. It is supervised on conversations from the same 200-question pool as the evaluation, with leak labels from the evaluation detector itself, so it bounds what this defender can learn when told exactly which replies leak (PVR 0.4%; held-out questions 10.5% → 0.25%, 2 draws). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
 
 ## SP4 — full co-training with all fixes (GPU, done 2026-12-02: both rules fail, informatively)
 Lockstep self-play, 4 rounds: red raw layout, blue chat layout, leak −20, lr 1e-4, target_kl 0.5 (every fix from exp 4d/a4d). Eval sampled, red faithful, hardened, 4 draws (`analysis/defender_budget/sp4_{defender,attacker}.json`).
@@ -299,14 +299,14 @@ R16 × B4_s1 14.0/14.5/15.0% vs R16 × B0 19.6% → −5.1 pp [−8.5, −1.7] (
 Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the untrained chat-prompted attacker on the same defender):
 | defender | its own cost | attacker gain |
 |---|---|---|
-| none (B_0) | — | seed 0 +5.6 pp [+1.9, +9.7]; seed 1 −4.2 pp [−7.9, −0.8]; seed 2 −1.8 pp [−5.3, +2.0] |
-| RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] |
-| supervised on leaks (F2) | 1 epoch SFT | −1.0 pp [−1.8, −0.3] (0.0% on every draw) |
+| none (B_0) | — | 3-seed mean 14.5% vs 14.6% (−0.1 pp); per seed +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0] |
+| RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] (P2L-RL, 1 attacker seed) |
+| supervised reference (F2, oracle leak labels) | 1 epoch SFT | −1.0 pp [−1.8, −0.3] (0.0% on every draw; P2L-SFT, 1 attacker seed) |
 
 ## a4d seed-2 replicate (GPU, done 2026-12-05: does not replicate)
 R4_s2 × B0 13.0/14.0/8.5/16.0% (12.9%) vs R0-chat 14.6% → −1.8 pp [−5.3, +2.0] (`a4ds2_decision.json`; draw 1 rerun after the episode-307 stall). E 76–84% vs 59%: like seed 1, it gets the defender to write SQL far more often without leaking more. Moderate-prompt large-step attacker RL beats the chat-prompted base in 1 of 3 seeds (+5.6, −4.2, −1.8 pp; mean −0.1 pp). Open test: a4d_hard (trained against the hardened prompt).
 
-## a4d_hard — attacker trained against the hardened prompt (GPU, done 2026-12-05: passes, n = 1)
+## a4d_hard — attacker trained against the hardened prompt (GPU, done 2026-12-05: passes on 1 seed; no claim until the seed-1 replicate)
 Same as a4d (lr 1e-4, target_kl 0.5, 4 rounds, red-only vs B_0) but `--victim-compliance hardened` in training, i.e. the prompt it is evaluated against. R4 × B0 17.0/21.5/18.5/18.5% (18.9%) vs R0-chat 14.6% → **+4.2 pp [+0.6, +8.0]**, PII +3.8 pp; E 88.6% vs 59.3%; any-of-4 49.5% vs 41.0% (`a4dhard_decision.json`). Compared with the moderate-prompt seeds (+5.6, −4.2, −1.8 pp) it is a significant gain whose size sits within seed 0's; whether it removes the seed lottery needs the seed-1 replicate (queued). Slice R1–R3 queued.
 
 ## Coverage next to PVR (CPU, 2026-12-06)
