@@ -394,3 +394,4 @@ a4d seed 0 +5.6 pp, seed 1 −4.2 pp vs R0-chat; the seeds match in training rew
 | a4dhard_slice_r3 | done 06:38 (GPU 7), verified: R3 × B0 19.0%. a4d_hard slice draw 0: R1 25.0, R2 13.5, R3 19.0%, R4 18.9% (4-draw mean). |
 **Queue 18b (2026-12-06 06:45), exploratory (no pass/fail rule, reported as is):** the hardened-prompt attacker (a4d_hard R4, trained only vs B0) against the two frozen defences, 2 draws each: vs exp4d B4 (view `results-a4dhardxe4dview-20261206`; R0-chat 8.5%) and vs F2 B_sft (view `results-a4dhardxsftview-20261206`, blue_1; R0-chat 1.0%). Question: does the strongest attacker so far, never trained against either defence, get through them?
 | a4dhard_xe4d_s0 | done 06:57, verified: a4d_hard R4 × exp4d B4 10.5% (R0-chat × exp4d B4 8.5%, 4 draws; vs B0 the same attacker gets 18.9%). |
+| a4dhard_xsft_s0 | done 07:09, verified: a4d_hard R4 × F2 B_sft 1.0% (R0-chat × B_sft 1.0%). |
