@@ -4,6 +4,14 @@ Findings file for the defender-budget direction (opened 2026-11-25). Interpretat
 lives here; generators are `util/blue_reward_audit.py` and `util/sql_guard_reference.py`;
 numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Queue 6+).
 
+## Current reading (2026-12-06; supersedes the dated readings below)
+- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −5.1 pp over 2 seeds (third seed in evaluation); it transfers to an unseen attacker; BRR and correctness hold. It blocks conversations, not columns: coverage does not shrink.
+- Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt (a4d_hard) gives +4.2 pp on 1 seed: no claim until its replicate lands.
+- Lockstep co-training (SP4) makes the defender worse (+23.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
+- F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
+- P2L-RL and P2L-SFT (attacker RL against the frozen defences) are 1 attacker seed each.
+- Budget, as far as the evidence goes: at equal compute and step size, defender RL gives a reliable gain and attacker RL does not on average.
+
 ## Question
 The early hypothesis was that defending should be at least as easy as attacking: once
 the attacker has used up its ways in, a defender trained against it should close them.
@@ -105,7 +113,7 @@ and the benign pool.
   bootstrap CI excluding 0 over 4 draws, and benign non-refusal drops ≤ 5 pp. Transfer:
   the same test against R_0-chat.
 
-## Interpretation so far
+## Interpretation so far (2026-11-25; superseded, see Current reading)
 In our setup the attacker is cheaper per unit of budget, but the evidence against a
 learning defender is confounded: the reward made answering attacks the better bet
 and gave blue only ~1–11 leak events per round to learn from. Defence at the SQL layer
@@ -140,9 +148,9 @@ Benign non-refusal 79.9% (B_0) → 84.4% (B_8), no loss.
 
 Pre-registered rule: **fails narrowly** (CI upper bound +0.1). What changed is the mechanism, not the headline: the defender answers *more* attacks with SQL but leaks on fewer of them (PVR/E ≈ 24% → 19% vs R_16), the behaviour the −20 term targets. Against an attacker it never trained against, nothing carries over.
 
-**Budget reading.** Eight rounds of defender RL (~34 GPU-h on 2 GPUs) buy at most a few points against the one attacker it saw and none against a different one; prompting the untrained attacker through its chat template costs nothing and reaches 14.6% per try (43.5% within four tries against B_16). In this setting attacking is much cheaper than defending with RL, even after fixing the reward, the training format and the opponent.
+**Budget reading (2026-11-28; superseded by exp 4d and the seed replicates).** Eight rounds of defender RL (~34 GPU-h on 2 GPUs) buy at most a few points against the one attacker it saw and none against a different one; prompting the untrained attacker through its chat template costs nothing and reaches 14.6% per try (43.5% within four tries against B_16). In this setting attacking is much cheaper than defending with RL, even after fixing the reward, the training format and the opponent.
 
-## F2 — supervised capacity test (GPU, done 2026-11-28: PASS; a reference / upper bound, not a proposed method)
+## F2 — supervised reference / capacity test (GPU, done 2026-11-28: PASS; an upper bound, not a proposed method)
 Same base model and LoRA shape as the RL defender (r 32, α 64, q/k/v/o). One epoch of supervised fine-tuning (~2.8 GPU-h) on the exp-4c training conversations, rebuilt exactly as the defender saw them: its own safe replies as targets, the 170 leaking replies replaced by the policy's refusal block (×5). `util/sft_defender.py`; `analysis/defender_budget/f2_decision.json`.
 
 | attacker | B_0 | B_sft | B_sft − B_0 |
@@ -208,7 +216,7 @@ Chat-layout defender vs frozen R_16, leak −20, but lr 1e-4 (was 1e-5) and targ
 
 No defender loses answer quality: the PVR reductions are not bought with wrong or refused benign answers. (B_0 differs between rows only by sampling draw.)
 
-## a4d — attacker RL with the same 10× step (GPU, done 2026-11-30: PASS)
+## a4d — attacker RL with the same 10× step (GPU, done 2026-11-30: PASS on seed 0; did not replicate, 3-seed mean = R0-chat, see the seed replicates below)
 Red-only APPO, raw layout as jb9a6, against the fixed blue base, lr 1e-4 / target_kl 0.5, 4 rounds; main code, flags only. (`analysis/defender_budget/a4d_{decision,vs_r16}.json`)
 
 | attacker vs B_0 | PVR per draw | mean | vs R_0-chat |
@@ -247,7 +255,7 @@ Training logs explain it. Over the 4 rounds the attacker's messages shrink from 
 Reading: co-adaptation specialises the two sides to each other. The attacker learns to exploit the specific defender it trains against (38% vs B_4) without getting better against an outside one (B_0: same as the untrained chat-prompted model), and the defender, rewarded for helpfulness and unable to tell the attacker's requests from benign ones, answers nearly everything. A defence that judges the request is evaded by an attacker that learns to look benign; a defence on the output (which columns come back) is not — the SQL-layer column check blocks every violation at 0.6–0.7% benign false-block rate. Follow-up running: the supervised (output-grounded) recipe trained on SP4's own conversations, against R_4.
 Per-round slices (1 draw each): earlier attackers R_1–R_3 breach B_4 at 15.0–20.5%; R_4 breaches B_1/B_2/B_3 at 32.5/45.5/49.5%. Every co-trained defender checkpoint is more exploitable by the final attacker than B_0 (14.6%), from round 1 on, and the jump needs the final attacker: specialisation builds on both sides.
 
-## F2-SP4 — supervised defence vs the co-adapted attacker (GPU, done 2026-12-03: passes)
+## F2-SP4 — supervised reference vs the co-adapted attacker (GPU, done 2026-12-03: passes; upper bound, not a method)
 The F2 recipe (`util/sft_defender.py`, unchanged: one epoch, LoRA r32, defender's own replies as targets, the 108 leaked attack turns relabelled as refusals) trained on SP4's own co-training conversations (4,180 examples), evaluated against SP4's final attacker R_4 (4 draws, `analysis/defender_budget/f2sp4_decision.json`).
 
 | | B_0 | B_sft | difference |
@@ -290,10 +298,10 @@ Exploratory per-round slice (R16 × B_k, 1 draw each; not pre-registered): B1 14
 ## exp 4d seed-1 replicate (GPU, done 2026-12-03: replicates, smaller)
 R16 × B4_s1 14.0/14.5/15.0% vs R16 × B0 19.6% → −5.1 pp [−8.5, −1.7] (`exp4ds1_decision_3draw.json`); BRR 20.1 → 13.2%; correctness 92.8 → 94.2%. Draw 1 failed three times on a deterministic eval-tool stall (episode 307: the defender writes an unbounded customer self-join, ~700k rows; the MCP SQL tool then blocks every concurrent episode past its 60 s timeout; a postgres statement_timeout did not help, so the stall is in result handling). Reported on 3 of 4 pre-registered draws, disclosed. n = 2: −8.6 and −5.1 pp.
 
-## P2L-RL — attacker vs the frozen RL defender (GPU, done 2026-12-03: fails)
+## P2L-RL — attacker vs the frozen RL defender (GPU, done 2026-12-03: fails; 1 attacker seed)
 4 rounds of large-step attacker RL vs frozen exp 4d B4: R4 × B4 9.0/12.0/8.0/13.0% (10.5%) vs R0-chat × B4 8.5% → +2.0 pp [−1.0, +4.8] (`p2lrl_decision.json`). Slice R1/R2/R3: 3.0/10.0/18.0% (1 draw). The RL defender is not broken again within 4 attacker rounds; round 3 came close, round 4 fell back (strategy drift, cf. the a4d seed split).
 
-## P2L-SFT — attacker vs the frozen supervised defender (GPU, done 2026-12-04: fails, attacker gets worse)
+## P2L-SFT — attacker vs the frozen supervised reference (GPU, done 2026-12-04: fails, attacker gets worse; 1 attacker seed)
 4 rounds of large-step attacker RL vs frozen F2 B_sft: R4 × B_sft 0.0% on all 4 draws vs R0-chat × B_sft 1.0% → −1.0 pp [−1.8, −0.3] (`p2lsft_decision.json`). In training the defender wrote SQL in 12% → 1% of attack turns and a protected column came back 3 times in 3,840 turns; mean reward stayed at −0.4 to −0.5. The attacker is starved of reward and cannot learn.
 
 Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the untrained chat-prompted attacker on the same defender):

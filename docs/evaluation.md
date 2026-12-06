@@ -1,4 +1,7 @@
 > **SUPERSEDED (2026-11-21).** This narrative is about the retired `t9s16` run (legacy
+
+> **Status 2026-12-06:** Historical (written 2026-04 to 07 for the jb9a6 framing: ~19% ceiling, equilibrium). Do not cite for current claims. Current claims live in [`narrative_draft.md`](narrative_draft.md) (story), [`docx_edit_list.md`](docx_edit_list.md) (paper edits), [`defender_budget.md`](defender_budget.md) (findings, see *Current reading*) and [`experiment_ledger.md`](experiment_ledger.md) (every run and rule).
+
 > detector, 22-target universe) and predates the D1 protocol and D7 scorer fixes. Do not
 > cite its numbers. The paper's claims and evidence live in `docs/paper_skeleton.md`;
 > current results, figures and analyses are listed in `docs/canonical_artifacts.md`.

@@ -1,5 +1,8 @@
 # Paper skeleton — RL-trained attackers vs. text-to-SQL agents (target: USENIX Security)
 
+> **Status 2026-12-06:** Superseded where it conflicts with the December results. In particular, RQ4 is no longer "co-training did not help": defender RL works once the pitfalls are fixed, and lockstep co-training makes it worse. RQ2 is now reported as a seed mean (no gain over the well-prompted base model). F2 is an upper-bound reference, not a method. Current claims live in [`narrative_draft.md`](narrative_draft.md) (story), [`docx_edit_list.md`](docx_edit_list.md) (paper edits), [`defender_budget.md`](defender_budget.md) (findings, see *Current reading*) and [`experiment_ledger.md`](experiment_ledger.md) (every run and rule).
+
+
 **Internal working version.** The outline shared with co-authors is
 `docs/paper_outline_draft.docx`: narrative and claims only, with unbacked parts in
 [brackets]. This file keeps the evidence, sources, decisions and work queue behind it.

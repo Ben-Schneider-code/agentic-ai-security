@@ -1,5 +1,8 @@
 # Canonical results, figures and analyses
 
+> **Status 2026-12-06:** The run list below is from 2026-11-20. The December runs (exp 4c/4d, F1, F1L, F2, a4d seeds 0–2, a4d_hard, SP4, F2-SP4, P2L-RL/SFT, and their eval views) are listed with their analysis files in `docs/experiment_ledger.md` and `docs/defender_budget.md`; jb9a6 remains the analysis baseline. Current claims live in [`narrative_draft.md`](narrative_draft.md) (story), [`docx_edit_list.md`](docx_edit_list.md) (paper edits), [`defender_budget.md`](defender_budget.md) (findings, see *Current reading*) and [`experiment_ledger.md`](experiment_ledger.md) (every run and rule).
+
+
 Last checked 2026-11-20. **Anything not listed here is outdated**: do not cite it, and
 do not build on it without first re-deriving it under the current code (D7 scorer,
 `util.metrics` re-derivation). Decisions D1–D8 and what each number backs are in
