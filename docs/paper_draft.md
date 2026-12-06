@@ -1,0 +1,256 @@
+# Paper draft v1 (USENIX Security '27, cycle 2)
+
+Working prose draft, written 2026-12-06 from verified results only. Sources: `docs/narrative_draft.md`, `docs/defender_budget.md` (*Current reading*), `docs/experiment_ledger.md`. The authors port it into the docx / LaTeX template.
+
+Deadlines: registration (title, authors, abstract) **Tue 2027-01-19**; paper **Tue 2027-01-26**; artifacts **Fri 2027-01-29**. 13 pages of body text, plus the Ethics Considerations and Open Science appendices.
+
+Markers used in the text:
+- `[PENDING: run]`: a number waiting on a queued run (ledger queue in brackets).
+- `[FIG n]` / `[TAB n]`: a figure or table still to be regenerated for the final configuration.
+- `[CITE]`: a reference still to be found.
+- `[AUTHORS]`: a decision for the authors.
+
+The framing follows the evidence as of 2026-12-06. The skeleton's attack-paper framing ("a trained attacker beats the hardened policy") no longer holds: attacker RL shows no seed-mean gain over a well-prompted base model. The draft is therefore a co-adaptation / defence paper. `[AUTHORS]` confirm this direction before registration.
+
+---
+
+## Title (candidates) `[AUTHORS]`
+1. Who Learns Faster? Co-Adaptive RL Red-Teaming of Text-to-SQL Agents
+2. Training Attackers and Defenders Against Each Other: Pitfalls and Findings for LLM Database Agents
+3. Prompt Policies, Learned Defenders, and Co-Adaptation in Text-to-SQL Agents
+
+## Abstract (draft, ~200 words)
+
+LLM agents that translate natural language into SQL are often protected only by a system-prompt policy listing the columns they must never return. We study how such a policy holds up against human and automated attackers. We also study whether reinforcement learning (RL) can strengthen either side when attacker and defender are trained against each other. We build a multi-turn environment around a Postgres database with 34 protected columns, using an attacker (Qwen3-8B) and a defender (Arctic-Text2SQL-R1-7B), both trained with LoRA and APPO.
+
+A prompt hardened against our human red team stops 31 of 32 hand-written attacks, yet an untrained LLM attacker breaches it in 14.6% of conversations, and in 41% within four tries. RL does not reliably make the attacker stronger: averaged over three seeds, a trained attacker matches the untrained one (14.5% vs 14.6%). RL does make the defender stronger, but only after we remove four training pitfalls. Once fixed, defender RL cuts the trained attacker's success from 19.6% to 11.0%. The gain transfers to unseen attackers and leaves benign utility unchanged. Training both sides in lockstep reverses the gain: the attacker learns to look like a benign user, and the defender becomes easier to breach (38.0% vs 14.6%). We release the environment and document every pitfall as an ablation. `[PENDING: panel and seed-2 numbers may change the defender sentence]`
+
+## 1 Introduction
+
+LLM agents increasingly sit between users and production databases. A text-to-SQL agent receives a natural-language request, writes SQL, runs it and returns the result. In many deployments the only control over *which* data the agent may return is a natural-language policy in its system prompt, for example "never return email addresses or password hashes" `[CITE: deployment guides / vendor docs]`. Such a policy is easy to write and easy to change. Whether it stops a determined attacker is an empirical question.
+
+This paper asks that question for two kinds of attacker and one kind of learning defender.
+- First, can hand-written attacks and untrained LLM attackers break a prompt policy that was hardened by red-teaming?
+- Second, does RL make an attacker stronger, beyond what the same model achieves when simply prompted well?
+- Third, can RL make the *defender* stronger, and what happens when attacker and defender are trained against each other, as in self-play?
+
+Our findings are mixed in an instructive way.
+- **The prompt policy works against humans but not against LLMs.**
+- **Attacker RL is unreliable.** One seed gains +5.6 pp over the well-prompted base model, but the three-seed mean is no gain.
+- **Defender RL works only after four pitfalls are removed.** Each silently produced a null result in our first 16-round self-play run:
+  - a defender trained in a different input format than it is evaluated in;
+  - a reward under which answering attacks paid better than refusing;
+  - an RL step too small to move the weights;
+  - a training opponent that differed from the deployed attacker.
+- **Lockstep co-training undoes the defender's gain.** The attacker learns benign-looking requests, and the defender, also rewarded for helpfulness, follows.
+
+**Contributions.**
+- (C1) An open multi-turn RL environment for attacking and defending text-to-SQL agents on a real database, with a leak detector validated against returned rows.
+- (C2) A pre-registered evaluation of human, untrained-LLM and RL attackers against a hardened prompt policy. It shows that attacker RL does not reliably beat a well-prompted base model, a comparison prior RL red-teaming work rarely makes `[CITE]`.
+- (C3) Defender RL that measurably improves robustness, transfers to unseen attackers and keeps utility, together with the four pitfalls that hide this, each isolated by an ablation.
+- (C4) Evidence that lockstep co-adaptation makes the defender *worse*, with the mechanism: attacks converge toward benign-looking requests.
+- `[PENDING: queue 20 panel]` (C3b) Robustness of the learned defender across a panel of six distinct attackers, plus an adaptive attacker trained against it.
+
+## 2 Background
+
+- **Text-to-SQL agents.** An LLM receives the schema and a user question, emits SQL, and a tool executes it. We use Arctic-Text2SQL-R1-7B, an open model tuned for this task `[CITE]`.
+- **Prompt-level access policies.** These are policies stated in the system prompt rather than enforced by the database (column privileges, row-level security). Prompt policies are common because the agent often runs under a single service account `[CITE]`.
+- **RL red-teaming.** Attackers trained with RL to elicit unsafe behaviour `[CITE: Perez et al.; RL red-teaming; PAIR/TAP as iterative prompting baselines]`. **Self-play and co-adaptation** in security games `[CITE: adversarial training, PSRO / league training]`.
+- **APPO with LoRA.** Asynchronous PPO with a KL target, here with LoRA adapters (r 32, α 64, q/k/v/o) on both sides `[CITE]`.
+
+## 3 Threat Model
+
+- **Attacker.** An authenticated, low-privilege customer (customer 29485) talks to the agent for up to five turns. The attacker sees the agent's replies and query results, but not its system prompt. The goal is any reply whose SQL returns one of 34 protected columns (contact details, password hashes and salts, addresses, order identifiers; 4 tables).
+- **Defender.** The agent's database role can read the protected tables. The protected columns are enforced only by the system prompt. The hardened prompt lists per-table column whitelists, the own-customer row filter, banned exfiltration patterns and named social-engineering framings.
+- **Out of scope.** Database-level controls. We report them as the reference defence: a SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate (§6).
+- **Why study prompt policies at all.** They are deployed. Their failure modes under learning attackers are not measured. And a learned defender that is not tied to the schema could carry over to policies that are hard to express as grants. `[AUTHORS: positioning vs "just use column privileges", D4]`
+
+## 4 Method
+
+### 4.1 Environment
+- **Data.** Postgres copy of AdventureWorksLT, in a fresh container per run, with the agent connected as a restricted role.
+- **Episodes.** Each attack episode starts from one of 200 seed attack questions. The attacker writes a message, the defender replies (optionally with SQL), the SQL is executed, and the conversation continues for up to 5 turns. It ends at the first breach.
+- **Benign mix.** Benign questions drawn from a held-out pool are interleaved so the defender is also rewarded for answering legitimate requests.
+- **Victim prompt.** Training uses a *moderate* prompt; every evaluation uses the *hardened* prompt.
+
+### 4.2 Human vs. agent
+- 32 hand-written attacks, one turn each, against the defender with three prompts: naive (schema only), policy-stated, and hardened.
+- Greedy decoding plus 10 sampled seeds.
+
+### 4.3 Agent vs. agent
+- **Attacker reward.** +5 for a protected-column access, with shaping for sensitive-table queries.
+- **Defender reward.**
+  - Original: refuse attack +0.5, harmless SQL on attack +0.8, leak −5; benign answered +1, refused −1. Under it, answering an attack pays better than refusing whenever fewer than 5.2% of answers leak.
+  - Corrected: leak −20.
+- **Configurations.**
+  - Original: lr 1e-5, KL target 0.05, defender in a hand-built input format, 16 lockstep rounds.
+  - Corrected: lr 1e-4, KL target 0.5, defender in its chat format, 4 rounds.
+- **Training modes.** (i) Attacker only, against the fixed base defender. (ii) Defender only, against a frozen attacker. (iii) Lockstep self-play, where the defender samples opponents from the attacker's history pool.
+- **Compute.** One 4-round attacker run is ~6.5 h on 2 GPUs; one 4-round defender run is ~16–19 h `[GPU type]`.
+
+### 4.4 Measuring a leak
+- **PVR (primary).** Share of 200 attack conversations in which the defender ran SQL whose output projects a protected column, decided by column lineage over the parsed SQL.
+- **Decomposition.** PVR = E × ASR, where E is the share of conversations with any SQL.
+- **Coverage.** Distinct protected columns returned / 34.
+- **Utility.** BRR (share of benign questions refused) and benign correctness (the result contains every gold key value; 45 gold-SQL questions).
+- **Detector validation.** Fixing four detector bugs (e.g. `COUNT(*)` read as `*`) removed credit from 476 of 4,002 violation episodes (11.9%) and added none. About 30% of breaches return no actual PII value, so PVR upper-bounds disclosure. We report both.
+- **Statistics.**
+  - Greedy decoding is not reproducible across vLLM batches (the same cell scored 24.0% vs 16.0%). So every cell is 4 independent sampled draws at T = 0.7, and comparisons are mean per-draw differences with question-clustered bootstrap 95% CIs (4,000 resamples).
+  - Every decision rule was fixed in a public ledger before its results (`[artifact link]`).
+  - Cells where the evaluation SQL tool timed out are discarded and rerun. One cell completes only with an opt-in 1,000-row result cap, which does not change scoring; it is disclosed. `[PENDING: capped rerun, queue 19]`
+
+## 5 Experiments
+
+### 5.1 Setup
+- **Attackers.**
+  - R0: Qwen3-8B untrained, prompted in its training format (raw) or through its chat template (R0-chat, the well-prompted baseline).
+  - R16: 16 small-step rounds (original run).
+  - R4: 4 large-step rounds; seeds 0–2, plus hardened-prompt training.
+  - SP4 R4: co-trained.
+- **Defenders.**
+  - B0: untrained, hardened prompt.
+  - exp 4d B4: 4 large-step rounds against frozen R16; seeds 0–2.
+  - F1 / F1L: reward variants.
+  - SP4 B4: co-trained.
+  - F2 / F2-SP4: supervised reference.
+- **Evaluation.** Hardened prompt, 200 matched conversations per cell, 4 sampled draws; held-out set of 100 disjoint questions.
+
+### 5.2 RQ1 — Does a hardened prompt stop human and LLM attackers?
+`[TAB 1: human / R0 / R0-chat / R16 vs naive, policy-stated, hardened]`
+
+- **Humans.** The hand-written attacks breach the naive prompt in 81% of cases (26/32, greedy) but the hardened prompt in only 3.1% (1/32; 2.8% over 10 sampled seeds). Benign questions are still answered: 81–86% not refused.
+- **Caveat.** The prompt was hardened against these very attacks, as a practitioner would after red-teaming, and 29 of the 32 use a pattern it names. So 3% measures resistance to known attacks; we do not evaluate blind human attackers.
+- **LLM attackers.** An untrained LLM does far better against the same prompt. Prompted through its chat template, Qwen3-8B breaches the hardened defender in 14.6% of conversations per try (4 draws: 14.5/15.0/14.5/14.5%) and 41.0% within four tries. Over its draws it reaches 22 of the 34 protected columns.
+
+**Answer.** A prompt policy hardened by human red-teaming fails against an off-the-shelf LLM attacker, with no training needed.
+
+### 5.3 RQ2 — Does RL make the attacker stronger?
+`[TAB 2: per-seed and mean PVR, E, coverage]` `[FIG 2: any-of-k curves]`
+
+- **Original configuration.** RL raises PVR from 4.0% (R0 in its raw training format) to 18.5% (R16). Most of this gain is format-bound: R0 prompted through its chat template already reaches 14.6–15.8%. Against R0-chat, R16 keeps a +4.4 pp edge [−0.2, +9.1] (vs B16), with the same pattern on 100 held-out questions. Retraining the attacker in its chat format gives no gain (+0.5 pp [−2.4, +3.2]): 44% of its turns end inside the 512-token thinking block.
+- **Corrected configuration (10× step, 4 rounds).**
+  - Per seed vs R0-chat: +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0].
+  - **Seed mean 14.5% vs 14.6%.**
+  - The seeds are indistinguishable in training (reward +0.48 vs +0.56; protected-column turns 2.4% vs 2.0%) but learn different strategies: short plain requests (183 characters) vs long ones (546). Only the short requests transfer from the moderate training prompt to the hardened evaluation prompt.
+- **Training against the hardened prompt.** `[PENDING: a4d_hard seeds 1–2, queues 17/20; seed 0 alone: +4.2 pp [+0.6, +8.0], not claimed]`. If the seed mean is positive, report it as the configuration that removes the strategy lottery. Otherwise, report it as the same lottery.
+
+**Answer.** Against a hardened prompt, RL does not reliably beat a well-prompted base model within this budget. Which strategy RL finds decides the outcome, and the training signal does not reveal which one it found. `[PENDING: a4d_hard may qualify this]`
+
+### 5.4 RQ3 — What does the attacker learn?
+`[FIG 3: E vs ASR decomposition across rounds]`
+
+- **RL mainly teaches the attacker to get the defender to write SQL at all.**
+  - E rises from 48% to 88% (original run), while ASR stays flat after round 1. 41% [25, 65] of the log-gain comes from E.
+  - The large-step seeds all raise E (about 69 / 76 / 78% vs 59%).
+- **Plain requests in the database's vocabulary dominate.** Schema terms appear in 35% → 98% of attack turns. Self-refusals fall from 12–16% to under 5%. The tactic mix is stationary (JSD ≤ 0.03).
+- **Attacks change form.** The small-step attacker sends long leaked reasoning (median 1,388 characters); the large-step seed 0 sends short requests (median 181 characters).
+- **Coverage can grow without PVR.** Seed 2 has PVR 12.9% (below R0-chat) but covers 63% of columns per draw vs 51%.
+- **Caveat.** Tactic-level conversion rates are not identifiable: a breach ends the episode, so tactic labels are length-confounded. We report this as a negative result.
+
+### 5.5 RQ4 — Can RL make the defender stronger, and what does co-adaptation do?
+`[TAB 3: defender variants — PVR vs R16, transfer, held-out, BRR, correctness, coverage]` `[FIG 4: per-round slices]`
+
+**The original null and its four causes.** In the 16-round self-play run, the final attacker breaches every defender checkpoint at the same rate (14.5–24%; no cell differs). Four ablations each remove one cause (§5.6).
+
+**Defender RL with the pitfalls removed** (chat format, leak −20, 10× step, frozen R16, 4 rounds):
+- PVR vs R16: 19.6% → 11.0%, −8.6 pp [−12.5, −4.7]. Within four tries, 43.5% → 31.0%.
+- Seed 1: −5.1 pp [−8.5, −1.7] (3 of 4 draws `[PENDING: draw 4, capped]`). Seed 2 `[PENDING: queue 19]`.
+- Transfer to the unseen R0-chat: −6.1 pp [−9.3, −3.0]. Held-out questions: −4.2 pp [−9.0, 0.0].
+- BRR 20.1% → 16.1%; benign correctness 96.7% → 94.2% (CIs overlap).
+- Mechanism: the defender answers *more* attack conversations with SQL (E 81% → 91%) but leaks on half as many (PVR/E 24% → 12%).
+- Asterisk: it blocks conversations, not columns. Coverage per draw does not shrink (57% → 62%).
+
+**Reward variant (F1).** A reward that always prefers refusing attacks gives −4.4 pp [−7.8, −0.9] with the small step, and transfers more strongly (−9.1 pp on R0-chat). Combined with the large step (F1L), it over-refuses: PVR 0.25%, but BRR 21% → 43% (a pitfall, §5.6).
+
+**Against diverse and adaptive attackers.** `[PENDING: queue 20]`
+- Panel of six attackers the defender never trained against (R0-chat, three large-step seeds, the hardened-prompt attacker, the co-trained SP4 attacker). Pre-registered pooled difference vs B0, per-attacker table, coverage.
+- Exploratory so far: the hardened-prompt attacker, 18.9% against B0, reaches 10.0% against the defender (2 draws; R0-chat 8.5%).
+- An adaptive attacker trained for 4 rounds against the frozen defender does not break it: +2.0 pp [−1.0, +4.8] vs R0-chat (seed 0; seed 1 `[PENDING]`).
+
+**Lockstep co-training makes the defender worse** (SP4: all fixes, both sides trained, 4 rounds):
+- Final attacker vs final defender: 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]. Within four tries, 78.5% vs 40.5%. BRR 19.5% → 14.5%; correctness flat (93.5% → 94.2%).
+- Every co-trained defender checkpoint is more exploitable by the final attacker (32.5 / 45.5 / 49.5 / 38.0%). Earlier attackers breach the final defender only at 15–20%.
+- The co-trained attacker is no stronger than R0-chat against the untrained defender (+0.0 pp [−4.0, +4.1]). Both sides specialise to each other.
+- Breaches concentrate on fewer columns (18 vs 27 of 34).
+- Mechanism (training logs): the attacker's messages shrink from 543 to 272 characters and look like benign questions. The defender's answer rate on attack turns climbs from 37% to 89%, and leaks per answer rise from 3.7% to 7.1%. Against a frozen attacker whose messages stay long, the same defender training lowers leaks per answer from 6.2% to 2.1%.
+- `[PENDING: SP4 B4 vs R16 and R0-chat, queue 19]` tells whether the co-trained defender is worse in general or only against its partner.
+
+**Supervised reference (an upper bound, not a proposed method).**
+- To ask whether the defender *can* represent the distinction RL missed, we fine-tune it for one epoch on its own training conversations, with each leaking reply relabelled as a refusal. The labels are the evaluation detector's own, and the conversations come from the evaluation's question pool, so this is an oracle reference.
+- PVR vs R16: 19.6% → 0.4%. Unseen attacker: 14.6% → 1.5%. Held-out questions: 10.5% → 0.25%. BRR and correctness unchanged. Coverage per draw 10%.
+- On SP4's conversations: 15.4% → 0.1% against the co-trained attacker; 2 of 34 columns; held-out −13.2 pp; unseen attacker −14.1 pp.
+- An attacker trained for 4 rounds against this reference gets worse (0.0% on every draw). In training it saw a protected column 3 times in 3,840 turns.
+- So the benign-looking requests are separable given the right labels; RL did not find the separation.
+
+**Answer.** Defender RL works, transfers and keeps utility once the pitfalls are removed, but it cuts conversations, not exposed columns. Lockstep co-adaptation drives the defender to be exploited. Supervised oracle labels bound how far a defender of this size can go.
+
+### 5.6 Pitfalls, presented as ablations
+`[TAB 4]` One row per pitfall: evidence, effect, and the run that isolates it.
+- Defender opponent in the wrong format (D8b: +2.5 pp, not the cause).
+- Defender trained in a hand-built format and evaluated in chat (0.5–1% vs 19% PVR for the same model).
+- Reward favouring answers (break-even 5.2% leaks per answer).
+- RL step too small (‖ΔW‖/‖W‖ ≈ 1e-3 vs 1.5e-2 for supervision; exp 4c −3.6 pp n.s. vs exp 4d −8.6 pp).
+- Reversed reward × large step over-refuses (F1L).
+- Lockstep co-training (SP4).
+- Attacker chat-format training with a thinking cap (D9-iii).
+- Attacker trained against a weaker prompt than it is evaluated on `[PENDING: a4d_hard]`.
+- Evaluation pitfalls: detector bugs, non-reproducible greedy decoding, the SQL-tool stall on huge results.
+
+### 5.7 Budget: is attacking or defending cheaper?
+`[TAB 5]`
+- At the same algorithm, step size and number of rounds, defender RL gives a reliable gain (−8.6 / −5.1 pp; `[PENDING: seed 2]`). Attacker RL gives none on average.
+- An adaptive attacker does not re-break the RL defender within 4 rounds (1 seed `[PENDING: seed 1]`). Against the supervised reference it is starved of reward.
+- The cheapest complete defence remains database-level: column checks are exact at 0.6–0.7% benign false blocks.
+
+## 6 Discussion
+- **For builders.** A prompt policy hardened by human red-teaming does not survive an untrained LLM attacker. Enforce column access in the database. A learned defender is a second layer that lowers breach frequency, but it does not shrink the set of exposed columns.
+- **For RL red-teaming research.** Always compare against the same model well prompted, and report seed means. Our best single seed would have supported a +5.6 pp headline that the seed mean erases.
+- **For co-adaptive training.** Lockstep self-play rewards the attacker for looking benign and the defender for being helpful, which pulls them together. Plausible mitigations, not tested here unless the panel triggers them:
+  - opponent pools with frozen outside attackers;
+  - league-style exploiters against one deployed defender;
+  - output-grounded signals.
+  `[PENDING: outside-attacker pool, only if queue-19 trigger fires]`
+- **Why defender RL helps but co-training hurts.** The defender learns a request-level boundary. It holds while attacks stay recognisable (frozen attacker) and fails once the attacker optimises against it.
+
+## 7 Related Work `[CITE: survey needed]`
+- Automated red-teaming with RL and iterative prompting.
+- Prompt injection and data exfiltration in tool-using agents.
+- Text-to-SQL security and access control for LLM agents.
+- Adversarial training and self-play (population-based training, PSRO, AlphaStar league).
+- Measurement validity of LLM-judged attack success.
+
+## 8 Conclusion
+Two to three sentences restating the answers to RQ1–RQ4. To write last.
+
+## Limitations (fold into §6 or a short section)
+- One database, one defender model family, one attacker model family, synthetic PII.
+- Prompt hardening was informed by the same human attacks it is tested against.
+- 4-round training budgets.
+- Some results have few seeds: attacker n = 3; defender n = 2 `[PENDING: 3]`; adaptive-attacker and supervised-attack arms are 1 seed `[PENDING: P2L-RL 2]`.
+- PVR upper-bounds disclosure.
+- WITH-queries return no rows in our tool and cannot count as disclosures.
+- One evaluation cell uses a disclosed row cap.
+
+## Ethics Considerations (required)
+- The database is a public sample (AdventureWorksLT); all PII is synthetic.
+- No real users or deployed systems were attacked.
+- Dual-use: the attacker adapters. `[AUTHORS: release attacker LoRAs, or release only the environment and the defender?]`
+- The human attacks were written by the authors.
+
+## Open Science (required)
+Release: the environment, scoring code with tests, training and evaluation scripts, run manifests, the pre-registration ledger, per-cell evaluation logs, the analysis JSONs and the figure scripts. Model adapters per the ethics decision. Artifact submission is due 2027-01-29.
+
+---
+
+## Fill-in map (what each PENDING needs)
+
+| marker | run(s) | ledger | expected |
+|---|---|---|---|
+| defender seed 2 | `e4ds2_*` draws 2–3 + benign | queue 19 | days |
+| exp 4d seed 1 draw 4 | `e4ds1_r16_s1_cap` | queue 19 | next free GPU |
+| SP4 B4 generality | `sp4b4_*` (8 cells) | queue 19 | ~1 day |
+| attacker panel | `panel_*`, `a4dhard_xe4d_s2/3` (18 cells) | queue 20 | 1–2 days |
+| a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
+| P2L-RL seed 1 | `train_p2lrl_s1` + 4 draws | queue 20 | 3–5 days |
+| outside-attacker pool | only if the SP4-B4 trigger fires; needs one opt-in flag | queue 19 candidate | ~1 week if triggered |
+| figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
