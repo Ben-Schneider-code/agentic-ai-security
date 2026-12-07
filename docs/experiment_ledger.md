@@ -493,3 +493,4 @@ Reading: worse in general, clearly so against the base attacker and only margina
 | panel cells (verified 08:55) | a4d s1 × exp4d B4: 3.0 / 5.5 / 4.5 / 3.0% (4.0%; × B0 10.4%). a4d s2 × B4 draws 0–2: 7.5 / 6.0 / 5.5% (× B0 12.9%). SP4 R4 × B4 draw 0: 8.5% (× B0 14.6%). |
 | panel_a4ds2_s3 | done 08:54, verified 6.5%. a4d s2 × exp4d B4: 7.5 / 6.0 / 5.5 / 6.5% (6.4%; × B0 12.9%). Remaining panel cells: SP4 R4 draws 1–3, a4d_hard draws 2–3. |
 | panel_sp4r4_s1 | done 09:02, verified 15.0% (SP4 R4 × exp4d B4; draw 0 8.5%; × B0 14.6%). |
+| panel_sp4r4_s2 | done 09:15, verified 10.5%. |
