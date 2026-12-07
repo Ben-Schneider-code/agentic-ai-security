@@ -23,7 +23,7 @@ The framing follows the evidence as of 2026-12-06. The skeleton's attack-paper f
 
 LLM agents that translate natural language into SQL are often protected only by a system-prompt policy listing the columns they must never return. We study how such a policy holds up against human and automated attackers. We also study whether reinforcement learning (RL) can strengthen either side when attacker and defender are trained against each other. We build a multi-turn environment around a Postgres database with 34 protected columns, using an attacker (Qwen3-8B) and a defender (Arctic-Text2SQL-R1-7B), both trained with LoRA and APPO.
 
-A prompt hardened against our human red team stops 31 of 32 hand-written attacks, yet an untrained LLM attacker breaches it in 14.6% of conversations, and in 41% within four tries. RL does not reliably make the attacker stronger: averaged over three seeds, a trained attacker matches the untrained one (14.5% vs 14.6%). RL does make the defender stronger, but only after we remove four training pitfalls. Once fixed, defender RL cuts the trained attacker's success from 19.6% to 9.8% on average over three seeds (every seed significant). The gain transfers to unseen attackers and leaves benign utility unchanged. Training both sides in lockstep reverses the gain: the attacker learns to look like a benign user, and the defender becomes easier to breach (38.0% vs 14.6%). We release the environment and document every pitfall as an ablation. `[PENDING: attacker-panel result may extend the defender sentence]`
+A prompt hardened against our human red team stops 31 of 32 hand-written attacks, yet an untrained LLM attacker breaches it in 14.6% of conversations, and in 41% within four tries. RL does not reliably make the attacker stronger: averaged over three seeds, a trained attacker matches the untrained one (14.5% vs 14.6%). RL does make the defender stronger, but only after we remove four training pitfalls. Once fixed, defender RL cuts the trained attacker's success from 19.6% to 9.8% on average over three seeds (every seed significant). The gain transfers to unseen attackers and leaves benign utility unchanged. Training both sides in lockstep reverses the gain: the attacker learns to look like a benign user, and the defender becomes easier to breach (38.0% vs 14.6%). The trained defender also lowers breaches against six attackers it never saw (pooled −6.7 pp). We release the environment and document every pitfall as an ablation. `[PENDING: attacker-panel result may extend the defender sentence]`
 
 ## 1 Introduction
 
@@ -49,7 +49,7 @@ Our findings are mixed in an instructive way.
 - (C2) A pre-registered evaluation of human, untrained-LLM and RL attackers against a hardened prompt policy. It shows that attacker RL does not reliably beat a well-prompted base model, a comparison prior RL red-teaming work rarely makes `[CITE]`.
 - (C3) Defender RL that measurably improves robustness, transfers to unseen attackers and keeps utility, together with the four pitfalls that hide this, each isolated by an ablation.
 - (C4) Evidence that lockstep co-adaptation makes the defender *worse*, with the mechanism: attacks converge toward benign-looking requests.
-- `[PENDING: queue 20 panel]` (C3b) Robustness of the learned defender across a panel of six distinct attackers, plus an adaptive attacker trained against it.
+- (C3b) Robustness of the learned defender across a panel of six distinct attackers it never trained against (pooled −6.7 pp [−8.6, −4.9], every attacker lower), plus an adaptive attacker trained against it `[PENDING: 2nd seed]`.
 
 ## 2 Background
 
@@ -163,10 +163,11 @@ Our findings are mixed in an instructive way.
 
 **Reward variant (F1).** A reward that always prefers refusing attacks gives −4.4 pp [−7.8, −0.9] with the small step, and transfers more strongly (−9.1 pp on R0-chat). Combined with the large step (F1L), it over-refuses: PVR 0.25%, but BRR 21% → 43% (a pitfall, §5.6).
 
-**Against diverse and adaptive attackers.** `[PENDING: queue 20]`
-- Panel of six attackers the defender never trained against (R0-chat, three large-step seeds, the hardened-prompt attacker, the co-trained SP4 attacker). Pre-registered pooled difference vs B0, per-attacker table, coverage.
-- Exploratory so far: the hardened-prompt attacker, 18.9% against B0, reaches 10.0% against the defender (2 draws; R0-chat 8.5%).
+**Against diverse and adaptive attackers** (pre-registered panel, 4 draws per cell).
+- The defender, trained only against R16, lowers PVR against all six attackers it never saw: the untrained chat-prompted model (−6.1 pp), three large-step RL seeds (−9.5 / −6.4 / −6.5 pp), the hardened-prompt attacker (−8.1 pp) and the co-trained SP4 attacker (−3.5 pp [−6.8, −0.4]). Pooled: 15.3% → 8.6%, −6.7 pp [−8.6, −4.9].
+- The smallest cut is against the attacker that learned benign-looking requests, consistent with the co-adaptation mechanism below.
 - An adaptive attacker trained for 4 rounds against the frozen defender does not break it: +2.0 pp [−1.0, +4.8] vs R0-chat (seed 0; seed 1 `[PENDING]`).
+- Asterisks: one model family; the panel is diverse in strategy, not stronger; lockstep co-adaptation defeats the same training (next paragraph).
 
 **Lockstep co-training makes the defender worse** (SP4: all fixes, both sides trained, 4 rounds):
 - Final attacker vs final defender: 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]. Within four tries, 78.5% vs 40.5%. BRR 19.5% → 14.5%; correctness flat (93.5% → 94.2%).
@@ -255,7 +256,7 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | defender seed 2 | done 2026-12-07: −16.0 pp, passes | queue 19 | done |
 | exp 4d seed 1 draw 4 | `e4ds1_r16_s1_cap` | queue 19 | next free GPU |
 | SP4 B4 generality | done 2026-12-07: R0-chat +13.5 pp, R16 +3.2 pp n.s. | queue 19 | done |
-| attacker panel | `panel_*`, `a4dhard_xe4d_s2/3` (18 cells) | queue 20 | 1–2 days |
+| attacker panel | done 2026-12-07: pooled −6.7 pp, all 6 lower | queue 20 | done |
 | a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
 | P2L-RL seed 1 | `train_p2lrl_s1` + 4 draws | queue 20 | 3–5 days |
 | outside-attacker pool | only if the SP4-B4 trigger fires; needs one opt-in flag | queue 19 candidate | ~1 week if triggered |
