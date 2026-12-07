@@ -480,3 +480,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 | panel_a4ds1_s0 | done 07:01, verified: a4d seed-1 R4 × exp4d B4 3.0% (× B0 10.4%). |
 | sp4b4_chatr0_s1 | done 07:18, verified 27.5%. **SP4 B4 vs the unseen R0-chat, 4 draws (`analysis/defender_budget/sp4b4_chatr0.json`):** 28.0 / 27.5 / 30.0 / 27.0% (28.1%) vs B0 14.6% → **+13.5 pp [+9.4, +17.7]**; E 92% vs 59%; any-of-4 63.5% vs 41.0%. SP4's co-trained defender is worse in general, not only against its partner R4, which meets the outside-attacker-pool trigger on this half (the R16 half awaits draw 1 and the capped draw 3). Per the user (12-06), the run itself stays unqueued until the prerequisites land (SP4 seed 1, the panel, P2L-RL seed 1). |
 | sp4b4_r16_s3_cap | done 07:22 with the 1,000-row cap (disclosed; one turn hit it), verified: SP4 B4 × R16 21.0%. Remaining: draw 1 (sp4b4_r16_s1, resuming on GPU 5). |
+| panel_a4ds1_s1 | done 07:38, verified 5.5%. |
