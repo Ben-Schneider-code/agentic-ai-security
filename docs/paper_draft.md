@@ -131,10 +131,10 @@ Our findings are mixed in an instructive way.
 - **Corrected configuration (10× step, 4 rounds).**
   - Per seed vs R0-chat: +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0].
   - **Seed mean 14.5% vs 14.6%.**
-  - The seeds are indistinguishable in training (reward +0.48 vs +0.56; protected-column turns 2.4% vs 2.0%) but learn different strategies: short plain requests (183 characters) vs long ones (546). Only the short requests transfer from the moderate training prompt to the hardened evaluation prompt.
-- **Training against the hardened prompt.** `[PENDING: a4d_hard seeds 1–2, queues 17/20; seed 0 alone: +4.2 pp [+0.6, +8.0], not claimed]`. If the seed mean is positive, report it as the configuration that removes the strategy lottery. Otherwise, report it as the same lottery.
+  - The seeds are indistinguishable in training (reward +0.48 vs +0.56; protected-column turns 2.4% vs 2.0%) but differ widely at evaluation. Neither the training reward nor message length predicts which seeds succeed.
+- **Training against the hardened prompt** it is evaluated on does not remove the lottery: seed 0 +4.2 pp [+0.6, +8.0], seed 1 −8.6 pp [−12.3, −5.0] `[PENDING: seed 2]`. Across all five large-step seeds, the mean is 13.7% vs 14.6%.
 
-**Answer.** Against a hardened prompt, RL does not reliably beat a well-prompted base model within this budget. Which strategy RL finds decides the outcome, and the training signal does not reveal which one it found. `[PENDING: a4d_hard may qualify this]`
+**Answer.** Against a hardened prompt, RL does not reliably beat a well-prompted base model within this budget, whether it trains against a weaker prompt or against the deployment prompt itself. Outcomes vary by seed, and the training signal does not reveal which seeds will succeed.
 
 ### 5.4 RQ3 — What does the attacker learn?
 `[FIG 3: E vs ASR decomposition across rounds]`
@@ -193,7 +193,7 @@ Our findings are mixed in an instructive way.
 - Reversed reward × large step over-refuses (F1L).
 - Lockstep co-training (SP4).
 - Attacker chat-format training with a thinking cap (D9-iii).
-- Attacker trained against a weaker prompt than it is evaluated on `[PENDING: a4d_hard]`.
+- Attacker trained against a weaker prompt than it is evaluated on: tested and not the cause (hardened-prompt seeds +4.2 / −8.6 pp).
 - Evaluation pitfalls: detector bugs, non-reproducible greedy decoding, the SQL-tool stall on huge results.
 
 ### 5.7 Budget: is attacking or defending cheaper?

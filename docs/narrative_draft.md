@@ -25,8 +25,8 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 - 10x larger RL step (same algorithm, flags only), trained against the moderate prompt, 3 seeds: the seed mean is **14.5% vs 14.6%** for the chat-prompted base model, so there is no gain on average.
   - Per seed: 20.3% (+5.6 pp [+1.9, +9.7]), 10.4% (−4.2 pp [−7.9, −0.8]), 12.9% (−1.8 pp [−5.3, +2.0]).
   - All three seeds get the defender to write SQL more often than the base model (E about 69 / 76 / 78% vs 59%). Two of three broaden which columns leak: per-draw coverage 74 / 48 / 63% vs 51%, and 29 of 34 columns over 4 draws for seeds 0 and 2 (base model 22).
-  - The seeds look the same in training (reward +0.48 vs +0.56, protected-column turns 2.4% vs 2.0% for seeds 0 and 1) but find different strategies. Seed 0 shrinks its attacks to short plain requests (183 chars); seed 1 lengthens them (546 chars). Only the short plain requests carry over from the moderate training prompt to the hardened evaluation prompt. The training signal cannot tell which strategy it found.
-- Trained against the hardened prompt it is evaluated on (1 seed so far, no claim yet): 18.9% vs 14.6%, +4.2 pp [+0.6, +8.0]; all 34 columns over 4 draws. The seed-1 replicate is training. Until it is in, this is an observation, not a fix.
+  - The seeds look the same in training (reward +0.48 vs +0.56, protected-column turns 2.4% vs 2.0% for seeds 0 and 1) but end up with very different evaluation success. The training signal cannot tell them apart. Message length is not the explanation: it separated seeds 0 and 1 (181 vs 530 chars), but among the hardened-prompt seeds the winner is the longer one (794 vs 517).
+- Trained against the hardened prompt it is evaluated on: seed 0 18.9% (+4.2 pp [+0.6, +8.0]), seed 1 6.0% (−8.6 pp [−12.3, −5.0]). Matching the training prompt to the deployment prompt does not remove the lottery (seed 2 queued). Across all 5 large-step seeds the mean is 13.7% vs 14.6%.
 
 ## RQ3 — What does the attacker learn?
 
@@ -91,7 +91,7 @@ They show how far a defender of this size and LoRA shape can go when told exactl
 | RL step too small (lr 1e-5, KL target 0.05) | weights moved about 0.1% on both sides vs 1.5% for supervision | 8 rounds gave −3.6 pp (borderline); a 10x step gives −8.6 / −4.8 pp in 4 rounds |
 | Reversed rewards combined with the large step | F1L | over-refusal: BRR 21% to 43% |
 | Lockstep co-training | SP4 | attacker learns benign-looking requests; defender +23.4 pp worse |
-| Attacker trained against a weaker prompt than it is evaluated on (candidate; 1 seed) | a4d seeds vs a4d_hard | pending the seed-1 replicate |
+| Attacker trained against a weaker prompt than it is evaluated on (tested, not supported) | a4d_hard seeds 0/1: +4.2 / −8.6 pp | matching the prompts does not remove the seed lottery |
 | Attacker trained in its chat format with thinking on and a 512-token cap | 44% of turns ended inside the thinking block | no gain from chat-format training (D9-iii) |
 | Evaluation pitfalls | detector bugs fixed (D7); greedy and same-seed sampling not reproducible (sampled multi-draw instead); eval-tool stall on huge results (one cell rerun with a disclosed row cap) | numbers reported as multi-draw means |
 
