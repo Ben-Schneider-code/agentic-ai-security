@@ -473,3 +473,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 | e4ds2_benign | done 04:32: non-refusal B0..B4 78.4 / 80.2 / 87.2 / 80.5 / 83.6% → BRR 21.6% → 16.4%; correctness 96.1% → 96.8% (`benign_correctness_exp4ds2view-20261206.json`). |
 
 **exp4d seed-2 replicate decision (2026-12-07 04:45): PASSES both clauses.** PVR −16.0 pp [−20.6, −11.8]; BRR −5.2 pp (no rise). Defender RL n = 3: −8.6 / −4.8 / −16.0 pp (mean −9.8 pp). Coverage recomputed (`coverage_decision_cells.json`): seed 2 44.8% per draw, 18/34 over draws, so the "RL defenders do not narrow coverage" reading is seed-dependent and has been corrected in the docs.
+| sp4b4_chatr0_s0 | done 04:57, verified: SP4 B4 × R0-chat 28.0% (R0-chat × B0 14.6%; 1 of 4 draws). With R16 24.0% vs 19.6% (draw 0): early sign that SP4's defender is worse against outside attackers too. Hold-lapse 04:54: GPU 5 backfilled with sp4b4_r16_s1 (policy). |
