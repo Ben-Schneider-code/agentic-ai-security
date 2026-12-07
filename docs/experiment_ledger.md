@@ -462,3 +462,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 
 **exp4d seed-1 replicate, final 4-draw decision (2026-12-07 03:15; `analysis/defender_budget/exp4ds1_decision.json`; draw 1 capped, disclosed): PASSES.** R16 × B4_s1 14.0/14.5/15.0/16.0% (14.9%) vs R16 × B0 19.6% → **−4.8 pp [−7.9, −1.6]** (p 0.0025), PII −4.5 pp; E +11.6 pp; any-of-4 43.5 → 38.0%. It supersedes the 3-draw reading (−5.1 pp). n = 2: −8.6 / −4.8 pp.
 | a4dhard1_r4_s1 | done 03:24, verified: **a4d_hard seed 1 R4 × B0 5.0%** (seed 0 mean 18.9%; R0-chat 14.6%). Rule needs 4 draws. |
+| a4dhard1_r4_s0 | done 03:25, verified 5.0%. |
