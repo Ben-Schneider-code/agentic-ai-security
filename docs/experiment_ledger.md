@@ -490,3 +490,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 - E 92–98% vs 59–81% everywhere: it answers almost every attack.
 Reading: worse in general, clearly so against the base attacker and only marginally against R16; the damage is largest against its own partner. The outside-attacker-pool trigger is met (the R0-chat clause). Per the user, the run waits for its prerequisites.
 | ops 08:47 | cron backstop caught a dead notifier (not restarted after the 07:54 wake); restarted. 2-GPU trainings sit right behind the last 8 runnable panel cells, so they start when those drain (~1.5 h). |
+| panel cells (verified 08:55) | a4d s1 × exp4d B4: 3.0 / 5.5 / 4.5 / 3.0% (4.0%; × B0 10.4%). a4d s2 × B4 draws 0–2: 7.5 / 6.0 / 5.5% (× B0 12.9%). SP4 R4 × B4 draw 0: 8.5% (× B0 14.6%). |
