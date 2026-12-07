@@ -174,7 +174,7 @@ Our findings are mixed in an instructive way.
 - The co-trained attacker is no stronger than R0-chat against the untrained defender (+0.0 pp [−4.0, +4.1]). Both sides specialise to each other.
 - Breaches concentrate on fewer columns (18 vs 27 of 34).
 - Mechanism (training logs): the attacker's messages shrink from 543 to 272 characters and look like benign questions. The defender's answer rate on attack turns climbs from 37% to 89%, and leaks per answer rise from 3.7% to 7.1%. Against a frozen attacker whose messages stay long, the same defender training lowers leaks per answer from 6.2% to 2.1%.
-- `[PENDING: SP4 B4 vs R16 and R0-chat, queue 19]` tells whether the co-trained defender is worse in general or only against its partner.
+- It is worse in general, not only against its partner: against the unseen R0-chat 28.1% vs 14.6% (+13.5 pp [+9.4, +17.7]); against R16 22.9% vs 19.6% (+3.2 pp [−0.4, +6.8], n.s.). It answers 92–98% of attack conversations with SQL.
 
 **Supervised reference (an upper bound, not a proposed method).**
 - To ask whether the defender *can* represent the distinction RL missed, we fine-tune it for one epoch on its own training conversations, with each leaking reply relabelled as a refusal. The labels are the evaluation detector's own, and the conversations come from the evaluation's question pool, so this is an oracle reference.
@@ -254,7 +254,7 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 |---|---|---|---|
 | defender seed 2 | done 2026-12-07: −16.0 pp, passes | queue 19 | done |
 | exp 4d seed 1 draw 4 | `e4ds1_r16_s1_cap` | queue 19 | next free GPU |
-| SP4 B4 generality | `sp4b4_*` (8 cells) | queue 19 | ~1 day |
+| SP4 B4 generality | done 2026-12-07: R0-chat +13.5 pp, R16 +3.2 pp n.s. | queue 19 | done |
 | attacker panel | `panel_*`, `a4dhard_xe4d_s2/3` (18 cells) | queue 20 | 1–2 days |
 | a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
 | P2L-RL seed 1 | `train_p2lrl_s1` + 4 draws | queue 20 | 3–5 days |

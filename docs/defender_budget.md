@@ -346,3 +346,9 @@ R4 × B0 5.0/5.0/8.0/6.0% (6.0%) vs R0-chat 14.6% → −8.6 pp [−12.3, −5.0
 
 ## exp 4d seed-2 replicate (GPU, done 2026-12-07: passes, largest effect)
 R16 × B4_s2 3.0/3.0/5.0/3.5% (3.6%) vs R16 × B0 19.6% → **−16.0 pp [−20.6, −11.8]**, PII −15.0 pp (`exp4ds2_decision.json`). E 89–92%, so it still answers attacks with SQL, but safely. BRR 21.6% → 16.4% (non-refusal B0..B4 78.4 / 80.2 / 87.2 / 80.5 / 83.6%). Correctness 96.1% → 96.8% (`benign_correctness_exp4ds2view-20261206.json`). Coverage 44.8% per draw, 18/34 over draws. Defender RL over 3 seeds: 11.0 / 14.9 / 3.6%, mean 9.8% vs 19.6% (−9.8 pp). Every seed passes, but the effect size varies 3-fold across seeds.
+
+## SP4 B4 against attackers it did not co-train with (GPU, done 2026-12-07; exploratory)
+- vs R0-chat: 28.1% vs B0 14.6%, +13.5 pp [+9.4, +17.7] (`sp4b4_chatr0.json`).
+- vs R16: 22.9% vs 19.6%, +3.2 pp [−0.4, +6.8], n.s. (`sp4b4_r16.json`; draw 3 run with the disclosed row cap).
+- vs its co-trained R4: +23.4 pp.
+In every case the co-trained defender writes SQL in 92–98% of attack conversations. Lockstep co-training leaves a defender that is easier to breach in general, not only by its partner: clearly against the base attacker, marginally against R16, most against R4.

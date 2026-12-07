@@ -54,7 +54,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - The co-trained attacker is no stronger than the chat-prompted base against the untrained defender (+0.0 pp [−4.0, +4.1]). Both sides specialise to each other.
   - Mechanism: the co-adapting attacker learns to make attacks look like ordinary questions (median message length 543 to 272 characters over training). The defender, which is also rewarded for answering benign questions, can no longer tell them apart and answers almost everything (E 98% vs 58% for the untrained defender; leaks per answered turn about the same, ~10%).
   - Against a frozen attacker whose messages stay long and distinctive, the same defender training does the opposite (leaks per answer fall 6.2% to 2.1%, PVR −8.6 pp). The defence learned there depends on the attacker being recognisable.
-  - Pending (exploratory): SP4's defender against R16 and the chat-prompted base. This tests whether it is worse in general or only against its co-trained partner.
+  - It is worse in general, not only against its partner (exploratory, 4 draws each): against the untrained chat-prompted attacker 28.1% vs 14.6% (+13.5 pp [+9.4, +17.7]); against R16 22.9% vs 19.6% (+3.2 pp [−0.4, +6.8], n.s.).
   - Implication: a defence that judges the request can be evaded by co-adaptation. A defence that checks the output (which columns come back) cannot. The SQL-layer column check blocks every violation at a 0.6–0.7% benign false-block rate.
 
 ## Supervised reference (upper bound, not a proposed method)

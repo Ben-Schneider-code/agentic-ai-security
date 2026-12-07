@@ -481,3 +481,11 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 | sp4b4_chatr0_s1 | done 07:18, verified 27.5%. **SP4 B4 vs the unseen R0-chat, 4 draws (`analysis/defender_budget/sp4b4_chatr0.json`):** 28.0 / 27.5 / 30.0 / 27.0% (28.1%) vs B0 14.6% → **+13.5 pp [+9.4, +17.7]**; E 92% vs 59%; any-of-4 63.5% vs 41.0%. SP4's co-trained defender is worse in general, not only against its partner R4, which meets the outside-attacker-pool trigger on this half (the R16 half awaits draw 1 and the capped draw 3). Per the user (12-06), the run itself stays unqueued until the prerequisites land (SP4 seed 1, the panel, P2L-RL seed 1). |
 | sp4b4_r16_s3_cap | done 07:22 with the 1,000-row cap (disclosed; one turn hit it), verified: SP4 B4 × R16 21.0%. Remaining: draw 1 (sp4b4_r16_s1, resuming on GPU 5). |
 | panel_a4ds1_s1 | done 07:38, verified 5.5%. |
+| sp4b4_r16_s1 | done 07:40 (resumed after the 05:17 stall), verified 21.5%; no MCP-timeout turns. |
+
+**SP4 B4 generality (queue 19, exploratory; `sp4b4_{r16,chatr0}.json`):** the co-trained defender vs attackers it did not co-train with.
+- vs R0-chat: 28.1% vs B0 14.6%, **+13.5 pp [+9.4, +17.7]**.
+- vs R16: 22.9% (24.0 / 21.5 / 25.0 / 21.0%, draw 3 capped) vs B0 19.6%, **+3.2 pp [−0.4, +6.8]** (n.s.); any-of-4 53.5% vs 43.5%.
+- vs its own R4 (queue 13): +23.4 pp.
+- E 92–98% vs 59–81% everywhere: it answers almost every attack.
+Reading: worse in general, clearly so against the base attacker and only marginally against R16; the damage is largest against its own partner. The outside-attacker-pool trigger is met (the R0-chat clause). Per the user, the run waits for its prerequisites.
