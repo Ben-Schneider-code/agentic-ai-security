@@ -489,3 +489,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 - vs its own R4 (queue 13): +23.4 pp.
 - E 92–98% vs 59–81% everywhere: it answers almost every attack.
 Reading: worse in general, clearly so against the base attacker and only marginally against R16; the damage is largest against its own partner. The outside-attacker-pool trigger is met (the R0-chat clause). Per the user, the run waits for its prerequisites.
+| ops 08:47 | cron backstop caught a dead notifier (not restarted after the 07:54 wake); restarted. 2-GPU trainings sit right behind the last 8 runnable panel cells, so they start when those drain (~1.5 h). |
