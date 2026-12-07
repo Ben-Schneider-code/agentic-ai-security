@@ -457,3 +457,4 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 - (b2) `train_a4d_s3`: moderate-prompt large-step attacker seed 3, + R4 × B0 draws 0–3. Raises the RQ2 seed mean from n = 3 to 4.
 - (b3) `train_exp4d_s3`: defender seed 3, + R16 × B4 draws 0–3 + benign. Raises RQ4 from n = 3 to 4.
 **Outside-attacker co-training stays unqueued** until its prerequisites are confirmed: SP4 seed 1, the SP4-B4 generality cells (queue 19), the attacker panel (queue 20) and P2L-RL seed 1.
+| train_a4dhard_s1 | **done 2026-12-07 02:48** (9.3 h). Its 4 chained evals moved to the front of the priority queue (they decide RQ2). e4ds1_r16_s1_cap started 02:48 on GPU 1. |
