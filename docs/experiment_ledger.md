@@ -507,3 +507,4 @@ Reading: worse in general, clearly so against the base attacker and only margina
 - SP4 R4 −3.5 [−6.8, −0.4];
 - **pooled −6.7 pp [−8.6, −4.9]**; PII −6.1 pp; E +13.9 pp.
 All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smallest cut is against the co-adapted, benign-looking SP4 attacker. Asterisks to state with the claim: coverage (computed separately), one model family, panel diverse in strategy rather than stronger, the SP4 co-adaptation counterexample, P2L-RL is 1 seed (seed 1 queued).
+| panel coverage (CPU) | Coverage (per draw, B0 → B4): R0-chat 50.7 → 52.2%; a4d s0 74.2 → 59.5; s1 47.8 → 44.9; s2 63.2 → 49.2; a4d_hard 72.8 → 63.2; SP4 R4 56.6 → 55.9; pooled 60.9 → 54.2%. Over all draws both defenders still leak all 34 columns. So the defender mostly narrows what leaks per conversation set, but not what is reachable at all. (`coverage_decision_cells.json`) |

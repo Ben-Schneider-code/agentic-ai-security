@@ -167,6 +167,7 @@ Our findings are mixed in an instructive way.
 - The defender, trained only against R16, lowers PVR against all six attackers it never saw: the untrained chat-prompted model (−6.1 pp), three large-step RL seeds (−9.5 / −6.4 / −6.5 pp), the hardened-prompt attacker (−8.1 pp) and the co-trained SP4 attacker (−3.5 pp [−6.8, −0.4]). Pooled: 15.3% → 8.6%, −6.7 pp [−8.6, −4.9].
 - The smallest cut is against the attacker that learned benign-looking requests, consistent with the co-adaptation mechanism below.
 - An adaptive attacker trained for 4 rounds against the frozen defender does not break it: +2.0 pp [−1.0, +4.8] vs R0-chat (seed 0; seed 1 `[PENDING]`).
+- Coverage per draw falls for 4 of 6 attackers (pooled 60.9% → 54.2%), but over all 24 draws both defenders still leak all 34 columns.
 - Asterisks: one model family; the panel is diverse in strategy, not stronger; lockstep co-adaptation defeats the same training (next paragraph).
 
 **Lockstep co-training makes the defender worse** (SP4: all fixes, both sides trained, 4 rounds):

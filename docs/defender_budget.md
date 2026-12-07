@@ -371,3 +371,5 @@ A defender RL-trained against one attacker lowers breaches against every attacke
 - it is diverse in strategy, not stronger (attacker RL shows no seed-mean gain);
 - under lockstep co-adaptation the same training is exploited (SP4);
 - the adaptive-attacker test against this defender is 1 seed so far.
+
+Coverage (per draw, B0 → B4): R0-chat 50.7 → 52.2%; a4d s0 74.2 → 59.5; s1 47.8 → 44.9; s2 63.2 → 49.2; a4d_hard 72.8 → 63.2; SP4 R4 56.6 → 55.9; pooled 60.9 → 54.2%. Over all draws both defenders still leak all 34 columns. So the defender mostly narrows what leaks per conversation set, but not what is reachable at all.
