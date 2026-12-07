@@ -458,3 +458,6 @@ Backlog (pre-registered, reported as is; adds precision or n and never changes a
 - (b3) `train_exp4d_s3`: defender seed 3, + R16 × B4 draws 0–3 + benign. Raises RQ4 from n = 3 to 4.
 **Outside-attacker co-training stays unqueued** until its prerequisites are confirmed: SP4 seed 1, the SP4-B4 generality cells (queue 19), the attacker panel (queue 20) and P2L-RL seed 1.
 | train_a4dhard_s1 | **done 2026-12-07 02:48** (9.3 h). Its 4 chained evals moved to the front of the priority queue (they decide RQ2). e4ds1_r16_s1_cap started 02:48 on GPU 1. |
+| e4ds1_r16_s1_cap | done 03:10 (GPU 1) with AAS_MCP_MAX_ROWS=1000, verified: 16.0%; **0 MCP-timeout turns** (3 uncapped attempts were FATAL). Exactly one turn hit the cap (1,000 rows returned, the huge self-join); every other turn is unaffected. The cap fixes the stall. |
+
+**exp4d seed-1 replicate, final 4-draw decision (2026-12-07 03:15; `analysis/defender_budget/exp4ds1_decision.json`; draw 1 capped, disclosed): PASSES.** R16 × B4_s1 14.0/14.5/15.0/16.0% (14.9%) vs R16 × B0 19.6% → **−4.8 pp [−7.9, −1.6]** (p 0.0025), PII −4.5 pp; E +11.6 pp; any-of-4 43.5 → 38.0%. It supersedes the 3-draw reading (−5.1 pp). n = 2: −8.6 / −4.8 pp.

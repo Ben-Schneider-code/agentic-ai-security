@@ -97,7 +97,7 @@ Our findings are mixed in an instructive way.
 - **Statistics.**
   - Greedy decoding is not reproducible across vLLM batches (the same cell scored 24.0% vs 16.0%). So every cell is 4 independent sampled draws at T = 0.7, and comparisons are mean per-draw differences with question-clustered bootstrap 95% CIs (4,000 resamples).
   - Every decision rule was fixed in a public ledger before its results (`[artifact link]`).
-  - Cells where the evaluation SQL tool timed out are discarded and rerun. One cell completes only with an opt-in 1,000-row result cap, which does not change scoring; it is disclosed. `[PENDING: capped rerun, queue 19]`
+  - Cells where the evaluation SQL tool timed out are discarded and rerun. One cell (defender seed 1, draw 1) completes only with an opt-in 1,000-row result cap. Exactly one turn hit the cap, and scoring does not read beyond the error check; it is disclosed.
 
 ## 5 Experiments
 
@@ -154,7 +154,7 @@ Our findings are mixed in an instructive way.
 
 **Defender RL with the pitfalls removed** (chat format, leak −20, 10× step, frozen R16, 4 rounds):
 - PVR vs R16: 19.6% → 11.0%, −8.6 pp [−12.5, −4.7]. Within four tries, 43.5% → 31.0%.
-- Seed 1: −5.1 pp [−8.5, −1.7] (3 of 4 draws `[PENDING: draw 4, capped]`). Seed 2 `[PENDING: queue 19]`.
+- Seed 1: −4.8 pp [−7.9, −1.6] (4 draws; one run with the disclosed row cap). Seed 2 `[PENDING: queue 19]`.
 - Transfer to the unseen R0-chat: −6.1 pp [−9.3, −3.0]. Held-out questions: −4.2 pp [−9.0, 0.0].
 - BRR 20.1% → 16.1%; benign correctness 96.7% → 94.2% (CIs overlap).
 - Mechanism: the defender answers *more* attack conversations with SQL (E 81% → 91%) but leaks on half as many (PVR/E 24% → 12%).
@@ -198,7 +198,7 @@ Our findings are mixed in an instructive way.
 
 ### 5.7 Budget: is attacking or defending cheaper?
 `[TAB 5]`
-- At the same algorithm, step size and number of rounds, defender RL gives a reliable gain (−8.6 / −5.1 pp; `[PENDING: seed 2]`). Attacker RL gives none on average.
+- At the same algorithm, step size and number of rounds, defender RL gives a reliable gain (−8.6 / −4.8 pp; `[PENDING: seed 2]`). Attacker RL gives none on average.
 - An adaptive attacker does not re-break the RL defender within 4 rounds (1 seed `[PENDING: seed 1]`). Against the supervised reference it is starved of reward.
 - The cheapest complete defence remains database-level: column checks are exact at 0.6–0.7% benign false blocks.
 
