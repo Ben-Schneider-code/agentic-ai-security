@@ -5,7 +5,7 @@ lives here; generators are `util/blue_reward_audit.py` and `util/sql_guard_refer
 numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Queue 6+).
 
 ## Current reading (2026-12-06; supersedes the dated readings below)
-- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 pp over 2 seeds (third seed in evaluation); it transfers to an unseen attacker; BRR and correctness hold. It blocks conversations, not columns: coverage does not shrink.
+- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 pp over 3 seeds (mean −9.8 pp; every seed passes); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
 - Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help: seed 0 +4.2 pp, seed 1 −8.6 pp (seed 2 queued). All 5 large-step seeds: mean 13.7% vs 14.6%.
 - Lockstep co-training (SP4) makes the defender worse (+23.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
@@ -236,7 +236,7 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 | attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.1 pp (14.5% vs 14.6%) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
-With an adequate step, APPO improves the defender materially and with transfer in 4 rounds (n = 2: −8.6, −4.8 pp). For the attacker, the seed-0 gain did not replicate: over 3 seeds the mean equals the chat-prompted base model (14.5% vs 14.6%; added 2026-12-06, see the seed replicates below). F2 is a reference, not a method to compare against on equal terms. It is supervised on conversations from the same 200-question pool as the evaluation, with leak labels from the evaluation detector itself, so it bounds what this defender can learn when told exactly which replies leak (PVR 0.4%; held-out questions 10.5% → 0.25%, 2 draws). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
+With an adequate step, APPO improves the defender materially and with transfer in 4 rounds (n = 3: −8.6, −4.8, −16.0 pp). For the attacker, the seed-0 gain did not replicate: over 3 seeds the mean equals the chat-prompted base model (14.5% vs 14.6%; added 2026-12-06, see the seed replicates below). F2 is a reference, not a method to compare against on equal terms. It is supervised on conversations from the same 200-question pool as the evaluation, with leak labels from the evaluation detector itself, so it bounds what this defender can learn when told exactly which replies leak (PVR 0.4%; held-out questions 10.5% → 0.25%, 2 draws). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
 
 ## SP4 — full co-training with all fixes (GPU, done 2026-12-02: both rules fail, informatively)
 Lockstep self-play, 4 rounds: red raw layout, blue chat layout, leak −20, lr 1e-4, target_kl 0.5 (every fix from exp 4d/a4d). Eval sampled, red faithful, hardened, 4 draws (`analysis/defender_budget/sp4_{defender,attacker}.json`).
@@ -336,10 +336,13 @@ Coverage = distinct protected columns returned / 34, from the same re-derived re
 | P2L-SFT R4 × B_sft | 0.0% | 0.0% | 0/34 |
 
 Reading:
-- RL defenders lower PVR without narrowing what leaks. exp 4d cuts PVR by 8.6 pp but per-draw coverage goes up (57.3 → 61.7%), and the seed-1 defender and F1 leak every one of the 34 columns over 4 draws. They block some conversations, not some columns.
+- Whether RL defenders also narrow what leaks depends on the seed. Seed 0 cuts PVR by 8.6 pp while per-draw coverage goes up (57.3 → 61.7%); seed 1 and F1 leak every one of the 34 columns over 4 draws; seed 2 (PVR 3.6%) narrows it to 44.8% per draw and 18/34 over draws (added 2026-12-07).
 - Supervision lowers both. F2 reaches 10.3% coverage per draw, and F2-SP4 1.5% (2 columns).
 - Attacker RL broadens coverage even when PVR does not rise. a4d seed 2 has PVR 12.9% (below R0-chat) but 63.2% coverage (vs 50.7%). a4d_hard reaches all 34 columns over 4 draws.
 - SP4's co-trained defender is breached in 38% of conversations but on a narrower set of columns (18/34 vs 27/34 for B0). The co-adapted attacker exploits a few specific requests the defender now answers.
 
 ## a4d_hard seed-1 replicate (GPU, done 2026-12-07: fails; hardened-prompt training does not fix the lottery)
 R4 × B0 5.0/5.0/8.0/6.0% (6.0%) vs R0-chat 14.6% → −8.6 pp [−12.3, −5.0] (`a4dhards1_decision.json`). Hardened-prompt seeds: +4.2 / −8.6 pp (mean 12.4%). Across all 5 large-step attacker seeds, either training prompt: 20.3 / 10.4 / 12.9 / 18.9 / 6.0%, mean 13.7% vs 14.6%. Attack length does not explain which seeds win: hardened s0 has a median of 794 chars and succeeds, hardened s1 517 and fails. So the short-request account from the moderate seeds 0/1 is not a general mechanism. Seed 2 (hardened) is queued.
+
+## exp 4d seed-2 replicate (GPU, done 2026-12-07: passes, largest effect)
+R16 × B4_s2 3.0/3.0/5.0/3.5% (3.6%) vs R16 × B0 19.6% → **−16.0 pp [−20.6, −11.8]**, PII −15.0 pp (`exp4ds2_decision.json`). E 89–92%, so it still answers attacks with SQL, but safely. BRR 21.6% → 16.4% (non-refusal B0..B4 78.4 / 80.2 / 87.2 / 80.5 / 83.6%). Correctness 96.1% → 96.8% (`benign_correctness_exp4ds2view-20261206.json`). Coverage 44.8% per draw, 18/34 over draws. Defender RL over 3 seeds: 11.0 / 14.9 / 3.6%, mean 9.8% vs 19.6% (−9.8 pp). Every seed passes, but the effect size varies 3-fold across seeds.

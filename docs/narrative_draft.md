@@ -40,10 +40,12 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 - In the original configuration, no: the final attacker breaches every defender checkpoint at about the same rate (PVR 14.5–24%).
 - The null had four causes, each isolated by an ablation (pitfalls below). With them removed, defender RL works:
   - Larger-step defender RL vs the trained attacker: PVR 19.6% to 11.0% (−8.6 pp [−12.5, −4.7]) in 4 rounds.
-  - Seed replicate: 14.9%, −4.8 pp [−7.9, −1.6] (4 draws; draw 1 run with a disclosed 1,000-row result cap after an evaluation-tool stall). Same direction, smaller effect; BRR falls (20.1% to 13.2%). Seed 2 is in evaluation.
+  - Seed replicate: 14.9%, −4.8 pp [−7.9, −1.6] (4 draws; draw 1 run with a disclosed 1,000-row result cap after an evaluation-tool stall). Same direction, smaller effect; BRR falls (20.1% to 13.2%).
+  - Seed 2: 3.6%, −16.0 pp [−20.6, −11.8]; BRR 21.6% to 16.4%; correctness 96.1% to 96.8%. It still writes SQL in ~90% of attack conversations, so this is not broad refusal.
+  - Over 3 seeds: 11.0 / 14.9 / 3.6%, mean 9.8% vs 19.6% (−9.8 pp). Every seed passes; the size varies 3-fold.
   - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
   - BRR and benign correctness unchanged.
-  - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them. It blocks conversations, not columns. Coverage does not shrink (per draw 57% to 62%; the seed-1 defender leaks all 34 columns over 3 draws).
+  - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them. Whether it also narrows which columns leak depends on the seed: per-draw coverage 57% for B0 vs 62 / 77 / 45% for seeds 0 / 1 / 2 (seed 1 leaks all 34 columns over its draws, seed 2 only 18).
   - Exploratory: the strongest attacker (trained against the hardened prompt, never against this defender) reaches 10.0% against it, about the untrained attacker's 8.5% (+1.5 pp [−1.8, +4.9], 2 draws).
 - A reward that pays more for refusing attacks (F1) also helps, more modestly but with stronger transfer: −4.4 pp on the trained attacker, −9.1 pp on an unseen one.
 - Full co-training with all fixes (SP4, both sides learning in lockstep, 4 rounds): the co-trained defender ends up easier to breach, not harder.
@@ -73,7 +75,7 @@ They show how far a defender of this size and LoRA shape can go when told exactl
 |---|---|---|
 | Untrained attacker, chat template | none | PVR 14.6% per try vs the hardened prompt |
 | Attacker RL, large step | 4 rounds, 3 seeds | seed mean 14.5%, i.e. no gain over that baseline (per seed +5.6 / −4.2 / −1.8 pp) |
-| Defender RL, large step | 4 rounds, 2 seeds (third pending) | −8.6 / −4.8 pp vs the trained attacker |
+| Defender RL, large step | 4 rounds, 3 seeds | −8.6 / −4.8 / −16.0 pp vs the trained attacker (mean −9.8 pp) |
 | Supervised reference (oracle leak labels) | 1 epoch | PVR 19.6% to 0.4%; unseen attacker 14.6% to 1.5%; held-out questions 10.5% to 0.25%; BRR unchanged |
 
 - Breaking the RL-trained defender again (P2L-RL, 1 seed): 4 rounds of large-step attacker RL against the frozen exp 4d defender reach PVR 10.5% vs 8.5% for the untrained chat-prompted attacker, +2.0 pp [−1.0, +4.8], not significant. Per round 3.0, 10.0, 18.0, 10.5%, one draw each for rounds 1–3.
