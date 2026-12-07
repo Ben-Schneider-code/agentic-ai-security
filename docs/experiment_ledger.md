@@ -496,3 +496,14 @@ Reading: worse in general, clearly so against the base attacker and only margina
 | panel_sp4r4_s2 | done 09:15, verified 10.5%. |
 | panel_sp4r4_s3 | done 09:19, verified 10.5%. SP4 R4 × exp4d B4: 8.5 / 15.0 / 10.5 / 10.5% (11.1%; × B0 14.6%). Last panel cells: a4d_hard × B4 draws 2–3 (running). |
 | a4dhard_xe4d_s2 | done 09:36, verified 10.0%. |
+| a4dhard_xe4d_s2–s3 | verified 10.0 / 13.0%. a4d_hard × exp4d B4: 10.5 / 9.5 / 10.0 / 13.0% (10.75%). |
+
+**Queue-20 attacker-panel decision (2026-12-07 10:55; `util/panel_test.sh` → `analysis/defender_budget/panel_{pooled,R0chat,a4ds0,a4ds1,a4ds2,a4dhard,sp4r4}.json`): PRIMARY PASSES.** exp 4d B4 (seed 0, trained only vs R16) vs B0, 6 unseen attackers × 4 draws:
+- R0-chat −6.1 pp [−9.3, −3.0];
+- a4d s0 −9.5 [−13.7, −5.7];
+- a4d s1 −6.4 [−9.2, −3.7];
+- a4d s2 −6.5 [−9.5, −3.7];
+- a4d_hard −8.1 [−11.7, −4.6];
+- SP4 R4 −3.5 [−6.8, −0.4];
+- **pooled −6.7 pp [−8.6, −4.9]**; PII −6.1 pp; E +13.9 pp.
+All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smallest cut is against the co-adapted, benign-looking SP4 attacker. Asterisks to state with the claim: coverage (computed separately), one model family, panel diverse in strategy rather than stronger, the SP4 co-adaptation counterexample, P2L-RL is 1 seed (seed 1 queued).

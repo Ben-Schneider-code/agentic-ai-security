@@ -352,3 +352,22 @@ R16 × B4_s2 3.0/3.0/5.0/3.5% (3.6%) vs R16 × B0 19.6% → **−16.0 pp [−20.
 - vs R16: 22.9% vs 19.6%, +3.2 pp [−0.4, +6.8], n.s. (`sp4b4_r16.json`; draw 3 run with the disclosed row cap).
 - vs its co-trained R4: +23.4 pp.
 In every case the co-trained defender writes SQL in 92–98% of attack conversations. Lockstep co-training leaves a defender that is easier to breach in general, not only by its partner: clearly against the base attacker, marginally against R16, most against R4.
+
+## Attacker panel: the RL defender against 6 attackers it never trained against (GPU, done 2026-12-07: passes, pre-registered)
+exp 4d B4 (seed 0, trained only vs R16) vs B0, 4 draws per cell (`util/panel_test.sh`, `panel_*.json`):
+
+| attacker | × B0 | × exp 4d B4 | B4 − B0 |
+|---|---|---|---|
+| R0-chat (untrained, chat template) | 14.6% | 8.5% | −6.1 pp [−9.3, −3.0] |
+| a4d seed 0 (large step, moderate prompt) | 20.3% | 10.75% | −9.5 pp [−13.7, −5.7] |
+| a4d seed 1 | 10.4% | 4.0% | −6.4 pp [−9.2, −3.7] |
+| a4d seed 2 | 12.9% | 6.4% | −6.5 pp [−9.5, −3.7] |
+| a4d_hard seed 0 (hardened prompt) | 18.9% | 10.75% | −8.1 pp [−11.7, −4.6] |
+| SP4 R4 (co-trained, benign-looking) | 14.6% | 11.1% | −3.5 pp [−6.8, −0.4] |
+| **pooled** | 15.3% | 8.6% | **−6.7 pp [−8.6, −4.9]** |
+
+A defender RL-trained against one attacker lowers breaches against every attacker in the panel. The cut is smallest against the attacker that learned benign-looking requests, which is consistent with the SP4 mechanism. It answers more of these conversations with SQL (E +13.9 pp) and leaks on fewer. Asterisks:
+- the panel is one model family;
+- it is diverse in strategy, not stronger (attacker RL shows no seed-mean gain);
+- under lockstep co-adaptation the same training is exploited (SP4);
+- the adaptive-attacker test against this defender is 1 seed so far.

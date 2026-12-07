@@ -46,7 +46,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
   - BRR and benign correctness unchanged.
   - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them. Whether it also narrows which columns leak depends on the seed: per-draw coverage 57% for B0 vs 62 / 77 / 45% for seeds 0 / 1 / 2 (seed 1 leaks all 34 columns over its draws, seed 2 only 18).
-  - Exploratory: the strongest attacker (trained against the hardened prompt, never against this defender) reaches 10.0% against it, about the untrained attacker's 8.5% (+1.5 pp [−1.8, +4.9], 2 draws).
+  - Against a panel of six attackers it never trained against (pre-registered, 4 draws each), it lowers PVR against every one: pooled 15.3% to 8.6%, −6.7 pp [−8.6, −4.9]. Per attacker −3.5 to −9.5 pp, each CI excluding 0. The smallest cut is against the co-adapted, benign-looking SP4 attacker (−3.5 pp [−6.8, −0.4]).
 - A reward that pays more for refusing attacks (F1) also helps, more modestly but with stronger transfer: −4.4 pp on the trained attacker, −9.1 pp on an unseen one.
 - Full co-training with all fixes (SP4, both sides learning in lockstep, 4 rounds): the co-trained defender ends up easier to breach, not harder.
   - Final attacker vs final defender: PVR 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]; within 4 tries 78.5% vs 40.5%. BRR falls (19.5% to 14.5%) and benign correctness stays flat (93.5% to 94.2%).

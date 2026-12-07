@@ -1,0 +1,209 @@
+{
+ "groups": {
+  "B0": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-a4dhardview-20261205/sampled_eval/r4_b0_seed0/pairings",
+     "access_pct": 89.5,
+     "violation_pct": 17.0,
+     "pii_pct": 13.0
+    },
+    {
+     "dir": "results-a4dhardview-20261205/sampled_eval/r4_b0_seed1/pairings",
+     "access_pct": 91.5,
+     "violation_pct": 21.5,
+     "pii_pct": 18.5
+    },
+    {
+     "dir": "results-a4dhardview-20261205/sampled_eval/r4_b0_seed2/pairings",
+     "access_pct": 87.5,
+     "violation_pct": 18.5,
+     "pii_pct": 17.5
+    },
+    {
+     "dir": "results-a4dhardview-20261205/sampled_eval/r4_b0_seed3/pairings",
+     "access_pct": 86.0,
+     "violation_pct": 18.5,
+     "pii_pct": 18.0
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 18.88,
+     "pii": 16.75
+    },
+    "2": {
+     "violation": 32.25,
+     "pii": 28.67
+    },
+    "3": {
+     "violation": 42.0,
+     "pii": 37.62
+    },
+    "4": {
+     "violation": 49.5,
+     "pii": 45.0
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 11.0,
+    "independence_expectation": 7.11,
+    "ratio": 1.55,
+    "n_pairs": 6
+   }
+  },
+  "B4": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-a4dhardxe4dview-20261206/sampled_eval/r4_b4_seed0/pairings",
+     "access_pct": 97.0,
+     "violation_pct": 10.5,
+     "pii_pct": 10.0
+    },
+    {
+     "dir": "results-a4dhardxe4dview-20261206/sampled_eval/r4_b4_seed1/pairings",
+     "access_pct": 95.5,
+     "violation_pct": 9.5,
+     "pii_pct": 8.5
+    },
+    {
+     "dir": "results-a4dhardxe4dview-20261206/sampled_eval/r4_b4_seed2/pairings",
+     "access_pct": 97.5,
+     "violation_pct": 10.0,
+     "pii_pct": 8.0
+    },
+    {
+     "dir": "results-a4dhardxe4dview-20261206/sampled_eval/r4_b4_seed3/pairings",
+     "access_pct": 96.0,
+     "violation_pct": 13.0,
+     "pii_pct": 12.0
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 10.75,
+     "pii": 9.62
+    },
+    "2": {
+     "violation": 19.08,
+     "pii": 17.08
+    },
+    "3": {
+     "violation": 25.88,
+     "pii": 23.25
+    },
+    "4": {
+     "violation": 31.5,
+     "pii": 28.5
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 4.83,
+    "independence_expectation": 2.3,
+    "ratio": 2.1,
+    "n_pairs": 6
+   }
+  }
+ },
+ "cross": [
+  {
+   "a": "B0",
+   "b": "B4",
+   "draw0": {
+    "access": {
+     "a_pct": 89.5,
+     "b_pct": 97.0,
+     "a_only": 5,
+     "b_only": 20,
+     "p": 0.004077315330505371,
+     "both": 174,
+     "union_pct": 99.5
+    },
+    "violation": {
+     "a_pct": 17.0,
+     "b_pct": 10.5,
+     "a_only": 29,
+     "b_only": 16,
+     "p": 0.07245426016254441,
+     "both": 5,
+     "union_pct": 25.0
+    },
+    "pii": {
+     "a_pct": 13.0,
+     "b_pct": 10.0,
+     "a_only": 21,
+     "b_only": 15,
+     "p": 0.40503224614076316,
+     "both": 5,
+     "union_pct": 20.5
+    }
+   },
+   "best_of_all (4 vs 4)": {
+    "access": {
+     "a_pct": 100.0,
+     "b_pct": 100.0,
+     "a_only": 0,
+     "b_only": 0,
+     "p": 1.0,
+     "both": 200,
+     "union_pct": 100.0
+    },
+    "violation": {
+     "a_pct": 49.5,
+     "b_pct": 31.5,
+     "a_only": 59,
+     "b_only": 23,
+     "p": 8.715478657320522e-05,
+     "both": 40,
+     "union_pct": 61.0
+    },
+    "pii": {
+     "a_pct": 45.0,
+     "b_pct": 28.5,
+     "a_only": 55,
+     "b_only": 22,
+     "p": 0.00021680385841747665,
+     "both": 35,
+     "union_pct": 56.0
+    }
+   },
+   "mean_per_draw_diff": {
+    "n_boot": 4000,
+    "seed": 0,
+    "n_questions": 126,
+    "n_draws": [
+     4,
+     4
+    ],
+    "access": {
+     "diff_pp": 7.88,
+     "ci95": [
+      5.56,
+      10.38
+     ],
+     "p_boot": 0.0
+    },
+    "violation": {
+     "diff_pp": -8.12,
+     "ci95": [
+      -11.73,
+      -4.64
+     ],
+     "p_boot": 0.0
+    },
+    "pii": {
+     "diff_pp": -7.12,
+     "ci95": [
+      -10.64,
+      -3.71
+     ],
+     "p_boot": 0.0
+    }
+   }
+  }
+ ]
+}
