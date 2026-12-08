@@ -513,3 +513,6 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 | a4dhard2_r4_s1 | done 21:47 (GPU 0), verified 0.0%. Draw 2 running (GPU 4), draw 3 pending. |
 | a4dhard2_r4_s2 | failed 21:54: 397/400 episodes done, 3 episode timeouts (the degenerate ~2,300-char repeated messages run at 8 eps/min). Requeued at front; --resume retries only the 3 missing episodes. |
 | train_p2lrl_s1 | **done 2026-12-08 00:50** (7.2 h). a4dhard2_r4_s2 resumed on GPU 1. Next: the 4 chained P2L-RL seed-1 evals, a4dhard2_r4_s3, then train_sp4_s1 (2 GPUs, ~26 h). |
+| a4dhard2_r4_s2/s3 | verified 1.5 / 0.5%. |
+
+**a4d_hard seed-2 decision (2026-12-08 01:40; `analysis/defender_budget/a4dhards2_decision.json`): FAILS.** 0.5/0.0/1.5/0.5% (0.6%) vs R0-chat 14.6% → −14.0 pp [−17.1, −10.8]; E 85–91%. The seed is degenerate (repetition loop, leaked `</think>`; see the 12-07 20:04 entry). Summary: hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.

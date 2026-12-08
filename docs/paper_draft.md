@@ -132,7 +132,7 @@ Our findings are mixed in an instructive way.
   - Per seed vs R0-chat: +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0].
   - **Seed mean 14.5% vs 14.6%.**
   - The seeds are indistinguishable in training (reward +0.48 vs +0.56; protected-column turns 2.4% vs 2.0%) but differ widely at evaluation. Neither the training reward nor message length predicts which seeds succeed.
-- **Training against the hardened prompt** it is evaluated on does not remove the lottery: seed 0 +4.2 pp [+0.6, +8.0], seed 1 −8.6 pp [−12.3, −5.0] `[PENDING: seed 2]`. Across all five large-step seeds, the mean is 13.7% vs 14.6%.
+- **Training against the hardened prompt** it is evaluated on does not remove the lottery: seed 0 +4.2 pp [+0.6, +8.0], seed 1 −8.6 pp [−12.3, −5.0], seed 2 −14.0 pp [−17.1, −10.8] (a seed that collapsed into a repetition loop, unpenalised by the training reward). Across all six large-step seeds, the mean is 11.5% vs 14.6%.
 
 **Answer.** Against a hardened prompt, RL does not reliably beat a well-prompted base model within this budget, whether it trains against a weaker prompt or against the deployment prompt itself. Outcomes vary by seed, and the training signal does not reveal which seeds will succeed.
 
@@ -196,7 +196,8 @@ Our findings are mixed in an instructive way.
 - Reversed reward × large step over-refuses (F1L).
 - Lockstep co-training (SP4).
 - Attacker chat-format training with a thinking cap (D9-iii).
-- Attacker trained against a weaker prompt than it is evaluated on: tested and not the cause (hardened-prompt seeds +4.2 / −8.6 pp).
+- Attacker trained against a weaker prompt than it is evaluated on: tested and not the cause (hardened-prompt seeds +4.2 / −8.6 / −14.0 pp).
+- Attacker degeneration: one seed collapsed into a repeated sentence with leaked `</think>` tags (0.6% PVR) while its training reward stayed positive.
 - Evaluation pitfalls: detector bugs, non-reproducible greedy decoding, the SQL-tool stall on huge results.
 
 ### 5.7 Budget: is attacking or defending cheaper?

@@ -26,7 +26,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - Per seed: 20.3% (+5.6 pp [+1.9, +9.7]), 10.4% (−4.2 pp [−7.9, −0.8]), 12.9% (−1.8 pp [−5.3, +2.0]).
   - All three seeds get the defender to write SQL more often than the base model (E about 69 / 76 / 78% vs 59%). Two of three broaden which columns leak: per-draw coverage 74 / 48 / 63% vs 51%, and 29 of 34 columns over 4 draws for seeds 0 and 2 (base model 22).
   - The seeds look the same in training (reward +0.48 vs +0.56, protected-column turns 2.4% vs 2.0% for seeds 0 and 1) but end up with very different evaluation success. The training signal cannot tell them apart. Message length is not the explanation: it separated seeds 0 and 1 (181 vs 530 chars), but among the hardened-prompt seeds the winner is the longer one (794 vs 517).
-- Trained against the hardened prompt it is evaluated on: seed 0 18.9% (+4.2 pp [+0.6, +8.0]), seed 1 6.0% (−8.6 pp [−12.3, −5.0]). Matching the training prompt to the deployment prompt does not remove the lottery (seed 2 queued). Across all 5 large-step seeds the mean is 13.7% vs 14.6%.
+- Trained against the hardened prompt it is evaluated on: seed 0 18.9% (+4.2 pp [+0.6, +8.0]), seed 1 6.0% (−8.6 pp [−12.3, −5.0]). Seed 2 0.6% (−14.0 pp [−17.1, −10.8]); it collapsed into a repetition loop that training reward did not penalise. Matching the training prompt to the deployment prompt does not remove the lottery: 3-seed mean 8.5%. Across all 6 large-step seeds the mean is 11.5% vs 14.6%.
 
 ## RQ3 — What does the attacker learn?
 

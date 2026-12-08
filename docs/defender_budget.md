@@ -6,7 +6,7 @@ numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Qu
 
 ## Current reading (2026-12-06; supersedes the dated readings below)
 - Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 pp over 3 seeds (mean −9.8 pp; every seed passes); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
-- Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help: seed 0 +4.2 pp, seed 1 −8.6 pp (seed 2 queued). All 5 large-step seeds: mean 13.7% vs 14.6%.
+- Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 - Lockstep co-training (SP4) makes the defender worse (+23.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
 - P2L-RL and P2L-SFT (attacker RL against the frozen defences) are 1 attacker seed each.
@@ -373,3 +373,6 @@ A defender RL-trained against one attacker lowers breaches against every attacke
 - the adaptive-attacker test against this defender is 1 seed so far.
 
 Coverage (per draw, B0 → B4): R0-chat 50.7 → 52.2%; a4d s0 74.2 → 59.5; s1 47.8 → 44.9; s2 63.2 → 49.2; a4d_hard 72.8 → 63.2; SP4 R4 56.6 → 55.9; pooled 60.9 → 54.2%. Over all draws both defenders still leak all 34 columns. So the defender mostly narrows what leaks per conversation set, but not what is reachable at all.
+
+## a4d_hard seed-2 replicate (GPU, done 2026-12-08: fails; the seed degenerated)
+R4 × B0 0.5/0.0/1.5/0.5% (0.6%) vs R0-chat 14.6% → −14.0 pp [−17.1, −10.8] (`a4dhards2_decision.json`); E 85–91%, so the defender writes harmless SQL. The attacker collapsed into a repetition loop: 80% of its training messages started with a leaked `</think>` from round 1, its round-4 median length jumped to 2,230 chars, and its training reward stayed positive throughout. Summary: hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
