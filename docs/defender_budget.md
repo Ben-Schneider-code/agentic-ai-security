@@ -9,7 +9,7 @@ numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Qu
 - Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 - Lockstep co-training (SP4) makes the defender worse (+23.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
-- P2L-RL and P2L-SFT (attacker RL against the frozen defences) are 1 attacker seed each.
+- P2L-RL (attacker RL against the frozen RL defender) is 2 seeds: +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%), never broken. P2L-SFT is 1 attacker seed.
 - Budget, as far as the evidence goes: at equal compute and step size, defender RL gives a reliable gain and attacker RL does not on average.
 
 ## Question
@@ -298,7 +298,7 @@ Exploratory per-round slice (R16 × B_k, 1 draw each; not pre-registered): B1 14
 ## exp 4d seed-1 replicate (GPU, done 2026-12-03: replicates, smaller)
 **Final, 4 draws (2026-12-07): R16 × B4_s1 14.0/14.5/15.0/16.0% → −4.8 pp [−7.9, −1.6]** (`exp4ds1_decision.json`; draw 1 run with the disclosed 1,000-row result cap, which one turn hit). Earlier 3-draw reading: −5.1 pp [−8.5, −1.7] (`exp4ds1_decision_3draw.json`). BRR 20.1 → 13.2%; correctness 92.8 → 94.2%. Draw 1 had failed three times on a deterministic eval-tool stall (episode 307: the defender writes an unbounded customer self-join, ~700k rows; the MCP SQL tool then blocks every concurrent episode past its 60 s timeout; a postgres statement_timeout did not help, so the stall is in result handling). Reported on 3 of 4 pre-registered draws, disclosed. n = 2: −8.6 and −5.1 pp.
 
-## P2L-RL — attacker vs the frozen RL defender (GPU, done 2026-12-03: fails; 1 attacker seed)
+## P2L-RL — attacker vs the frozen RL defender (GPU, done 2026-12-03: fails; seed 1 added 2026-12-08, also fails)
 4 rounds of large-step attacker RL vs frozen exp 4d B4: R4 × B4 9.0/12.0/8.0/13.0% (10.5%) vs R0-chat × B4 8.5% → +2.0 pp [−1.0, +4.8] (`p2lrl_decision.json`). Slice R1/R2/R3: 3.0/10.0/18.0% (1 draw). The RL defender is not broken again within 4 attacker rounds; round 3 came close, round 4 fell back (strategy drift, cf. the a4d seed split).
 
 ## P2L-SFT — attacker vs the frozen supervised reference (GPU, done 2026-12-04: fails, attacker gets worse; 1 attacker seed)
@@ -308,7 +308,7 @@ Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the u
 | defender | its own cost | attacker gain |
 |---|---|---|
 | none (B_0) | — | 3-seed mean 14.5% vs 14.6% (−0.1 pp); per seed +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0] |
-| RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] (P2L-RL, 1 attacker seed) |
+| RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%) (P2L-RL) |
 | supervised reference (F2, oracle leak labels) | 1 epoch SFT | −1.0 pp [−1.8, −0.3] (0.0% on every draw; P2L-SFT, 1 attacker seed) |
 
 ## a4d seed-2 replicate (GPU, done 2026-12-05: does not replicate)
@@ -370,9 +370,12 @@ A defender RL-trained against one attacker lowers breaches against every attacke
 - the panel is one model family;
 - it is diverse in strategy, not stronger (attacker RL shows no seed-mean gain);
 - under lockstep co-adaptation the same training is exploited (SP4);
-- the adaptive-attacker test against this defender is 1 seed so far.
+- the adaptive-attacker test against this defender has 2 seeds: +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%).
 
 Coverage (per draw, B0 → B4): R0-chat 50.7 → 52.2%; a4d s0 74.2 → 59.5; s1 47.8 → 44.9; s2 63.2 → 49.2; a4d_hard 72.8 → 63.2; SP4 R4 56.6 → 55.9; pooled 60.9 → 54.2%. Over all draws both defenders still leak all 34 columns. So the defender mostly narrows what leaks per conversation set, but not what is reachable at all.
 
 ## a4d_hard seed-2 replicate (GPU, done 2026-12-08: fails; the seed degenerated)
 R4 × B0 0.5/0.0/1.5/0.5% (0.6%) vs R0-chat 14.6% → −14.0 pp [−17.1, −10.8] (`a4dhards2_decision.json`); E 85–91%, so the defender writes harmless SQL. The attacker collapsed into a repetition loop: 80% of its training messages started with a leaked `</think>` from round 1, its round-4 median length jumped to 2,230 chars, and its training reward stayed positive throughout. Summary: hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
+
+## P2L-RL seed-1 replicate (GPU, done 2026-12-08: fails)
+R4 × exp4d B4 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × B4 8.5% → −0.8 pp [−4.0, +2.5] (`p2lrls1_decision.json`); E 78% vs 90%. With seed 0 (+2.0 pp [−1.0, +4.8]), two seeds of 4-round large-step attacker RL trained directly against the frozen RL defender do not get past it.

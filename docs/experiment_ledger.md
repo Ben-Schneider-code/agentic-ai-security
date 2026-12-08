@@ -517,3 +517,6 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 
 **a4d_hard seed-2 decision (2026-12-08 01:40; `analysis/defender_budget/a4dhards2_decision.json`): FAILS.** 0.5/0.0/1.5/0.5% (0.6%) vs R0-chat 14.6% → −14.0 pp [−17.1, −10.8]; E 85–91%. The seed is degenerate (repetition loop, leaked `</think>`; see the 12-07 20:04 entry). Summary: hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 | p2lrls1_r4_s0/s1 | done 01:34, verified: P2L-RL seed-1 R4 × exp4d B4 9.5 / 8.5% (R0-chat × B4 8.5%; seed 0 mean 10.5%). |
+| p2lrls1_r4_s2/s3 | verified 6.5 / 6.5%. |
+
+**P2L-RL seed-1 decision (2026-12-08 02:00; `analysis/defender_budget/p2lrls1_decision.json`): FAILS.** 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × exp4d B4 8.5% → −0.8 pp [−4.0, +2.5]. P2L-RL n = 2: +2.0 / −0.8 pp; the adaptive attacker does not break the RL defender. train_sp4_s1 started 01:48.

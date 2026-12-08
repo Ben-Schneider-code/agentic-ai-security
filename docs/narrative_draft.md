@@ -81,7 +81,8 @@ They show how far a defender of this size and LoRA shape can go when told exactl
 - Breaking the RL-trained defender again (P2L-RL, 1 seed): 4 rounds of large-step attacker RL against the frozen exp 4d defender reach PVR 10.5% vs 8.5% for the untrained chat-prompted attacker, +2.0 pp [−1.0, +4.8], not significant. Per round 3.0, 10.0, 18.0, 10.5%, one draw each for rounds 1–3.
 - Attacking the supervised reference (P2L-SFT, 1 seed): 4 rounds of the same attacker RL reach 0.0% on every draw (untrained chat-prompted attacker 1.0%; −1.0 pp [−1.8, −0.3]). In training the attacker saw a protected column 3 times in 3,840 turns: with almost no reward signal, RL cannot climb.
 - Strongest attacker vs the frozen defences (exploratory, 1 attacker seed, 2 draws each): the attacker trained against the hardened prompt reaches 18.9% vs no defence, 10.0% vs the RL defender (untrained attacker 8.5%) and 1.75% vs the supervised reference (untrained 1.0%).
-- Budget reading (each P2L arm is 1 seed): the RL defence is not broken again within 4 attacker rounds, and the supervised reference starves attacker RL of reward. With attacker RL showing no seed-mean gain over a well-prompted base model, 4 rounds of defender RL buy more than 4 rounds of attacker RL in this setting.
+- Breaking the RL-trained defender again, seed 1: 7.75% vs 8.5% (−0.8 pp [−4.0, +2.5]). Over 2 seeds the adaptive attacker never breaks it.
+- Budget reading (P2L-RL 2 seeds, P2L-SFT 1 seed): the RL defence is not broken again within 4 attacker rounds, and the supervised reference starves attacker RL of reward. With attacker RL showing no seed-mean gain over a well-prompted base model, 4 rounds of defender RL buy more than 4 rounds of attacker RL in this setting.
 
 ## Pitfalls (presented as ablations)
 

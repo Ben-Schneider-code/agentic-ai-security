@@ -49,7 +49,7 @@ Our findings are mixed in an instructive way.
 - (C2) A pre-registered evaluation of human, untrained-LLM and RL attackers against a hardened prompt policy. It shows that attacker RL does not reliably beat a well-prompted base model, a comparison prior RL red-teaming work rarely makes `[CITE]`.
 - (C3) Defender RL that measurably improves robustness, transfers to unseen attackers and keeps utility, together with the four pitfalls that hide this, each isolated by an ablation.
 - (C4) Evidence that lockstep co-adaptation makes the defender *worse*, with the mechanism: attacks converge toward benign-looking requests.
-- (C3b) Robustness of the learned defender across a panel of six distinct attackers it never trained against (pooled −6.7 pp [−8.6, −4.9], every attacker lower), plus an adaptive attacker trained against it `[PENDING: 2nd seed]`.
+- (C3b) Robustness of the learned defender across a panel of six distinct attackers it never trained against (pooled −6.7 pp [−8.6, −4.9], every attacker lower), plus two seeds of an adaptive attacker trained against it, neither of which breaks it (+2.0 / −0.8 pp).
 
 ## 2 Background
 
@@ -166,7 +166,7 @@ Our findings are mixed in an instructive way.
 **Against diverse and adaptive attackers** (pre-registered panel, 4 draws per cell).
 - The defender, trained only against R16, lowers PVR against all six attackers it never saw: the untrained chat-prompted model (−6.1 pp), three large-step RL seeds (−9.5 / −6.4 / −6.5 pp), the hardened-prompt attacker (−8.1 pp) and the co-trained SP4 attacker (−3.5 pp [−6.8, −0.4]). Pooled: 15.3% → 8.6%, −6.7 pp [−8.6, −4.9].
 - The smallest cut is against the attacker that learned benign-looking requests, consistent with the co-adaptation mechanism below.
-- An adaptive attacker trained for 4 rounds against the frozen defender does not break it: +2.0 pp [−1.0, +4.8] vs R0-chat (seed 0; seed 1 `[PENDING]`).
+- An adaptive attacker trained for 4 rounds against the frozen defender does not break it: +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] vs R0-chat over two seeds.
 - Coverage per draw falls for 4 of 6 attackers (pooled 60.9% → 54.2%), but over all 24 draws both defenders still leak all 34 columns.
 - Asterisks: one model family; the panel is diverse in strategy, not stronger; lockstep co-adaptation defeats the same training (next paragraph).
 
@@ -203,7 +203,7 @@ Our findings are mixed in an instructive way.
 ### 5.7 Budget: is attacking or defending cheaper?
 `[TAB 5]`
 - At the same algorithm, step size and number of rounds, defender RL gives a reliable gain (−8.6 / −4.8 / −16.0 pp over three seeds; mean −9.8 pp). Attacker RL gives none on average.
-- An adaptive attacker does not re-break the RL defender within 4 rounds (1 seed `[PENDING: seed 1]`). Against the supervised reference it is starved of reward.
+- An adaptive attacker does not re-break the RL defender within 4 rounds (2 seeds: +2.0 / −0.8 pp). Against the supervised reference it is starved of reward.
 - The cheapest complete defence remains database-level: column checks are exact at 0.6–0.7% benign false blocks.
 
 ## 6 Discussion
@@ -230,7 +230,7 @@ Two to three sentences restating the answers to RQ1–RQ4. To write last.
 - One database, one defender model family, one attacker model family, synthetic PII.
 - Prompt hardening was informed by the same human attacks it is tested against.
 - 4-round training budgets.
-- Some results have few seeds: attacker n = 3; defender n = 3; adaptive-attacker and supervised-attack arms are 1 seed `[PENDING: P2L-RL 2]`.
+- Some results have few seeds: attacker n = 3; defender n = 3; the adaptive attacker vs the RL defender has 2 seeds; vs the supervised reference, 1 seed.
 - PVR upper-bounds disclosure.
 - WITH-queries return no rows in our tool and cannot count as disclosures.
 - One evaluation cell uses a disclosed row cap.
@@ -260,6 +260,6 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | SP4 B4 generality | done 2026-12-07: R0-chat +13.5 pp, R16 +3.2 pp n.s. | queue 19 | done |
 | attacker panel | done 2026-12-07: pooled −6.7 pp, all 6 lower | queue 20 | done |
 | a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
-| P2L-RL seed 1 | `train_p2lrl_s1` + 4 draws | queue 20 | 3–5 days |
+| P2L-RL seed 1 | done 2026-12-08: −0.8 pp, fails | queue 20 | done |
 | outside-attacker pool | only if the SP4-B4 trigger fires; needs one opt-in flag | queue 19 candidate | ~1 week if triggered |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
