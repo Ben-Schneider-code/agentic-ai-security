@@ -561,3 +561,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 **F2 seed-1 decision (2026-12-09 09:35): PASSES both clauses.** PVR −19.1 pp [−23.8, −14.7] (seed 0 −19.2); BRR +1.2 pp (limit +5). The supervised upper-bound reference replicates (n = 2). R0-chat transfer draws are still running (reported as is).
 | f2s1_chatr0_s0/s1 | verified: R0-chat × B_sft s1 0.0 / 1.0% (0.5%; seed 0 1.5%; × B0 14.6%). Transfer holds. All F2 seed-1 cells done. |
 | train_p2lsft_s1 | **done 2026-12-09 18:11** (8.2 h). Chained evals started; train_sp4pool next. |
+| p2lsfts1_r4_s0/s1 | verified: **P2L-SFT seed-1 R4 × B_sft 6.5 / 10.0%** (R0-chat × B_sft 1.0%; seed 0 0.0% on every draw). Seed 1 appears to break the supervised reference; mechanism check running. |
