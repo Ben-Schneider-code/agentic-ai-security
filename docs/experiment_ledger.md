@@ -522,3 +522,4 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 **P2L-RL seed-1 decision (2026-12-08 02:00; `analysis/defender_budget/p2lrls1_decision.json`): FAILS.** 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × exp4d B4 8.5% → −0.8 pp [−4.0, +2.5]. P2L-RL n = 2: +2.0 / −0.8 pp; the adaptive attacker does not break the RL defender. train_sp4_s1 started 01:48.
 | train_sp4_s1 | **done 2026-12-09 03:52** (26.1 h, no crash). Chained evals started (R4 × {B0,B4} draws 0–3, benign). This is the last prerequisite for the outside-attacker-pool run. |
 | sp4s1_dec_s0 | done 04:30, verified: SP4 seed-1 R4 × B0 6.5%, R4 × B4 15.0% (seed 0 draws: 13.0 / 36.5%). |
+| sp4s1_dec_s1 | done 04:31, verified: R4 × B0 4.5%, R4 × B4 19.5%. |
