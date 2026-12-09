@@ -552,3 +552,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | ops 06:40 | queue_ops watch: a backlog start no longer wakes me while a priority job is runnable (it is only filling GPUs a waiting 2-GPU job cannot use yet). Tests 15/15. |
 | f2s1 evals | f2s1_sft done 07:59 (2.8 h). The chained evals failed in 6 s: 'no finished checkpoint for red 0'. My view command used --red-iters 0 16 (the base has no dir; same slip as the original F2 on 11-28). Fixed to --red-iters 16 in all 7 commands under the queue lock and requeued; R0-chat still works because r0 is the base. |
 | f2s1_r16_s0 | done 08:36, verified: R16 × B_sft seed 1 0.5% (seed 0: 0.4%; B0 19.6%). |
+| f2s1_r16_s1 | done 08:50, verified 1.0%. |
