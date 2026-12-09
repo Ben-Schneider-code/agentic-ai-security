@@ -108,6 +108,28 @@ class QueueOpsTest(unittest.TestCase):
         out = self.run_cmd(Q.cmd_watch, low=0, poll=0.05)
         self.assertIn("backlog job started: b1", out)
 
+    def test_guard_parks_backlog_multigpu_while_priority_runnable(self):
+        st = json.loads(q.STATE.read_text())
+        changed = Q.guard(st)
+        self.assertEqual(changed, ["guard parked b2"])          # b2 = backlog, 2 GPUs; b1 (1 GPU) untouched
+        self.assertEqual(Q._find(st["jobs"], "b2")["status"], "parked")
+        self.assertEqual(Q._find(st["jobs"], "b1")["status"], "pending")
+
+    def test_guard_unparks_only_its_own_parks(self):
+        jobs = [_job("done1", "done"), _job("b2", "parked", tier="backlog", gpus=2),
+                _job("b3", "parked", tier="backlog", gpus=2)]
+        jobs[1]["park_why"] = "tier-guard: priority work runnable"
+        jobs[2]["park_why"] = "manual: fault found"
+        st = {"jobs": jobs}
+        changed = Q.guard(st)                                    # no priority runnable
+        self.assertEqual(changed, ["guard unparked b2"])
+        self.assertEqual(Q._find(st["jobs"], "b3")["status"], "parked")
+
+    def test_guard_ignores_chained_priority(self):
+        jobs = [_job("run1", "running"), _job("p2", after=["run1"]), _job("b2", tier="backlog", gpus=2)]
+        st = {"jobs": jobs}
+        self.assertEqual(Q.guard(st), [])                        # p2 not runnable yet
+
     def test_depth_flags_low_and_no_backlog(self):
         self.write([_job("p1")])
         out = self.run_cmd(Q.cmd_depth, low=1)

@@ -180,6 +180,41 @@ def cmd_tier(args) -> None:
     print(f"{args.id} -> {args.tier}")
 
 
+GUARD_TAG = "tier-guard"
+
+
+def guard(st: dict) -> list[str]:
+    """Keep backlog multi-GPU jobs from reserving GPUs while priority work can run.
+
+    The runner holds free GPUs for the first runnable multi-GPU job whatever its
+    tier, so a backlog training would block runnable priority jobs for up to
+    RESERVE_MAX_S (seen 2026-12-09). While any priority job is runnable, park every
+    pending backlog job with gpus >= 2; once none is, unpark only the jobs this
+    guard parked (manual parks are never touched). Returns what changed."""
+    jobs = st["jobs"]
+    status = {j["id"]: j["status"] for j in jobs}
+    busy = any(_tier(j) == "priority" and _runnable(j, status) for j in jobs)
+    changed = []
+    for j in jobs:
+        if _tier(j) != "backlog" or j.get("gpus", 1) < 2:
+            continue
+        if busy and j["status"] == "pending":
+            j.update(status="parked", park_why=f"{GUARD_TAG}: priority work runnable", parked_at=q._now())
+            changed.append(f"guard parked {j['id']}")
+        elif not busy and j["status"] == "parked" and str(j.get("park_why", "")).startswith(GUARD_TAG):
+            j["status"] = "pending"
+            j.setdefault("park_log", []).append({"parked_at": j.pop("parked_at", None),
+                                                 "why": j.pop("park_why", None), "unparked_at": q._now()})
+            changed.append(f"guard unparked {j['id']}")
+    return changed
+
+
+def cmd_guard(_args) -> None:
+    with q._locked() as st:
+        changed = guard(st)
+    print("\n".join(changed) or "guard: no change")
+
+
 def cmd_watch(args) -> None:
     def snap():
         st = json.loads(q.STATE.read_text())
@@ -194,6 +229,9 @@ def cmd_watch(args) -> None:
         return
     while True:
         time.sleep(args.poll)
+        with q._locked() as st:
+            for c in guard(st):
+                print(f"[{q._now()}] {c}", file=sys.stderr, flush=True)
         ended, blr, n, nb = snap()
         new = {k: v for k, v in ended.items() if ended0.get(k) != v}
         msgs = [f"{v} {k}" for k, v in new.items()]
@@ -242,6 +280,8 @@ def main() -> int:
     p.add_argument("id")
     p.add_argument("tier", choices=("priority", "backlog"))
     p.set_defaults(fn=cmd_tier)
+    p = sub.add_parser("guard")
+    p.set_defaults(fn=cmd_guard)
     p = sub.add_parser("watch")
     p.add_argument("--low", type=int, default=1)
     p.add_argument("--poll", type=float, default=30.0)
