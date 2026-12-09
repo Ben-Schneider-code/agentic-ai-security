@@ -548,3 +548,4 @@ Prerequisites (user, 12-06) all confirmed: SP4 n = 2 (+23.4 / +12.4 pp); SP4 B4 
 - (b) no general degradation: PVR(R0-chat × B4) ≤ PVR(R0-chat × B0) (14.6%), i.e. the CI upper bound of the difference ≤ +2 pp. SP4: +13.5 pp [+9.4, +17.7].
 - Reported, not gating: R16 × B4 (in-pool reference) and R4 × B0 vs R0-chat (attacker rule as SP4 (b)).
 Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to stop lockstep co-adaptation from degrading the defender (a fix to the SP4 pitfall). If (a) fails, the exploit survives even with an outside anchor.
+| sp4s1_benign | done 05:55: non-refusal B0..B4 82.0 / 81.1 / 87.4 / 82.9 / 85.2% → BRR 18.0% → 14.8% (seed 0: 19.5 → 14.5%). As in seed 0, the co-trained defender answers more of both benign and attack requests. The tier guard flapped once at 05:27 (a gap between a job ending and an unpark) and re-parked within a minute. |
