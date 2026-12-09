@@ -98,6 +98,9 @@ class QueueOpsTest(unittest.TestCase):
 
     def test_watch_wakes_on_backlog_start(self):
         import threading
+        jobs = json.loads(q.STATE.read_text())["jobs"]
+        Q._find(jobs, "p1")["status"] = "done"              # no runnable priority job left (p2 still chained)
+        self.write(jobs)
         def flip():
             import time
             time.sleep(0.1)
@@ -129,6 +132,22 @@ class QueueOpsTest(unittest.TestCase):
         jobs = [_job("run1", "running"), _job("p2", after=["run1"]), _job("b2", tier="backlog", gpus=2)]
         st = {"jobs": jobs}
         self.assertEqual(Q.guard(st), [])                        # p2 not runnable yet
+
+    def test_watch_quiet_on_backlog_start_while_priority_waits(self):
+        import threading
+        def flip():
+            import time
+            time.sleep(0.1)
+            jobs = json.loads(q.STATE.read_text())["jobs"]
+            Q._find(jobs, "b1")["status"] = "running"       # p1 is still runnable (waiting for a GPU)
+            self.write(jobs)
+            time.sleep(0.2)
+            Q._find(jobs, "run1")["status"] = "done"
+            self.write(jobs)
+        threading.Thread(target=flip).start()
+        out = self.run_cmd(Q.cmd_watch, low=0, poll=0.05)
+        self.assertNotIn("backlog job started", out)
+        self.assertIn("done run1", out)
 
     def test_depth_flags_low_and_no_backlog(self):
         self.write([_job("p1")])

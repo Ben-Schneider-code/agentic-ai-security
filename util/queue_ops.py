@@ -221,6 +221,8 @@ def cmd_watch(args) -> None:
         ended = {j["id"]: j["status"] for j in st["jobs"] if j["status"] in ("done", "failed", "blocked")}
         backlog_running = {j["id"] for j in st["jobs"] if j["status"] == "running" and _tier(j) == "backlog"}
         s = summary(st)
+        if s["runnable_priority"]:
+            backlog_running = set()   # backlog only fills GPUs a waiting priority job cannot use yet
         return ended, backlog_running, len(s["runnable_priority"]) + len(s["chained_priority"]), len(s["backlog"])
 
     ended0, blr0, n0, nb0 = snap()
