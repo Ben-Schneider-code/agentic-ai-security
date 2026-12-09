@@ -559,3 +559,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | f2s1_benign | done 09:28: non-refusal B0 80.5%, B_sft s1 79.3% → BRR 19.5% → 20.7% (+1.2 pp); correctness 96.1% → 94.6% [90.1, 97.2] (`benign_correctness_f2s1view-20261209.json`). train_p2lsft_s1 unparked 09:29. |
 
 **F2 seed-1 decision (2026-12-09 09:35): PASSES both clauses.** PVR −19.1 pp [−23.8, −14.7] (seed 0 −19.2); BRR +1.2 pp (limit +5). The supervised upper-bound reference replicates (n = 2). R0-chat transfer draws are still running (reported as is).
+| f2s1_chatr0_s0/s1 | verified: R0-chat × B_sft s1 0.0 / 1.0% (0.5%; seed 0 1.5%; × B0 14.6%). Transfer holds. All F2 seed-1 cells done. |
