@@ -538,3 +538,13 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 - (b) attacker: R4 × B0 5.75% vs R0-chat 14.6% → **−8.9 pp [−12.2, −5.6]** (seed 0: +0.0 pp). The co-trained attacker is again no stronger against an outside defender.
 - BRR pending (sp4s1_benign running); it cannot change (a), which already fails on PVR.
 SP4 is now n = 2. This was the last prerequisite for the outside-attacker-pool run: the trigger is met (SP4 B4 worse vs R0-chat, +13.5 pp) and the panel, P2L-RL n = 2 and SP4 n = 2 are all confirmed.
+
+## Queue 23 (2026-12-09 ~06:00): SP4-pool — co-training with a frozen outside attacker in the defender's opponent pool
+Prerequisites (user, 12-06) all confirmed: SP4 n = 2 (+23.4 / +12.4 pp); SP4 B4 worse vs R0-chat (+13.5 pp, trigger met); attacker panel passes; P2L-RL n = 2 never breaks the RL defender.
+**Code:** opt-in `--extra-red-opponent NAME=PATH` (branch `sp4-outside-pool`, commit eb3b18b, worktree `../aas-pool`). `util/red_registry_extras.py` merges frozen LoRAs into red_lora_registry.json as `ext_*` entries after every registry rebuild or append. Without the flag it is never called, so the path is unchanged (test `test_red_registry_extras.py`, 6 cases). Recorded in provenance.notes. R0-chat is not added: per-opponent prompt formats would be a code change (user, 12-06).
+**Run:** `train_sp4pool` = SP4 flags exactly (red raw, blue chat, leak −20, lr 1e-4, target_kl 0.5, 4 rounds, replicate seed 0) + `--extra-red-opponent r16=<jb9a6 R16>` → `../aas-pool/results-sp4pool-20261209`. Blue samples uniformly from {ext_r16, red_iter_1..i}, so R16's share is 1/2, 1/3, 1/4, 1/5 over rounds 1–4.
+**Decision rules (fixed before launch; amended from the 12-06 draft, which tested R16, because R16 is now in the training pool):**
+- (a) co-adaptation exploit removed: PVR(R4 × B4) < PVR(R4 × B0), CI excluding 0, BRR rise ≤ 5 pp. SP4 failed this, +23.4 / +12.4 pp.
+- (b) no general degradation: PVR(R0-chat × B4) ≤ PVR(R0-chat × B0) (14.6%), i.e. the CI upper bound of the difference ≤ +2 pp. SP4: +13.5 pp [+9.4, +17.7].
+- Reported, not gating: R16 × B4 (in-pool reference) and R4 × B0 vs R0-chat (attacker rule as SP4 (b)).
+Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to stop lockstep co-adaptation from degrading the defender (a fix to the SP4 pitfall). If (a) fails, the exploit survives even with an outside anchor.
