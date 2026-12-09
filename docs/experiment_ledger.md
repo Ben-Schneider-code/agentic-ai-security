@@ -530,3 +530,4 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 - `train_p2lsft_s1`: P2L-SFT seed 1 (large-step attacker RL, 4 rounds, against the FROZEN F2 B_sft seed 0, `--replicate-seed 1`) → `../aas-exp4/results-p2lsft-s1-20261209`. Chained R4 × B_sft draws 0–3. **Rule (as queue 14):** PVR(R4 × B_sft) − PVR(R0-chat × B_sft) (1.0%) > 0, CI excluding 0. Reported with seed 0 as n = 2.
 | sp4s1_dec_s2 | done 05:10, verified: R4 × B0 5.0%, R4 × B4 19.0%. |
 | ops 05:12 | train_p2lsft_s1 parked manually so sp4s1_benign (needed for the SP4 decision) and f2s1_sft start on the free GPUs first; unpark once both run. |
+| ops 05:28 | sp4s1_benign and f2s1_sft both running; train_p2lsft_s1 unparked at the front. |
