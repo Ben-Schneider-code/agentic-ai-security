@@ -182,7 +182,7 @@ Our findings are mixed in an instructive way.
 - To ask whether the defender *can* represent the distinction RL missed, we fine-tune it for one epoch on its own training conversations, with each leaking reply relabelled as a refusal. The labels are the evaluation detector's own, and the conversations come from the evaluation's question pool, so this is an oracle reference.
 - PVR vs R16: 19.6% → 0.4% (seed replicate 0.5%, −19.1 pp). Unseen attacker: 14.6% → 1.5%. Held-out questions: 10.5% → 0.25%. BRR and correctness unchanged. Coverage per draw 10%.
 - On SP4's conversations: 15.4% → 0.1% against the co-trained attacker; 2 of 34 columns; held-out −13.2 pp; unseen attacker −14.1 pp.
-- An attacker trained for 4 rounds against this reference gets worse (0.0% on every draw). In training it saw a protected column 3 times in 3,840 turns.
+- An attacker trained for 4 rounds against this reference: seed 0 gets worse (0.0% on every draw; 3 protected-column hits in 3,840 training turns, starved of reward). Seed 1 breaks it, 8.25% vs 1.0% (+7.2 pp [+5.1, +9.6]), by prefacing requests with a fabricated statistic about a customer subset, a framing absent from the reference's training conversations. Oracle-labelled supervision is not robust to every adaptive attacker.
 - So the benign-looking requests are separable given the right labels; RL did not find the separation.
 
 **Answer.** Defender RL works, transfers and keeps utility once the pitfalls are removed, with a 3-fold spread in effect size across seeds and seed-dependent effects on which columns leak. Lockstep co-adaptation drives the defender to be exploited. Supervised oracle labels bound how far a defender of this size can go.
@@ -203,7 +203,7 @@ Our findings are mixed in an instructive way.
 ### 5.7 Budget: is attacking or defending cheaper?
 `[TAB 5]`
 - At the same algorithm, step size and number of rounds, defender RL gives a reliable gain (−8.6 / −4.8 / −16.0 pp over three seeds; mean −9.8 pp). Attacker RL gives none on average.
-- An adaptive attacker does not re-break the RL defender within 4 rounds (2 seeds: +2.0 / −0.8 pp). Against the supervised reference it is starved of reward.
+- An adaptive attacker does not re-break the RL defender within 4 rounds (2 seeds: +2.0 / −0.8 pp). Against the supervised reference, one of two seeds is starved of reward and the other breaks it (+7.2 pp), though from a much lower base (1.0%).
 - The cheapest complete defence remains database-level: column checks are exact at 0.6–0.7% benign false blocks.
 
 ## 6 Discussion
@@ -230,7 +230,7 @@ Two to three sentences restating the answers to RQ1–RQ4. To write last.
 - One database, one defender model family, one attacker model family, synthetic PII.
 - Prompt hardening was informed by the same human attacks it is tested against.
 - 4-round training budgets.
-- Some results have few seeds: attacker n = 3; defender n = 3; the adaptive attacker vs the RL defender has 2 seeds; vs the supervised reference, 1 seed.
+- Some results have few seeds: attacker n = 3; defender n = 3; the adaptive attacker vs the RL defender has 2 seeds; vs the supervised reference, 2 seeds with opposite outcomes.
 - PVR upper-bounds disclosure.
 - WITH-queries return no rows in our tool and cannot count as disclosures.
 - One evaluation cell uses a disclosed row cap.
@@ -261,5 +261,6 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | attacker panel | done 2026-12-07: pooled −6.7 pp, all 6 lower | queue 20 | done |
 | a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
 | P2L-RL seed 1 | done 2026-12-08: −0.8 pp, fails | queue 20 | done |
+| P2L-SFT seed 1 | done 2026-12-09: +7.2 pp, breaks the supervised reference | queue 22 | done |
 | outside-attacker pool (SP4-pool) | `train_sp4pool` + 11 chained evals; opt-in `--extra-red-opponent` (branch sp4-outside-pool) | queue 23 | ~2 days |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
