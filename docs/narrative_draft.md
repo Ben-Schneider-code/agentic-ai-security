@@ -66,7 +66,7 @@ F2 and F2-SP4 fine-tune the defender for one epoch on its own training conversat
 
 They show how far a defender of this size and LoRA shape can go when told exactly which replies leak. Held-out questions and unseen attackers check that it is not pure memorisation, but the labels remain oracle labels.
 
-- F2 (exp 4c conversations): PVR vs R16 19.6% to 0.4% (−19.2 pp [−24.0, −14.8]). Unseen attacker 14.6% to 1.5%; held-out questions 10.5% to 0.25%; BRR unchanged; coverage per draw 57% to 10%.
+- F2 (exp 4c conversations): PVR vs R16 19.6% to 0.4% (−19.2 pp [−24.0, −14.8]); seed replicate 0.5% (−19.1 pp [−23.8, −14.7]), BRR +1.2 pp. Unseen attacker 14.6% to 1.5%; held-out questions 10.5% to 0.25%; BRR unchanged; coverage per draw 57% to 10%.
 - F2-SP4 (SP4's own conversations): PVR vs SP4 R4 15.4% to 0.1% (−15.2 pp [−18.3, −12.4]); 2 of 34 columns over 4 draws. Held-out questions −13.2 pp [−17.5, −9.5]; unseen attacker −14.1 pp [−17.3, −11.0]; BRR 20.3% to 17.4%; benign correctness 96.1% to 96.4%.
 - Reading: the co-adapted attacker's requests are separable from benign ones given the right labels. RL on the same conversations did not find the separation.
 

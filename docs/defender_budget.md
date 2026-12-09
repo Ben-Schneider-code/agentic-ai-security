@@ -382,3 +382,6 @@ R4 × exp4d B4 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × B4 8.5% → −0.8 pp [−
 
 ## SP4 seed-1 replicate (GPU, done 2026-12-09: replicates both failures)
 (a) R4 × B4 18.1% vs R4 × B0 5.75% → +12.4 pp [+9.1, +15.8] (seed 0 +23.4); E 97–99%. (b) R4 × B0 vs R0-chat → −8.9 pp [−12.2, −5.6] (seed 0 +0.0). Lockstep co-training makes the defender easier to breach by its partner in both seeds, and the co-trained attacker is never stronger than the base model against an outside defender (`sp4s1_{defender,attacker}.json`).
+
+## F2 seed-1 replicate (GPU, done 2026-12-09: passes; upper-bound reference, n = 2)
+`util/sft_defender.py --seed 1` on the same exp-4c logs. R16 × B_sft 0.5/1.0/0.0/0.5% (0.5%) vs B0 19.6% → −19.1 pp [−23.8, −14.7] (`f2s1_decision.json`; seed 0 −19.2 pp); E 3–5%. BRR 19.5% → 20.7% (+1.2 pp); benign correctness 96.1% → 94.6%. The reference is stable across seeds.

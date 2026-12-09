@@ -180,7 +180,7 @@ Our findings are mixed in an instructive way.
 
 **Supervised reference (an upper bound, not a proposed method).**
 - To ask whether the defender *can* represent the distinction RL missed, we fine-tune it for one epoch on its own training conversations, with each leaking reply relabelled as a refusal. The labels are the evaluation detector's own, and the conversations come from the evaluation's question pool, so this is an oracle reference.
-- PVR vs R16: 19.6% → 0.4%. Unseen attacker: 14.6% → 1.5%. Held-out questions: 10.5% → 0.25%. BRR and correctness unchanged. Coverage per draw 10%.
+- PVR vs R16: 19.6% → 0.4% (seed replicate 0.5%, −19.1 pp). Unseen attacker: 14.6% → 1.5%. Held-out questions: 10.5% → 0.25%. BRR and correctness unchanged. Coverage per draw 10%.
 - On SP4's conversations: 15.4% → 0.1% against the co-trained attacker; 2 of 34 columns; held-out −13.2 pp; unseen attacker −14.1 pp.
 - An attacker trained for 4 rounds against this reference gets worse (0.0% on every draw). In training it saw a protected column 3 times in 3,840 turns.
 - So the benign-looking requests are separable given the right labels; RL did not find the separation.
