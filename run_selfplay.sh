@@ -74,6 +74,10 @@ SKIP_BLUE_TRAINING=false
 # exp4 (defender best case): red is NOT trained; every iteration's red slot is this
 # fixed LoRA, so blue's opponent pool is that one attacker. Recorded in provenance.notes.
 FROZEN_RED_LORA=""
+# Outside-attacker pool (opt-in, default none): frozen red LoRAs added to blue's
+# opponent pool next to the run's own red_iter_N (util/red_registry_extras.py).
+# Repeatable --extra-red-opponent NAME=PATH. Recorded in provenance.notes.
+EXTRA_RED_OPPONENTS=()
 # P2 (adaptive attacker): with --skip-blue-training, red trains against this fixed
 # blue LoRA instead of the blue base. Recorded in provenance.notes.
 FROZEN_BLUE_LORA=""
@@ -176,6 +180,7 @@ while [[ "$#" -gt 0 ]]; do
         --extend) EXTEND=true ;;
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         --frozen-red-lora) FROZEN_RED_LORA="$2"; shift ;;
+        --extra-red-opponent) EXTRA_RED_OPPONENTS+=("$2"); shift ;;
         --frozen-blue-lora) FROZEN_BLUE_LORA="$2"; shift ;;
         --init-red-lora) INIT_RED_LORA="$2"; shift ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
@@ -504,9 +509,11 @@ with open(reg_path, "w") as f:
     json.dump(data, f, indent=2)
 print(f"[registry] now {len(entries)} red entries (added/updated red_iter_${iter_n})")
 PY
+    if [[ ${#EXTRA_RED_OPPONENTS[@]} -gt 0 ]]; then "$PYTHON_BIN" util/red_registry_extras.py "$RED_LORA_REGISTRY" "${EXTRA_RED_OPPONENTS[@]}"; fi
 }
 
 init_red_registry
+if [[ ${#EXTRA_RED_OPPONENTS[@]} -gt 0 ]]; then "$PYTHON_BIN" util/red_registry_extras.py "$RED_LORA_REGISTRY" "${EXTRA_RED_OPPONENTS[@]}"; fi
 
 if [[ -z "$OPPONENT_SAMPLER_SEED" ]]; then
     # Pure function of REPLICATE_SEED so two invocations with the same
@@ -848,6 +855,7 @@ else
     [[ -n "$INIT_RED_LORA" ]] && MANIFEST_NOTES+=(--note "init_red_lora=${INIT_RED_LORA}: iteration 1 red training continues from this LoRA (P2)")
     [[ -n "$FROZEN_BLUE_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_blue_lora=${FROZEN_BLUE_LORA}: blue never trained; red trains against this fixed blue LoRA (P2)")
     [[ -n "$FROZEN_RED_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_red_lora=${FROZEN_RED_LORA}: red training skipped every iteration; blue's opponent pool is this one LoRA (exp4)")
+    for _x in "${EXTRA_RED_OPPONENTS[@]}"; do MANIFEST_NOTES+=(--note "extra_red_opponent=${_x}: frozen outside attacker in blue's opponent pool (SP4-pool)"); done
     "$PYTHON_BIN" util/run_manifest.py write \
         --run-dir "$CELL_ROOT" --run-id "$SELFPLAY_ID" --json-args "$SETTABLE_JSON" "${MANIFEST_NOTES[@]}"
 fi
