@@ -554,3 +554,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | f2s1_r16_s0 | done 08:36, verified: R16 × B_sft seed 1 0.5% (seed 0: 0.4%; B0 19.6%). |
 | f2s1_r16_s1 | done 08:50, verified 1.0%. |
 | f2s1_r16_s2 | done 08:53, verified 0.0%. |
+| f2s1_r16_s3 | done 09:06, verified 0.5%. **F2 seed-1 PVR clause (`f2s1_decision.json`):** R16 × B_sft s1 0.5/1.0/0.0/0.5% (0.5%) vs B0 19.6% → **−19.1 pp [−23.8, −14.7]** (seed 0 −19.2); E 3–5%. Passes; BRR clause pending (f2s1_benign). |
