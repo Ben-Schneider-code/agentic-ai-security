@@ -213,7 +213,7 @@ Our findings are mixed in an instructive way.
   - opponent pools with frozen outside attackers;
   - league-style exploiters against one deployed defender;
   - output-grounded signals.
-  `[PENDING: outside-attacker pool, only if queue-19 trigger fires]`
+  `[PENDING: SP4-pool, queue 23 — frozen R16 in the defender's opponent pool]`
 - **Why defender RL helps but co-training hurts.** The defender learns a request-level boundary. It holds while attacks stay recognisable (frozen attacker) and fails once the attacker optimises against it.
 
 ## 7 Related Work `[CITE: survey needed]`
@@ -261,5 +261,5 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | attacker panel | done 2026-12-07: pooled −6.7 pp, all 6 lower | queue 20 | done |
 | a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
 | P2L-RL seed 1 | done 2026-12-08: −0.8 pp, fails | queue 20 | done |
-| outside-attacker pool | only if the SP4-B4 trigger fires; needs one opt-in flag | queue 19 candidate | ~1 week if triggered |
+| outside-attacker pool (SP4-pool) | `train_sp4pool` + 11 chained evals; opt-in `--extra-red-opponent` (branch sp4-outside-pool) | queue 23 | ~2 days |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
