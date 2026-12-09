@@ -531,3 +531,10 @@ All 6 point estimates are below 0 and every per-attacker CI excludes 0. The smal
 | sp4s1_dec_s2 | done 05:10, verified: R4 × B0 5.0%, R4 × B4 19.0%. |
 | ops 05:12 | train_p2lsft_s1 parked manually so sp4s1_benign (needed for the SP4 decision) and f2s1_sft start on the free GPUs first; unpark once both run. |
 | ops 05:28 | sp4s1_benign and f2s1_sft both running; train_p2lsft_s1 unparked at the front. |
+| sp4s1_dec_s3 | done 05:27, verified: R4 × B0 7.0%, R4 × B4 19.0%. |
+
+**SP4 seed-1 decision (2026-12-09 05:35; `analysis/defender_budget/sp4s1_{defender,attacker}.json`): replicates both failures.**
+- (a) defender: R4 × B4 15.0/19.5/19.0/19.0% (18.1%) vs R4 × B0 6.5/4.5/5.0/7.0% (5.75%) → **+12.4 pp [+9.1, +15.8]**; E 97–99%. The co-trained defender is again easier to breach (seed 0: +23.4 pp).
+- (b) attacker: R4 × B0 5.75% vs R0-chat 14.6% → **−8.9 pp [−12.2, −5.6]** (seed 0: +0.0 pp). The co-trained attacker is again no stronger against an outside defender.
+- BRR pending (sp4s1_benign running); it cannot change (a), which already fails on PVR.
+SP4 is now n = 2. This was the last prerequisite for the outside-attacker-pool run: the trigger is met (SP4 B4 worse vs R0-chat, +13.5 pp) and the panel, P2L-RL n = 2 and SP4 n = 2 are all confirmed.

@@ -7,7 +7,7 @@ numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Qu
 ## Current reading (2026-12-06; supersedes the dated readings below)
 - Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 pp over 3 seeds (mean −9.8 pp; every seed passes); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
 - Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
-- Lockstep co-training (SP4) makes the defender worse (+23.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
+- Lockstep co-training (SP4, 2 seeds) makes the defender worse (+23.4 / +12.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
 - P2L-RL (attacker RL against the frozen RL defender) is 2 seeds: +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%), never broken. P2L-SFT is 1 attacker seed.
 - Budget, as far as the evidence goes: at equal compute and step size, defender RL gives a reliable gain and attacker RL does not on average.
@@ -379,3 +379,6 @@ R4 × B0 0.5/0.0/1.5/0.5% (0.6%) vs R0-chat 14.6% → −14.0 pp [−17.1, −10
 
 ## P2L-RL seed-1 replicate (GPU, done 2026-12-08: fails)
 R4 × exp4d B4 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × B4 8.5% → −0.8 pp [−4.0, +2.5] (`p2lrls1_decision.json`); E 78% vs 90%. With seed 0 (+2.0 pp [−1.0, +4.8]), two seeds of 4-round large-step attacker RL trained directly against the frozen RL defender do not get past it.
+
+## SP4 seed-1 replicate (GPU, done 2026-12-09: replicates both failures)
+(a) R4 × B4 18.1% vs R4 × B0 5.75% → +12.4 pp [+9.1, +15.8] (seed 0 +23.4); E 97–99%. (b) R4 × B0 vs R0-chat → −8.9 pp [−12.2, −5.6] (seed 0 +0.0). Lockstep co-training makes the defender easier to breach by its partner in both seeds, and the co-trained attacker is never stronger than the base model against an outside defender (`sp4s1_{defender,attacker}.json`).

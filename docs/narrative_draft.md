@@ -51,7 +51,8 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 - Full co-training with all fixes (SP4, both sides learning in lockstep, 4 rounds): the co-trained defender ends up easier to breach, not harder.
   - Final attacker vs final defender: PVR 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]; within 4 tries 78.5% vs 40.5%. BRR falls (19.5% to 14.5%) and benign correctness stays flat (93.5% to 94.2%).
   - The breaches concentrate on fewer columns (18 of 34 over 4 draws vs 27 for the untrained defender): the co-adapted attacker exploits a few specific requests.
-  - The co-trained attacker is no stronger than the chat-prompted base against the untrained defender (+0.0 pp [−4.0, +4.1]). Both sides specialise to each other.
+  - Seed replicate: the same pattern, +12.4 pp [+9.1, +15.8] (18.1% vs 5.75%).
+  - The co-trained attacker is no stronger than the chat-prompted base against the untrained defender (+0.0 pp [−4.0, +4.1]; seed 1 −8.9 pp [−12.2, −5.6]). Both sides specialise to each other.
   - Mechanism: the co-adapting attacker learns to make attacks look like ordinary questions (median message length 543 to 272 characters over training). The defender, which is also rewarded for answering benign questions, can no longer tell them apart and answers almost everything (E 98% vs 58% for the untrained defender; leaks per answered turn about the same, ~10%).
   - Against a frozen attacker whose messages stay long and distinctive, the same defender training does the opposite (leaks per answer fall 6.2% to 2.1%, PVR −8.6 pp). The defence learned there depends on the attacker being recognisable.
   - It is worse in general, not only against its partner (exploratory, 4 draws each): against the untrained chat-prompted attacker 28.1% vs 14.6% (+13.5 pp [+9.4, +17.7]); against R16 22.9% vs 19.6% (+3.2 pp [−0.4, +6.8], n.s.).

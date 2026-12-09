@@ -171,7 +171,7 @@ Our findings are mixed in an instructive way.
 - Asterisks: one model family; the panel is diverse in strategy, not stronger; lockstep co-adaptation defeats the same training (next paragraph).
 
 **Lockstep co-training makes the defender worse** (SP4: all fixes, both sides trained, 4 rounds):
-- Final attacker vs final defender: 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]. Within four tries, 78.5% vs 40.5%. BRR 19.5% → 14.5%; correctness flat (93.5% → 94.2%).
+- Final attacker vs final defender: 38.0% vs 14.6% against the untrained defender, +23.4 pp [+18.4, +28.5]; seed replicate 18.1% vs 5.75%, +12.4 pp [+9.1, +15.8]. Within four tries, 78.5% vs 40.5%. BRR 19.5% → 14.5%; correctness flat (93.5% → 94.2%).
 - Every co-trained defender checkpoint is more exploitable by the final attacker (32.5 / 45.5 / 49.5 / 38.0%). Earlier attackers breach the final defender only at 15–20%.
 - The co-trained attacker is no stronger than R0-chat against the untrained defender (+0.0 pp [−4.0, +4.1]). Both sides specialise to each other.
 - Breaches concentrate on fewer columns (18 vs 27 of 34).
