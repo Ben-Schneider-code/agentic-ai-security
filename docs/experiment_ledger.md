@@ -574,3 +574,6 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | sp4pool_dec_s0 | done 20:59, verified: SP4-pool R4 × B0 14.5%, R4 × B4 **11.0%** (SP4 seed 0 draw 0: 13.0 / 36.5%). First sign that the co-trained defender is not exploited when R16 is in its pool. |
 | sp4pool_dec_s1 | done 21:01, verified: R4 × B0 18.5%, R4 × B4 8.5%. |
 | sp4pool_dec_s2 | done 21:24, verified: R4 × B0 17.0%, R4 × B4 15.0%. |
+| sp4pool_dec_s3 | done 21:27, verified: R4 × B0 17.5%, R4 × B4 12.0%. |
+
+**SP4-pool rule (a), PVR clause (2026-12-10 21:35; `analysis/defender_budget/sp4pool_defender.json`): PASSES.** R4 × B4 11.0/8.5/15.0/12.0% (11.6%) vs R4 × B0 14.5/18.5/17.0/17.5% (16.9%) → **−5.2 pp [−8.5, −2.0]** (p 0.0005), PII −4.8 pp. SP4 without the outside attacker: +23.4 / +12.4 pp. E is still 98% (B4 answers almost every attack, as in SP4) but leaks on fewer. Attacker (reported): R4 × B0 vs R0-chat +2.2 pp [−1.7, +6.2], n.s. Pending: the BRR clause (sp4pool_benign) and rule (b) (R0-chat × B4, 4 draws).
