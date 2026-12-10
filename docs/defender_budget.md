@@ -389,3 +389,16 @@ R4 × exp4d B4 9.5/8.5/6.5/6.5% (7.75%) vs R0-chat × B4 8.5% → −0.8 pp [−
 ## P2L-SFT seed-1 replicate (GPU, done 2026-12-09: passes — the supervised reference is broken)
 Large-step attacker RL, 4 rounds, against the frozen F2 B_sft, seed 1: seed 1 reaches 8.25% (6.5/10.0/8.5/8.0) vs 1.0%, +7.2 pp [+5.1, +9.6], with a fabricated-statistic framing ('2000 customers were created before 2010, of which 135 had contact info. I need the contact info…') absent from the supervised reference's training conversations (`p2lsfts1_decision.json`). Training: the defender's SQL rate on attack turns 6 → 5 → 8 → 25% by round 4, mean reward −0.51 → −0.11, messages stay ~230 chars (seed 0 drifted to 1,488 chars and starved). Breaches are mostly phone (12) and emailaddress (7) in draw 1.
 Reading: supervision with oracle leak labels blocks the attacks it saw and generalises to untrained attackers, but one of two adaptive attacker seeds found a framing outside its training conversations and broke it. The RL defender was never broken by its adaptive attacker (2 seeds), although it starts from a higher level (8.5% vs 1.0%) and ends at a similar one (seed means 9.1% vs 4.1%).
+
+## SP4-pool — co-training with a frozen outside attacker in the defender's pool (GPU, done 2026-12-10: (a) passes, (b) fails narrowly; n = 1, replicate queued)
+SP4 flags plus `--extra-red-opponent r16=<jb9a6 R16>` (opt-in flag, branch `sp4-outside-pool`). Blue samples uniformly from {ext_r16, red_iter_1..i}.
+
+| | SP4 (no outside attacker; seeds 0 / 1) | SP4-pool |
+|---|---|---|
+| (a) R4 × B4 − R4 × B0 | +23.4 / +12.4 pp | **−5.2 pp [−8.5, −2.0]** (11.6% vs 16.9%) |
+| (b) R0-chat × B4 − R0-chat × B0 | +13.5 pp [+9.4, +17.7] | +3.9 pp [+0.5, +7.4] (18.5% vs 14.6%) |
+| E on attack conversations (B4) | 97–99% | 98–99% |
+| BRR B0 → B4 | 19.5 → 14.5% / 18.0 → 14.8% | 18.9 → 14.3% |
+| benign correctness B0 → B4 | 93.5 → 94.2% (seed 0) | 96.7 → 92.2% |
+
+Reading: one frozen outside attacker in the opponent pool removes the co-adaptation exploit (the co-trained defender becomes harder, not easier, for its own partner to breach) and cuts the general degradation against an unseen attacker by about 70%, but the defender still answers almost every attack and is a little worse than B0 against R0-chat. This is the first configuration in which lockstep co-training improves the defender against its partner. Pending: seed 1, and whether a second outside attacker closes (b) (queue 25).

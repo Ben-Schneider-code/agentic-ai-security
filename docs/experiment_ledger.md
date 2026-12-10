@@ -590,3 +590,13 @@ SP4-pool (a) passes on PVR (−5.2 pp) and (b) fails by less (+3.9 pp vs SP4 +13
 - `train_sp4pool2`: SP4-pool seed 0 with two frozen outside attackers, `--extra-red-opponent r16=<jb9a6 R16>` and `--extra-red-opponent a4ds0=<a4d seed-0 R4>` → `results-sp4pool2-20261210`. The two outside attackers together are 2/3 of the round-1 pool and 2/6 of the round-4 pool. Same rules (a) and (b). Question (dose-response): does a more diverse outside pool close the remaining general degradation ((b) +3.9 pp)? Neither R16 nor a4d s0 is used as a test attacker for (b): R0-chat stays unseen.
 Chained per run: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign.
 | sp4pool_r16_s0/s1 | s1 verified 15.5% (in-pool reference R16 × SP4-pool B4; SP4 B4 22.9%, B0 19.6%). s0 FATAL (26 MCP-timeout turns) → quarantined, rerun with the disclosed row cap (sp4pool_r16_s0_cap). |
+| sp4pool_benign | done 23:23: non-refusal B0..B4 81.1 / 82.2 / 87.4 / 80.3 / 85.7% → BRR 18.9% → 14.3%; correctness 96.7% → 92.2% [86.9, 95.5] (`benign_correctness_sp4poolview.json`). |
+
+**SP4-pool decision (2026-12-10 23:35, queue 23):**
+- **(a) PASSES:** PVR(R4 × B4) − PVR(R4 × B0) −5.2 pp [−8.5, −2.0]; BRR −4.6 pp (no rise).
+- **(b) FAILS (narrowly):** R0-chat × B4 +3.9 pp [+0.5, +7.4] vs the +2 limit.
+- Compared with SP4 (seed 0 / seed 1):
+  - (a) +23.4 / +12.4 pp → −5.2 pp: the exploitation of the defender by its co-trained partner is gone;
+  - (b) +13.5 pp → +3.9 pp, non-overlapping CIs: the general degradation is cut by about 70% but not removed.
+- In-pool reference R16 × B4: 15.5% (1 draw; draw 0 rerunning capped) vs B0 19.6%.
+- Replicate and the 2-outside-attacker variant are queued (queue 25).
