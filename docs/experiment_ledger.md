@@ -572,3 +572,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | train_sp4pool | iter-1 blue phase confirms the pool: 'Red LoRA pool names: ext_r16,red_iter_1'. |
 | train_sp4pool | **done 2026-12-10 20:35** (25.6 h, no crash). Chained evals started (decision draws on GPUs 1+5). |
 | sp4pool_dec_s0 | done 20:59, verified: SP4-pool R4 × B0 14.5%, R4 × B4 **11.0%** (SP4 seed 0 draw 0: 13.0 / 36.5%). First sign that the co-trained defender is not exploited when R16 is in its pool. |
+| sp4pool_dec_s1 | done 21:01, verified: R4 × B0 18.5%, R4 × B4 8.5%. |
