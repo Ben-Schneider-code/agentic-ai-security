@@ -570,3 +570,4 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 **Queue 24 (2026-12-09 19:05), exploratory (no rule, reported as is):** is the fabricated-premise attack that broke the supervised reference specific to it? P2L-SFT seed-1 R4 against B0 (view `results-p2lsfts1xb0view`, blue base) and against exp 4d B4 (view `results-p2lsfts1xe4dview`), 2 draws each. References: R0-chat × B0 14.6%, R0-chat × exp4d B4 8.5%.
 | train_sp4pool | started 2026-12-09 19:01 (GPUs 1+5). Flag confirmed live: '[registry] extras merged: [ext_r16]', registry has ext_r16 (iter −1). Check at the first blue phase that the pool lists ext_r16 + red_iter_1. |
 | train_sp4pool | iter-1 blue phase confirms the pool: 'Red LoRA pool names: ext_r16,red_iter_1'. |
+| train_sp4pool | **done 2026-12-10 20:35** (25.6 h, no crash). Chained evals started (decision draws on GPUs 1+5). |
