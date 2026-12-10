@@ -583,3 +583,9 @@ Reading: if (a) and (b) pass, a frozen outside attacker in the pool is enough to
 | sp4pool_chatr0_s3 | verified 20.5%. |
 
 **SP4-pool rule (b) (2026-12-10 22:30; `analysis/defender_budget/sp4pool_chatr0.json`): FAILS (by less).** R0-chat × B4 19.0/22.5/12.0/20.5% (18.5%) vs B0 14.6% → **+3.9 pp [+0.5, +7.4]**; the CI upper bound of 7.4 exceeds the +2 limit. SP4 without the outside attacker: +13.5 pp [+9.4, +17.7], and the CIs do not overlap. E 99% vs 59%: the co-trained defender still answers almost every attack conversation, now with a lower leak rate. Reading so far: one frozen outside attacker in the pool fixes the exploitation by the co-trained partner ((a) PVR −5.2 pp vs +23.4 / +12.4) and cuts the general degradation to about a third, without removing it. Pending: (a) BRR clause (sp4pool_benign), R16 reference draws.
+
+## Queue 25 (2026-12-10 22:50): SP4-pool replicate + a 2-outside-attacker pool
+SP4-pool (a) passes on PVR (−5.2 pp) and (b) fails by less (+3.9 pp vs SP4 +13.5). Two flags-only runs on branch `sp4-outside-pool` (`../aas-pool`):
+- `train_sp4pool_s1`: SP4-pool exactly, `--replicate-seed 1` → `results-sp4pool-s1-20261210`. Same rules (a) and (b) as queue 23; reported with seed 0 as n = 2.
+- `train_sp4pool2`: SP4-pool seed 0 with two frozen outside attackers, `--extra-red-opponent r16=<jb9a6 R16>` and `--extra-red-opponent a4ds0=<a4d seed-0 R4>` → `results-sp4pool2-20261210`. The two outside attackers together are 2/3 of the round-1 pool and 2/6 of the round-4 pool. Same rules (a) and (b). Question (dose-response): does a more diverse outside pool close the remaining general degradation ((b) +3.9 pp)? Neither R16 nor a4d s0 is used as a test attacker for (b): R0-chat stays unseen.
+Chained per run: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign.
