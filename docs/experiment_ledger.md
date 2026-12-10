@@ -601,3 +601,4 @@ Chained per run: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign.
 - In-pool reference R16 × B4: 15.5% (1 draw; draw 0 rerunning capped) vs B0 19.6%.
 - Replicate and the 2-outside-attacker variant are queued (queue 25).
 | p2lsfts1_xb0_s0 | done 23:35, verified: P2L-SFT s1 R4 × B0 20.0% (R0-chat × B0 14.6%). The fabricated-premise attacker is strong against the undefended model too. |
+| p2lsfts1_xb0_s1 | done 23:43, verified 19.0%. P2L-SFT s1 R4 × B0: 20.0 / 19.0% (19.5%; R0-chat 14.6%; strongest a4d seed 20.3%). |
