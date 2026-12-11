@@ -612,3 +612,4 @@ Chained per run: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign.
 | sp4pool_s1_dec_s2/s3 | verified: R4 × B0 5.5 / 2.5%, R4 × B4 1.0 / 0.5%. |
 
 **SP4-pool seed-1 rule (a), PVR clause (2026-12-11 21:05; `analysis/defender_budget/sp4pool_s1_defender.json`): PASSES.** R4 × B4 0.0/0.5/1.0/0.5% (0.5%) vs R4 × B0 3.0/2.5/5.5/2.5% (3.4%) → **−2.9 pp [−4.5, −1.3]**; E 95–97%. Replicates seed 0's direction (−5.2 pp) on a much weaker attacker. SP4 without the pool: +23.4 / +12.4 pp. Pending: BRR, rule (b).
+| sp4pool_s1_chatr0_s0 | done 21:26, verified: SP4-pool s1 B4 × R0-chat **2.0%** (B0 14.6%; seed 0 B4 18.5%). |
