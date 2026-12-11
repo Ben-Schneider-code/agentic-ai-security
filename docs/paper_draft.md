@@ -213,7 +213,7 @@ Our findings are mixed in an instructive way.
   - opponent pools with frozen outside attackers;
   - league-style exploiters against one deployed defender;
   - output-grounded signals.
-  Tested (SP4-pool, n = 1, replicate `[PENDING: queue 25]`): one frozen outside attacker in the defender's opponent pool removes the exploit (R4 × B4 −5.2 pp [−8.5, −2.0] vs +23.4 / +12.4 pp without it) and cuts the general degradation against an unseen attacker from +13.5 to +3.9 pp [+0.5, +7.4]. `[PENDING: 2-outside-attacker pool, queue 25]`
+  Tested (SP4-pool, 2 seeds): one frozen outside attacker in the defender's opponent pool removes the exploit in both seeds (R4 × B4 −5.2 pp [−8.5, −2.0] and −2.9 pp [−4.5, −1.3], vs +23.4 / +12.4 pp without it), with no BRR rise. Against an unseen attacker it is seed-dependent: +3.9 pp [+0.5, +7.4] and −12.8 pp [−15.9, −9.7] (seed mean 10.2% vs 14.6% for the untrained defender; SP4's co-trained defender 28.1%). `[PENDING: 2-outside-attacker pool, queue 25]`
 - **Why defender RL helps but co-training hurts.** The defender learns a request-level boundary. It holds while attacks stay recognisable (frozen attacker) and fails once the attacker optimises against it.
 
 ## 7 Related Work `[CITE: survey needed]`
@@ -263,5 +263,6 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | P2L-RL seed 1 | done 2026-12-08: −0.8 pp, fails | queue 20 | done |
 | P2L-SFT seed 1 | done 2026-12-09: +7.2 pp, breaks the supervised reference | queue 22 | done |
 | outside-attacker pool (SP4-pool) | done 2026-12-10: (a) −5.2 pp passes, (b) +3.9 pp fails narrowly | queue 23 | done |
-| SP4-pool seed 1 + 2-outside pool | `train_sp4pool_s1`, `train_sp4pool2` + chained evals | queue 25 | ~3 days |
+| SP4-pool seed 1 | done 2026-12-11: both rules pass | queue 25 | done |
+| 2-outside pool (SP4-pool2) | `train_sp4pool2` (running) + chained evals | queue 25 | ~1.5 days |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
