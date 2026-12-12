@@ -626,3 +626,7 @@ Chained per run: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign.
 - (a) passes in both seeds (−5.2 / −2.9 pp; SP4 without the outside attacker +23.4 / +12.4 pp). The co-adaptation exploit is removed, replicated.
 - (b) is seed-dependent: seed 0 +3.9 pp [+0.5, +7.4] (narrow fail), seed 1 −12.8 pp (pass). Seed means R0-chat × B4 10.2% vs B0 14.6% (SP4: 28.1%).
 - BRR does not rise in either seed; benign correctness 92–97%.
+| train_sp4pool2 | **done 2026-12-12 19:29** (21.1 h). 9 chained evals started. |
+
+## Queue 26 (2026-12-12 19:35): SP4-pool seed 2 (n = 3)
+SP4-pool (a) replicates (−5.2 / −2.9 pp), but (b) splits (+3.9 / −12.8 pp). `train_sp4pool_s2`: SP4-pool exactly (one outside attacker, R16), `--replicate-seed 2` → `../aas-pool/results-sp4pool-s2-20261212`. Same rules (a) and (b) as queue 23; the paper reports the 3-seed mean and per-seed results. Chained: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign. Fits before the 2026-12-20 freeze (~26 h + ~2 h evals).
