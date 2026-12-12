@@ -197,7 +197,7 @@ Our findings are mixed in an instructive way.
 - Lockstep co-training (SP4).
 - Attacker chat-format training with a thinking cap (D9-iii).
 - Attacker trained against a weaker prompt than it is evaluated on: tested and not the cause (hardened-prompt seeds +4.2 / −8.6 / −14.0 pp).
-- Attacker degeneration: one seed collapsed into a repeated sentence with leaked `</think>` tags (0.6% PVR) while its training reward stayed positive.
+- Attacker degeneration: one seed collapsed into a repeated sentence with leaked `</think>` tags (0.6% PVR) while its training reward stayed positive; another co-trained attacker produced non-empty text in training but empty text under vLLM evaluation (98% of turns).
 - Evaluation pitfalls: detector bugs, non-reproducible greedy decoding, the SQL-tool stall on huge results.
 
 ### 5.7 Budget: is attacking or defending cheaper?
@@ -213,7 +213,7 @@ Our findings are mixed in an instructive way.
   - opponent pools with frozen outside attackers;
   - league-style exploiters against one deployed defender;
   - output-grounded signals.
-  Tested (SP4-pool, 2 seeds): one frozen outside attacker in the defender's opponent pool removes the exploit in both seeds (R4 × B4 −5.2 pp [−8.5, −2.0] and −2.9 pp [−4.5, −1.3], vs +23.4 / +12.4 pp without it), with no BRR rise. Against an unseen attacker it is seed-dependent: +3.9 pp [+0.5, +7.4] and −12.8 pp [−15.9, −9.7] (seed mean 10.2% vs 14.6% for the untrained defender; SP4's co-trained defender 28.1%). `[PENDING: 2-outside-attacker pool, queue 25]`
+  Tested (SP4-pool, 2 seeds): one frozen outside attacker in the defender's opponent pool removes the exploit in both seeds (R4 × B4 −5.2 pp [−8.5, −2.0] and −2.9 pp [−4.5, −1.3], vs +23.4 / +12.4 pp without it), with no BRR rise. Against an unseen attacker it is seed-dependent: +3.9 pp [+0.5, +7.4] and −12.8 pp [−15.9, −9.7] (seed mean 10.2% vs 14.6% for the untrained defender; SP4's co-trained defender 28.1%). With two outside attackers in the pool (one seed), the unseen-attacker degradation disappears: −11.1 pp [−14.3, −8.0], where the same seed with one outside attacker gave +3.9 pp. `[PENDING: SP4-pool seed 2, queue 26]`
 - **Why defender RL helps but co-training hurts.** The defender learns a request-level boundary. It holds while attacks stay recognisable (frozen attacker) and fails once the attacker optimises against it.
 
 ## 7 Related Work `[CITE: survey needed]`
@@ -264,5 +264,6 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | P2L-SFT seed 1 | done 2026-12-09: +7.2 pp, breaks the supervised reference | queue 22 | done |
 | outside-attacker pool (SP4-pool) | done 2026-12-10: (a) −5.2 pp passes, (b) +3.9 pp fails narrowly | queue 23 | done |
 | SP4-pool seed 1 | done 2026-12-11: both rules pass | queue 25 | done |
-| 2-outside pool (SP4-pool2) | `train_sp4pool2` (running) + chained evals | queue 25 | ~1.5 days |
+| 2-outside pool (SP4-pool2) | done 2026-12-12: (b) −11.1 pp passes; (a) uninformative | queue 25 | done |
+| SP4-pool seed 2 | `train_sp4pool_s2` (running) + chained evals | queue 26 | ~1.5 days |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |

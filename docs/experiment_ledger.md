@@ -638,3 +638,10 @@ SP4-pool (a) replicates (−5.2 / −2.9 pp), but (b) splits (+3.9 / −12.8 pp)
 | sp4pool2_chatr0_s2/s3 | verified 2.0 / 6.5%. |
 
 **SP4-pool2 rule (b) (2026-12-12 21:20; `analysis/defender_budget/sp4pool2_chatr0.json`): PASSES.** R0-chat × B4 2.5/3.0/2.0/6.5% (3.5%) vs B0 14.6% → **−11.1 pp [−14.3, −8.0]**; E 89–95% (it answers with SQL, it does not refuse). With two outside attackers in the pool (seed 0), the general degradation that SP4-pool seed 0 still showed (+3.9 pp) is gone. Rule (a) is uninformative for this run (degenerate attacker at eval, see above). BRR pending (sp4pool2_benign running).
+| sp4pool2_benign | done 21:32: non-refusal B0..B4 79.7 / 81.5 / 83.7 / 82.7 / 84.8% → BRR 20.3% → 15.2%; correctness 96.1% → 92.2% (`benign_correctness_sp4pool2view.json`). train_sp4pool_s2 started 21:32 (order guard released it automatically). |
+
+**SP4-pool2 decision (2026-12-12 21:40, queue 25):**
+- (b) **PASSES**, −11.1 pp [−14.3, −8.0] (same-seed SP4-pool: +3.9 pp).
+- (a) **uninformative**: the co-trained attacker emits empty text at eval (train/eval generation mismatch), so R4 × B4 vs R4 × B0 is 0.0 vs 0.1%.
+- BRR −5.1 pp.
+Reading: a second outside attacker removes the residual general degradation on this seed, n = 1. Together with SP4-pool's seed split, (b) holds in 2 of 3 outside-pool runs.

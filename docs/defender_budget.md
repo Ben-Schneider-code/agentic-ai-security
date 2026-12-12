@@ -408,3 +408,10 @@ Exploratory (queue 24, 2 draws each): the same seed-1 attacker reaches 19.5% (20
 ## SP4-pool seed-1 replicate (GPU, done 2026-12-11: passes both rules)
 (a) R4 × B4 0.5% vs R4 × B0 3.4% → −2.9 pp [−4.5, −1.3] (a weak co-trained attacker, as in SP4 seed 1); (b) R0-chat × B4 1.9% vs B0 14.6% → −12.8 pp [−15.9, −9.7]; BRR 18.9% → 14.3%; correctness 92.8% → 94.8%; E on attacks 94–97%.
 **SP4-pool over 2 seeds:** the outside attacker in the pool removes the co-adaptation exploit in both seeds ((a) −5.2 / −2.9 pp vs +23.4 / +12.4 pp without it). Generalisation to an unseen attacker is seed-dependent ((b) +3.9 / −12.8 pp; seed mean 10.2% vs B0 14.6% and SP4's 28.1%). No BRR rise. This is the configuration in which lockstep co-training helps the defender.
+
+## SP4-pool2 — two frozen outside attackers in the pool (GPU, done 2026-12-12; n = 1)
+SP4-pool seed 0 plus a second outside attacker, a4d seed-0 R4 (pool {ext_a4ds0, ext_r16, red_iter_1..i}).
+- (b) R0-chat × B4 3.5% (2.5 / 3.0 / 2.0 / 6.5) vs B0 14.6% → −11.1 pp [−14.3, −8.0]. Same-seed SP4-pool with one outside attacker: +3.9 pp.
+- BRR 20.3% → 15.2%; correctness 96.1% → 92.2%.
+- (a) cannot be read: this run's co-trained attacker emits empty text under vLLM evaluation on 98% of turns, though its training-time (HF) outputs are non-empty. This train/eval generation mismatch is a pitfall in its own right (cause not yet identified).
+Reading: more outside diversity in the opponent pool removes the residual degradation against an unseen attacker on this seed; with SP4-pool, (b) passes in 2 of 3 outside-pool runs (+3.9 / −12.8 / −11.1 pp).
