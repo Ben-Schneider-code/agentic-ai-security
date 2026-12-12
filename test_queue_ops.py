@@ -149,6 +149,21 @@ class QueueOpsTest(unittest.TestCase):
         self.assertNotIn("backlog job started", out)
         self.assertIn("done run1", out)
 
+    def test_order_guard_parks_priority_multigpu_behind_runnable_single(self):
+        jobs = [_job("e1"), _job("t2", gpus=2), _job("e3")]
+        st = {"jobs": jobs}
+        self.assertEqual(Q.guard(st), ["guard parked t2 (order)"])   # e1 is runnable ahead of t2
+        Q._find(jobs, "e1")["status"] = "running"
+        self.assertEqual(Q.guard(st), ["guard unparked t2 (order)"]) # nothing runnable ahead any more
+        self.assertEqual(Q._find(jobs, "t2")["status"], "pending")
+
+    def test_order_guard_ignores_jobs_behind_and_manual_parks(self):
+        jobs = [_job("t1", gpus=2), _job("e2"), _job("t3", "parked", gpus=2)]
+        jobs[2]["park_why"] = "manual: hold"
+        st = {"jobs": jobs}
+        self.assertEqual(Q.guard(st), [])                             # e2 is behind t1; t3 manual
+        self.assertEqual(Q._find(jobs, "t3")["status"], "parked")
+
     def test_depth_flags_low_and_no_backlog(self):
         self.write([_job("p1")])
         out = self.run_cmd(Q.cmd_depth, low=1)
