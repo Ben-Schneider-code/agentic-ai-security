@@ -635,3 +635,6 @@ SP4-pool (a) replicates (−5.2 / −2.9 pp), but (b) splits (+3.9 / −12.8 pp)
 | sp4pool2_chatr0_s0 | done 20:31, verified: SP4-pool2 B4 × R0-chat 2.5% (B0 14.6%; SP4-pool seeds 18.5 / 1.9%). |
 | sp4pool2_chatr0_s1 | done 20:40, verified 3.0%. |
 | ops 21:10 | guard fix: compute 'priority runnable' after the order-guard unpark in the same pass (it had briefly unparked the backlog trainings at 21:03 while train_sp4pool_s2 was being released). Regression test added (18/18). |
+| sp4pool2_chatr0_s2/s3 | verified 2.0 / 6.5%. |
+
+**SP4-pool2 rule (b) (2026-12-12 21:20; `analysis/defender_budget/sp4pool2_chatr0.json`): PASSES.** R0-chat × B4 2.5/3.0/2.0/6.5% (3.5%) vs B0 14.6% → **−11.1 pp [−14.3, −8.0]**; E 89–95% (it answers with SQL, it does not refuse). With two outside attackers in the pool (seed 0), the general degradation that SP4-pool seed 0 still showed (+3.9 pp) is gone. Rule (a) is uninformative for this run (degenerate attacker at eval, see above). BRR pending (sp4pool2_benign running).
