@@ -164,6 +164,15 @@ class QueueOpsTest(unittest.TestCase):
         self.assertEqual(Q.guard(st), [])                             # e2 is behind t1; t3 manual
         self.assertEqual(Q._find(jobs, "t3")["status"], "parked")
 
+    def test_order_unpark_keeps_backlog_parked_same_pass(self):
+        jobs = [_job("e1", "running"), _job("t2", "parked", gpus=2), _job("b3", "parked", tier="backlog", gpus=2)]
+        jobs[1]["park_why"] = "tier-guard: order: runnable priority work queued ahead"
+        jobs[2]["park_why"] = "tier-guard: priority work runnable"
+        st = {"jobs": jobs}
+        changed = Q.guard(st)
+        self.assertIn("guard unparked t2 (order)", changed)
+        self.assertEqual(Q._find(jobs, "b3")["status"], "parked")   # t2 is now runnable priority work
+
     def test_depth_flags_low_and_no_backlog(self):
         self.write([_job("p1")])
         out = self.run_cmd(Q.cmd_depth, low=1)

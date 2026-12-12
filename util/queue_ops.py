@@ -193,7 +193,6 @@ def guard(st: dict) -> list[str]:
     guard parked (manual parks are never touched). Returns what changed."""
     jobs = st["jobs"]
     status = {j["id"]: j["status"] for j in jobs}
-    busy = any(_tier(j) == "priority" and _runnable(j, status) for j in jobs)
     changed = []
     # Order guard: a priority multi-GPU job must not reserve GPUs while a runnable
     # priority job queued AHEAD of it is waiting (the runner's hold ignores order).
@@ -213,6 +212,8 @@ def guard(st: dict) -> list[str]:
                 changed.append(f"guard unparked {j['id']} (order)")
         if j.get("gpus", 1) < 2 and _runnable(j, status):
             ahead_runnable = True
+    status = {j["id"]: j["status"] for j in jobs}          # after any order-guard unpark above
+    busy = any(_tier(j) == "priority" and _runnable(j, status) for j in jobs)
     for j in jobs:
         if _tier(j) != "backlog" or j.get("gpus", 1) < 2:
             continue
