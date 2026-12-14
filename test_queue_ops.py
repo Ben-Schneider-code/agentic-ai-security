@@ -128,10 +128,10 @@ class QueueOpsTest(unittest.TestCase):
         self.assertEqual(changed, ["guard unparked b2"])
         self.assertEqual(Q._find(st["jobs"], "b3")["status"], "parked")
 
-    def test_guard_ignores_chained_priority(self):
+    def test_guard_counts_chained_priority(self):
         jobs = [_job("run1", "running"), _job("p2", after=["run1"]), _job("b2", tier="backlog", gpus=2)]
         st = {"jobs": jobs}
-        self.assertEqual(Q.guard(st), [])                        # p2 not runnable yet
+        self.assertEqual(Q.guard(st), ["guard parked b2"])       # p2 waits on run1 but is still priority work
 
     def test_watch_quiet_on_backlog_start_while_priority_waits(self):
         import threading

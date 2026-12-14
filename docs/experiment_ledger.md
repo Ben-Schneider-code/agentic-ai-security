@@ -645,3 +645,4 @@ SP4-pool (a) replicates (−5.2 / −2.9 pp), but (b) splits (+3.9 / −12.8 pp)
 - (a) **uninformative**: the co-trained attacker emits empty text at eval (train/eval generation mismatch), so R4 × B4 vs R4 × B0 is 0.0 vs 0.1%.
 - BRR −5.1 pp.
 Reading: a second outside attacker removes the residual general degradation on this seed, n = 1. Together with SP4-pool's seed split, (b) holds in 2 of 3 outside-pool runs.
+| ops 04:10 | train_sp4pool_s2 **done 2026-12-14 04:03** (30.5 h). Guard gap: the backlog train_a4d_s3 launched in the instant between the training ending and its chained evals becoming runnable, and holds both GPUs ~7 h, so the 9 SP4-pool s2 evals wait until ~11:00. Not killed (own job just starting vLLM; the delay fits before the 12-20 freeze). Fix: the guard now counts chained priority work as pending, so backlog multi-GPU jobs stay parked until all priority work is done. Tests 18/18. |

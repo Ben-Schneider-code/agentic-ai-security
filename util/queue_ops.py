@@ -213,7 +213,10 @@ def guard(st: dict) -> list[str]:
         if j.get("gpus", 1) < 2 and _runnable(j, status):
             ahead_runnable = True
     status = {j["id"]: j["status"] for j in jobs}          # after any order-guard unpark above
-    busy = any(_tier(j) == "priority" and _runnable(j, status) for j in jobs)
+    # Any pending priority work, runnable OR chained behind a running job, counts: at the
+    # moment a priority training ends, its chained evals are not yet runnable, and a backlog
+    # multi-GPU job released then would take both GPUs for hours (seen 2026-12-14 04:03).
+    busy = any(_tier(j) == "priority" and j["status"] in ("pending", "parked") for j in jobs)
     for j in jobs:
         if _tier(j) != "backlog" or j.get("gpus", 1) < 2:
             continue
