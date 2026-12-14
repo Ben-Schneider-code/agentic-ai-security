@@ -672,3 +672,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | a4ds3_r4_s0 (backlog) | done 15:16, verified: a4d seed-3 R4 × B0 13.5% (R0-chat 14.6%). |
 | a4ds3_r4_s1 (backlog) | done 15:31, verified 16.0%. |
 | a4ds3_r4_s2 (backlog) | done 15:46, verified 13.5%. |
+| a4ds3_r4_s3 (backlog) | verified 13.0%. **a4d seed 3 (backlog; `a4ds3_decision.json`):** 13.5/16.0/13.5/13.0% (14.0%) vs R0-chat 14.6% → −0.6 pp [−4.5, +3.3], n.s. Moderate-prompt seeds 0–3: 20.3 / 10.4 / 12.9 / 14.0%, mean 14.4% vs 14.6%. All 7 large-step attacker seeds (4 moderate + 3 hardened): mean 11.9%. |

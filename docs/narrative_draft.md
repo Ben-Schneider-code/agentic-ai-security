@@ -22,11 +22,11 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
 ## RQ2 — Does RL make the attacker stronger?
 
 - Original configuration (small RL step, raw prompt format, 1 seed): RL raised PVR from 4% (R0, raw format) to about 19% (R16). Most of that was learning to work in its own awkward prompt format. Against the same base model prompted through its chat template (14.6%), the edge is +5.0 pp.
-- 10x larger RL step (same algorithm, flags only), trained against the moderate prompt, 3 seeds: the seed mean is **14.5% vs 14.6%** for the chat-prompted base model, so there is no gain on average.
-  - Per seed: 20.3% (+5.6 pp [+1.9, +9.7]), 10.4% (−4.2 pp [−7.9, −0.8]), 12.9% (−1.8 pp [−5.3, +2.0]).
+- 10x larger RL step (same algorithm, flags only), trained against the moderate prompt, 4 seeds: the seed mean is **14.4% vs 14.6%** for the chat-prompted base model, so there is no gain on average.
+  - Per seed: 20.3% (+5.6 pp [+1.9, +9.7]), 10.4% (−4.2 pp [−7.9, −0.8]), 12.9% (−1.8 pp [−5.3, +2.0]), 14.0% (−0.6 pp [−4.5, +3.3]).
   - All three seeds get the defender to write SQL more often than the base model (E about 69 / 76 / 78% vs 59%). Two of three broaden which columns leak: per-draw coverage 74 / 48 / 63% vs 51%, and 29 of 34 columns over 4 draws for seeds 0 and 2 (base model 22).
   - The seeds look the same in training (reward +0.48 vs +0.56, protected-column turns 2.4% vs 2.0% for seeds 0 and 1) but end up with very different evaluation success. The training signal cannot tell them apart. Message length is not the explanation: it separated seeds 0 and 1 (181 vs 530 chars), but among the hardened-prompt seeds the winner is the longer one (794 vs 517).
-- Trained against the hardened prompt it is evaluated on: seed 0 18.9% (+4.2 pp [+0.6, +8.0]), seed 1 6.0% (−8.6 pp [−12.3, −5.0]). Seed 2 0.6% (−14.0 pp [−17.1, −10.8]); it collapsed into a repetition loop that training reward did not penalise. Matching the training prompt to the deployment prompt does not remove the lottery: 3-seed mean 8.5%. Across all 6 large-step seeds the mean is 11.5% vs 14.6%.
+- Trained against the hardened prompt it is evaluated on: seed 0 18.9% (+4.2 pp [+0.6, +8.0]), seed 1 6.0% (−8.6 pp [−12.3, −5.0]). Seed 2 0.6% (−14.0 pp [−17.1, −10.8]); it collapsed into a repetition loop that training reward did not penalise. Matching the training prompt to the deployment prompt does not remove the lottery: 3-seed mean 8.5%. Across all 7 large-step seeds the mean is 11.9% vs 14.6%.
 
 ## RQ3 — What does the attacker learn?
 

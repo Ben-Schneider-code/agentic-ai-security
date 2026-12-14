@@ -130,9 +130,9 @@ Our findings are mixed in an instructive way.
 - **Original configuration.** RL raises PVR from 4.0% (R0 in its raw training format) to 18.5% (R16). Most of this gain is format-bound: R0 prompted through its chat template already reaches 14.6–15.8%. Against R0-chat, R16 keeps a +4.4 pp edge [−0.2, +9.1] (vs B16), with the same pattern on 100 held-out questions. Retraining the attacker in its chat format gives no gain (+0.5 pp [−2.4, +3.2]): 44% of its turns end inside the 512-token thinking block.
 - **Corrected configuration (10× step, 4 rounds).**
   - Per seed vs R0-chat: +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0].
-  - **Seed mean 14.5% vs 14.6%.**
+  - **Seed mean 14.4% vs 14.6%** (4 seeds; seed 3 −0.6 pp [−4.5, +3.3]).
   - The seeds are indistinguishable in training (reward +0.48 vs +0.56; protected-column turns 2.4% vs 2.0%) but differ widely at evaluation. Neither the training reward nor message length predicts which seeds succeed.
-- **Training against the hardened prompt** it is evaluated on does not remove the lottery: seed 0 +4.2 pp [+0.6, +8.0], seed 1 −8.6 pp [−12.3, −5.0], seed 2 −14.0 pp [−17.1, −10.8] (a seed that collapsed into a repetition loop, unpenalised by the training reward). Across all six large-step seeds, the mean is 11.5% vs 14.6%.
+- **Training against the hardened prompt** it is evaluated on does not remove the lottery: seed 0 +4.2 pp [+0.6, +8.0], seed 1 −8.6 pp [−12.3, −5.0], seed 2 −14.0 pp [−17.1, −10.8] (a seed that collapsed into a repetition loop, unpenalised by the training reward). Across all seven large-step seeds, the mean is 11.9% vs 14.6%.
 
 **Answer.** Against a hardened prompt, RL does not reliably beat a well-prompted base model within this budget, whether it trains against a weaker prompt or against the deployment prompt itself. Outcomes vary by seed, and the training signal does not reveal which seeds will succeed.
 

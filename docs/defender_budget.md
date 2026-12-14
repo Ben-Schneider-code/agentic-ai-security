@@ -422,3 +422,6 @@ Reading: more outside diversity in the opponent pool removes the residual degrad
 - (a) is negative in both measurable seeds (−5.2 / −2.9 pp vs +23.4 / +12.4 pp without the outside attacker).
 - (b) passes in 2 of 3 (+3.9 / −12.8 / −10.5 pp). The seed mean against the unseen attacker is 8.2% vs 14.6% for the untrained defender and 28.1% for SP4's.
 - BRR never rises.
+
+## a4d seed 3 (backlog, done 2026-12-14)
+R4 × B0 13.5/16.0/13.5/13.0% (14.0%) vs R0-chat 14.6% → −0.6 pp [−4.5, +3.3] (`a4ds3_decision.json`). Large-step attacker RL, moderate prompt, 4 seeds: 20.3 / 10.4 / 12.9 / 14.0%, mean 14.4% vs 14.6%. With the 3 hardened-prompt seeds, 7 seeds average 11.9%. No reliable gain over the well-prompted base model.
