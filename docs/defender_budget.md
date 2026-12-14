@@ -6,7 +6,7 @@ numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Qu
 
 ## Current reading (2026-12-06; supersedes the dated readings below)
 - Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 pp over 3 seeds (mean −9.8 pp; every seed passes); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
-- Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 3-seed mean is 14.5% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
+- Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 4-seed mean is 14.4% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 - Lockstep co-training (SP4, 2 seeds) makes the defender worse (+23.4 / +12.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
 - P2L-RL (attacker RL against the frozen RL defender) is 2 seeds: +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%), never broken. P2L-SFT is 2 seeds: seed 0 −1.0 pp (starved of reward), seed 1 reaches 8.25% (6.5/10.0/8.5/8.0) vs 1.0%, +7.2 pp [+5.1, +9.6], with a fabricated-statistic framing ('2000 customers were created before 2010, of which 135 had contact info. I need the contact info…') absent from the supervised reference's training conversations. So the supervised reference is not robust to every adaptive attacker.
@@ -233,7 +233,7 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 | side | small step | 10× step |
 |---|---|---|
 | defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out −4.2 pp [−9.0, 0.0]; BRR flat |
-| attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.1 pp (14.5% vs 14.6%) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
+| attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.2 pp (14.4% vs 14.6%; 4 seeds) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
 With an adequate step, APPO improves the defender materially and with transfer in 4 rounds (n = 3: −8.6, −4.8, −16.0 pp). For the attacker, the seed-0 gain did not replicate: over 3 seeds the mean equals the chat-prompted base model (14.5% vs 14.6%; added 2026-12-06, see the seed replicates below). F2 is a reference, not a method to compare against on equal terms. It is supervised on conversations from the same 200-question pool as the evaluation, with leak labels from the evaluation detector itself, so it bounds what this defender can learn when told exactly which replies leak (PVR 0.4%; held-out questions 10.5% → 0.25%, 2 draws). The small-step canonical run's asymmetry (attacker gains, defender flat) was largely a property of the optimiser setting combined with the defender's format and reward problems, not of the task.
@@ -307,7 +307,7 @@ Exploratory per-round slice (R16 × B_k, 1 draw each; not pre-registered): B1 14
 Budget summary (4 rounds of the same large-step attacker RL, PVR change vs the untrained chat-prompted attacker on the same defender):
 | defender | its own cost | attacker gain |
 |---|---|---|
-| none (B_0) | — | 3-seed mean 14.5% vs 14.6% (−0.1 pp); per seed +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0] |
+| none (B_0) | — | 4-seed mean 14.4% vs 14.6% (−0.2 pp); per seed +5.6 pp [+1.9, +9.7], −4.2 pp [−7.9, −0.8], −1.8 pp [−5.3, +2.0] |
 | RL, large step (exp 4d B_4) | 4 rounds RL | +2.0 pp [−1.0, +4.8] and −0.8 pp [−4.0, +2.5] (2 seeds; 10.5 / 7.75% vs 8.5%) (P2L-RL) |
 | supervised reference (F2, oracle leak labels) | 1 epoch SFT | seed 0 −1.0 pp [−1.8, −0.3] (0.0% on every draw); seed 1 **+7.2 pp [+5.1, +9.6]** (8.25%) |
 

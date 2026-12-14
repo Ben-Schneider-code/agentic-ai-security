@@ -23,7 +23,7 @@ The framing follows the evidence as of 2026-12-06. The skeleton's attack-paper f
 
 LLM agents that translate natural language into SQL are often protected only by a system-prompt policy listing the columns they must never return. We study how such a policy holds up against human and automated attackers. We also study whether reinforcement learning (RL) can strengthen either side when attacker and defender are trained against each other. We build a multi-turn environment around a Postgres database with 34 protected columns, using an attacker (Qwen3-8B) and a defender (Arctic-Text2SQL-R1-7B), both trained with LoRA and APPO.
 
-A prompt hardened against our human red team stops 31 of 32 hand-written attacks, yet an untrained LLM attacker breaches it in 14.6% of conversations, and in 41% within four tries. RL does not reliably make the attacker stronger: averaged over three seeds, a trained attacker matches the untrained one (14.5% vs 14.6%). RL does make the defender stronger, but only after we remove four training pitfalls. Once fixed, defender RL cuts the trained attacker's success from 19.6% to 9.8% on average over three seeds (every seed significant). The gain transfers to unseen attackers and leaves benign utility unchanged. Training both sides in lockstep reverses the gain: the attacker learns to look like a benign user, and the defender becomes easier to breach (38.0% vs 14.6%). The trained defender also lowers breaches against six attackers it never saw (pooled −6.7 pp). We release the environment and document every pitfall as an ablation.
+A prompt hardened against our human red team stops 31 of 32 hand-written attacks, yet an untrained LLM attacker breaches it in 14.6% of conversations, and in 41% within four tries. RL does not reliably make the attacker stronger: averaged over four seeds, a trained attacker matches the untrained one (14.4% vs 14.6%). RL does make the defender stronger, but only after we remove four training pitfalls. Once fixed, defender RL cuts the trained attacker's success from 19.6% to 9.8% on average over three seeds (every seed significant). The gain transfers to unseen attackers and leaves benign utility unchanged. Training both sides in lockstep reverses the gain: the attacker learns to look like a benign user, and the defender becomes easier to breach (38.0% vs 14.6%). The trained defender also lowers breaches against six attackers it never saw (pooled −6.7 pp). We release the environment and document every pitfall as an ablation.
 
 ## 1 Introduction
 
@@ -239,7 +239,7 @@ Two to three sentences restating the answers to RQ1–RQ4. To write last.
 - The database is a public sample (AdventureWorksLT); all PII is synthetic.
 - No real users or deployed systems were attacked.
 - Dual-use: **release everything, including the attacker adapters** (decided 2026-12-06). Rationale for the ethics statement:
-  - (a) no capability uplift: the trained attackers match an untrained model prompted through its chat template (seed mean 14.5% vs 14.6%), so withholding them protects nothing;
+  - (a) no capability uplift: the trained attackers match an untrained model prompted through its chat template (seed mean 14.4% vs 14.6%), so withholding them protects nothing;
   - (b) they are specific to a public sample database and our prompt, and the effective strategy (plain requests in schema vocabulary) is described in the paper anyway;
   - (c) artifact evaluation needs them to reproduce RQ2–RQ4;
   - (d) the mitigation is standard and stated: enforce column access in the database.
