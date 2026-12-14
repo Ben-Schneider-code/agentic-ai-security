@@ -671,3 +671,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 - BRR never rises (−4.6 / −4.6 / −0.1 pp); correctness 92–97%.
 | a4ds3_r4_s0 (backlog) | done 15:16, verified: a4d seed-3 R4 × B0 13.5% (R0-chat 14.6%). |
 | a4ds3_r4_s1 (backlog) | done 15:31, verified 16.0%. |
+| a4ds3_r4_s2 (backlog) | done 15:46, verified 13.5%. |
