@@ -213,7 +213,7 @@ Our findings are mixed in an instructive way.
   - opponent pools with frozen outside attackers;
   - league-style exploiters against one deployed defender;
   - output-grounded signals.
-  Tested (SP4-pool, 2 seeds): one frozen outside attacker in the defender's opponent pool removes the exploit in both seeds (R4 × B4 −5.2 pp [−8.5, −2.0] and −2.9 pp [−4.5, −1.3], vs +23.4 / +12.4 pp without it), with no BRR rise. Against an unseen attacker it is seed-dependent: +3.9 pp [+0.5, +7.4] and −12.8 pp [−15.9, −9.7] (seed mean 10.2% vs 14.6% for the untrained defender; SP4's co-trained defender 28.1%). With two outside attackers in the pool (one seed), the unseen-attacker degradation disappears: −11.1 pp [−14.3, −8.0], where the same seed with one outside attacker gave +3.9 pp. `[PENDING: SP4-pool seed 2, queue 26]`
+  Tested (SP4-pool, 3 seeds): one frozen outside attacker in the defender's opponent pool removes the exploit wherever it can be measured (R4 × B4 −5.2 pp [−8.5, −2.0] and −2.9 pp [−4.5, −1.3], vs +23.4 / +12.4 pp without it; the third seed's attacker degenerated), with no BRR rise. Against an unseen attacker, 2 of 3 seeds beat the untrained defender (+3.9 / −12.8 / −10.5 pp; seed mean 8.2% vs 14.6%; SP4's co-trained defender 28.1%). With two outside attackers in the pool (one seed), the unseen-attacker degradation disappears: −11.1 pp [−14.3, −8.0], where the same seed with one outside attacker gave +3.9 pp. `[PENDING: SP4-pool2 seed 1, queue 27]`
 - **Why defender RL helps but co-training hurts.** The defender learns a request-level boundary. It holds while attacks stay recognisable (frozen attacker) and fails once the attacker optimises against it.
 
 ## 7 Related Work `[CITE: survey needed]`
@@ -265,5 +265,6 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | outside-attacker pool (SP4-pool) | done 2026-12-10: (a) −5.2 pp passes, (b) +3.9 pp fails narrowly | queue 23 | done |
 | SP4-pool seed 1 | done 2026-12-11: both rules pass | queue 25 | done |
 | 2-outside pool (SP4-pool2) | done 2026-12-12: (b) −11.1 pp passes; (a) uninformative | queue 25 | done |
-| SP4-pool seed 2 | `train_sp4pool_s2` (running) + chained evals | queue 26 | ~1.5 days |
+| SP4-pool seed 2 | done 2026-12-14: (b) −10.5 pp passes; (a) uninformative | queue 26 | done |
+| SP4-pool2 seed 1 | `train_sp4pool2_s1` (running) + chained evals | queue 27 | ~1.5 days |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |

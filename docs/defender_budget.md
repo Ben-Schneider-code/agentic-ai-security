@@ -415,3 +415,10 @@ SP4-pool seed 0 plus a second outside attacker, a4d seed-0 R4 (pool {ext_a4ds0, 
 - BRR 20.3% → 15.2%; correctness 96.1% → 92.2%.
 - (a) cannot be read: this run's co-trained attacker emits empty text under vLLM evaluation on 98% of turns, though its training-time (HF) outputs are non-empty. This train/eval generation mismatch is a pitfall in its own right (cause not yet identified).
 Reading: more outside diversity in the opponent pool removes the residual degradation against an unseen attacker on this seed; with SP4-pool, (b) passes in 2 of 3 outside-pool runs (+3.9 / −12.8 / −11.1 pp).
+
+## SP4-pool seed 2 (GPU, done 2026-12-14): (b) passes; (a) uninformative
+(b) R0-chat × B4 4.1% vs B0 14.6% → −10.5 pp [−13.9, −7.3]; BRR 20.8% → 20.7%; correctness 96.7% → 96.8%. (a) cannot be read: the co-trained attacker loops a timestamp string to the 512-token cap (28% of round-4 training turns; training reward +0.54), its messages overflow the defender's 4,096-token context, and R4 × B0 cells do not complete.
+**SP4-pool over 3 seeds:**
+- (a) is negative in both measurable seeds (−5.2 / −2.9 pp vs +23.4 / +12.4 pp without the outside attacker).
+- (b) passes in 2 of 3 (+3.9 / −12.8 / −10.5 pp). The seed mean against the unseen attacker is 8.2% vs 14.6% for the untrained defender and 28.1% for SP4's.
+- BRR never rises.

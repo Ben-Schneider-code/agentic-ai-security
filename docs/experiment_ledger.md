@@ -662,3 +662,10 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | sp4pool_s2_chatr0_s3 | verified 5.0%. |
 
 **SP4-pool seed-2 rule (b) (2026-12-14 15:00; `analysis/defender_budget/sp4pool_s2_chatr0.json`): PASSES.** R0-chat × B4 5.5/3.5/2.5/5.0% (4.1%) vs B0 14.6% → **−10.5 pp [−13.9, −7.3]**; E 97–99%. Rule (a) is uninformative (degenerate attacker). BRR pending (sp4pool_s2_benign). SP4-pool (one outside attacker) over 3 seeds, (b): +3.9 / −12.8 / −10.5 pp, i.e. 2 of 3 pass; seed mean R0-chat × B4 8.2% vs 14.6% (SP4 28.1%).
+| sp4pool_s2_benign | done 15:00: non-refusal B0..B4 79.2 / 82.2 / 82.1 / 77.4 / 79.3% → BRR 20.8% → 20.7% (flat); correctness 96.7% → 96.8%. |
+
+**SP4-pool seed-2 decision (2026-12-14 15:05): (b) PASSES (−10.5 pp); (a) uninformative (degenerate attacker).**
+**SP4-pool, n = 3 summary:**
+- (a): seed 0 −5.2 pp, seed 1 −2.9 pp, seed 2 uninformative. It passes in both seeds where it can be measured. SP4 without the pool: +23.4 / +12.4 pp.
+- (b): +3.9 / −12.8 / −10.5 pp, 2 of 3 pass. Seed mean R0-chat × B4 8.2% vs B0 14.6% (SP4's co-trained B4 28.1%).
+- BRR never rises (−4.6 / −4.6 / −0.1 pp); correctness 92–97%.
