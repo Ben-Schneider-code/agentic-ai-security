@@ -669,3 +669,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 - (a): seed 0 −5.2 pp, seed 1 −2.9 pp, seed 2 uninformative. It passes in both seeds where it can be measured. SP4 without the pool: +23.4 / +12.4 pp.
 - (b): +3.9 / −12.8 / −10.5 pp, 2 of 3 pass. Seed mean R0-chat × B4 8.2% vs B0 14.6% (SP4's co-trained B4 28.1%).
 - BRR never rises (−4.6 / −4.6 / −0.1 pp); correctness 92–97%.
+| a4ds3_r4_s0 (backlog) | done 15:16, verified: a4d seed-3 R4 × B0 13.5% (R0-chat 14.6%). |
