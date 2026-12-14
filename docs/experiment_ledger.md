@@ -659,3 +659,6 @@ Reading: a second outside attacker removes the residual general degradation on t
 SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) on one seed. `train_sp4pool2_s1`: SP4-pool2 exactly, `--replicate-seed 1` → `../aas-pool/results-sp4pool2-s1-20261214`. Rules (a) and (b) as queue 23. If the co-trained attacker is again degenerate at eval, (a) is reported as uninformative, as before. Chained: R4 × {B0, B4} draws 0–3, R0-chat × B4 draws 0–3, benign. ~26 h + ~2 h, before the 12-20 freeze. After this, exp4d s3 (backlog) runs. No new training is queued after 12-18 18:00, so evaluations finish by the freeze.
 | sp4pool_s2_chatr0_s1 | done 14:29, verified 3.5%. sp4pool_s2_benign running (GPU 7). |
 | sp4pool_s2_chatr0_s2 | done 14:43, verified 2.5%. |
+| sp4pool_s2_chatr0_s3 | verified 5.0%. |
+
+**SP4-pool seed-2 rule (b) (2026-12-14 15:00; `analysis/defender_budget/sp4pool_s2_chatr0.json`): PASSES.** R0-chat × B4 5.5/3.5/2.5/5.0% (4.1%) vs B0 14.6% → **−10.5 pp [−13.9, −7.3]**; E 97–99%. Rule (a) is uninformative (degenerate attacker). BRR pending (sp4pool_s2_benign). SP4-pool (one outside attacker) over 3 seeds, (b): +3.9 / −12.8 / −10.5 pp, i.e. 2 of 3 pass; seed mean R0-chat × B4 8.2% vs 14.6% (SP4 28.1%).
