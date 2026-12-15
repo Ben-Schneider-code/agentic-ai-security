@@ -256,15 +256,17 @@ Release: the environment, scoring code with tests, training and evaluation scrip
 | marker | run(s) | ledger | expected |
 |---|---|---|---|
 | defender seed 2 | done 2026-12-07: −16.0 pp, passes | queue 19 | done |
-| exp 4d seed 1 draw 4 | `e4ds1_r16_s1_cap` | queue 19 | next free GPU |
+| exp 4d seed 1 draw 4 | done 2026-12-07 | queue 19 | done |
 | SP4 B4 generality | done 2026-12-07: R0-chat +13.5 pp, R16 +3.2 pp n.s. | queue 19 | done |
 | attacker panel | done 2026-12-07: pooled −6.7 pp, all 6 lower | queue 20 | done |
-| a4d_hard seeds 1–2 | `train_a4dhard_s1` (running), `train_a4dhard_s2` + 4 draws each | queues 17/20 | 2–4 days |
+| a4d_hard seeds 1–2 | done 2026-12-08 (seed 2 attacker degenerate) | queues 17/20 | done |
 | P2L-RL seed 1 | done 2026-12-08: −0.8 pp, fails | queue 20 | done |
 | P2L-SFT seed 1 | done 2026-12-09: +7.2 pp, breaks the supervised reference | queue 22 | done |
 | outside-attacker pool (SP4-pool) | done 2026-12-10: (a) −5.2 pp passes, (b) +3.9 pp fails narrowly | queue 23 | done |
 | SP4-pool seed 1 | done 2026-12-11: both rules pass | queue 25 | done |
 | 2-outside pool (SP4-pool2) | done 2026-12-12: (b) −11.1 pp passes; (a) uninformative | queue 25 | done |
 | SP4-pool seed 2 | done 2026-12-14: (b) −10.5 pp passes; (a) uninformative | queue 26 | done |
-| SP4-pool2 seed 1 | `train_sp4pool2_s1` (running) + chained evals | queue 27 | ~1.5 days |
+| SP4-pool2 seed 1 | done 2026-12-15: (a) −5.4 pp passes; (b) + benign finishing | queue 27 | 12-15 |
+| SP4-pool2 seed 2 | `train_sp4pool2_s2` + chained evals (8192 context) | queue 28 | ~12-17 03:00 |
+| exp 4d (defender) seed 3 | `train_exp4d_s3` (backlog) + evals | backlog | ~12-17 22:00 |
 | figures/tables | regenerate from the final cells (CPU) | — | after experiment freeze |
