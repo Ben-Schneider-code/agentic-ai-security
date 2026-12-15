@@ -687,3 +687,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 **Backlog top-up (2026-12-15 08:50; backlog 22 GPU-h).** Held-out questions × unseen attacker: R0-chat × {B0, B4} on the 100-question held-out manifest, exp 4d defender seeds 0–2, 2 draws each (chat_matched, same protocol otherwise). It tests whether the held-out null in seeds 0–1 is specific to R16. Reported as is; no decision depends on it.
 | e4ds2_heldout_s2 (backlog) | done 08:57, verified: B0 13.0%, B4 1.5%. Draw 3 running. |
 | e4ds2_heldout_s3 (backlog) | done 09:34, verified: B0 15.5%, B4 0.5%. **Seed 2 held-out (4 draws): 12.5% → 1.6%, −10.9 pp [−14.2, −8.0].** Exp 4d held-out final: 1 of 3 seeds (s0 −2.4 n.s., s1 +2.0 n.s., s2 −10.9); seed means 11.9% → 8.1%. Docs updated. |
+| e4ds0_hochat_s0 (backlog) | done 10:23, verified: held-out × R0-chat, seed 0: B0 9.5%, B4 7.5%. |
