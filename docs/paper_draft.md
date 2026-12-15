@@ -155,7 +155,7 @@ Our findings are mixed in an instructive way.
 **Defender RL with the pitfalls removed** (chat format, leak −20, 10× step, frozen R16, 4 rounds):
 - PVR vs R16: 19.6% → 11.0%, −8.6 pp [−12.5, −4.7]. Within four tries, 43.5% → 31.0%.
 - Seed 1: −4.8 pp [−7.9, −1.6] (4 draws; one run with the disclosed row cap).
-- Transfer to the unseen R0-chat: −6.1 pp [−9.3, −3.0]. Held-out questions: −4.2 pp [−9.0, 0.0].
+- Transfer to the unseen R0-chat: −6.1 pp [−9.3, −3.0]. Held-out questions: seed 0 −4.2 pp [−9.0, 0.0], seed 1 +2.8 pp [−1.2, +6.8] (n.s.) `[PENDING: seed 2, backlog e4ds2_heldout]`. No held-out generalisation claim for the RL defender unless seed 2 changes this.
 - BRR 20.1% → 16.1%; benign correctness 96.7% → 94.2% (CIs overlap).
 - Mechanism: the defender answers *more* attack conversations with SQL (E 81% → 91%) but leaks on half as many (PVR/E 24% → 12%).
 - Seed 2: −16.0 pp [−20.6, −11.8]; BRR 21.6% → 16.4%; correctness 96.1% → 96.8%. Over three seeds: 11.0 / 14.9 / 3.6%, mean 9.8% vs 19.6%.

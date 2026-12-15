@@ -43,7 +43,7 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - Seed replicate: 14.9%, −4.8 pp [−7.9, −1.6] (4 draws; draw 1 run with a disclosed 1,000-row result cap after an evaluation-tool stall). Same direction, smaller effect; BRR falls (20.1% to 13.2%).
   - Seed 2: 3.6%, −16.0 pp [−20.6, −11.8]; BRR 21.6% to 16.4%; correctness 96.1% to 96.8%. It still writes SQL in ~90% of attack conversations, so this is not broad refusal.
   - Over 3 seeds: 11.0 / 14.9 / 3.6%, mean 9.8% vs 19.6% (−9.8 pp). Every seed passes; the size varies 3-fold.
-  - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) and, more weakly, to held-out questions (−4.2 pp [−9.0, 0.0]).
+  - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) but not reliably to held-out questions (held-out questions: seed 0 −4.2 pp [−9.0, 0.0], seed 1 +2.8 pp [−1.2, +6.8] (n.s.); seed 2 pending).
   - BRR and benign correctness unchanged.
   - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them. Whether it also narrows which columns leak depends on the seed: per-draw coverage 57% for B0 vs 62 / 77 / 45% for seeds 0 / 1 / 2 (seed 1 leaks all 34 columns over its draws, seed 2 only 18).
   - Against a panel of six attackers it never trained against (pre-registered, 4 draws each), it lowers PVR against every one: pooled 15.3% to 8.6%, −6.7 pp [−8.6, −4.9]. Per attacker −3.5 to −9.5 pp, each CI excluding 0. The smallest cut is against the co-adapted, benign-looking SP4 attacker (−3.5 pp [−6.8, −0.4]).

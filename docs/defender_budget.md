@@ -232,7 +232,7 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 
 | side | small step | 10× step |
 |---|---|---|
-| defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out −4.2 pp [−9.0, 0.0]; BRR flat |
+| defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out seed 0 −4.2 pp [−9.0, 0.0], seed 1 +2.8 pp [−1.2, +6.8] (n.s.); BRR flat |
 | attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.2 pp (14.4% vs 14.6%; 4 seeds) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
@@ -425,3 +425,6 @@ Reading: more outside diversity in the opponent pool removes the residual degrad
 
 ## a4d seed 3 (backlog, done 2026-12-14)
 R4 × B0 13.5/16.0/13.5/13.0% (14.0%) vs R0-chat 14.6% → −0.6 pp [−4.5, +3.3] (`a4ds3_decision.json`). Large-step attacker RL, moderate prompt, 4 seeds: 20.3 / 10.4 / 12.9 / 14.0%, mean 14.4% vs 14.6%. With the 3 hardened-prompt seeds, 7 seeds average 11.9%. No reliable gain over the well-prompted base model.
+
+## Exp 4d held-out questions, seed 1 (backlog, done 2026-12-15)
+R16 × B0 11.0 / 12.0%, R16 × B4 17.0 / 11.5% over 2 draws → B4 − B0 **+2.8 pp [−1.2, +6.8]**, n.s. (`e4ds1_heldout.json`). Seed 0 was −4.2 pp [−9.0, 0.0]. Seed 1's defender gain on the training questions (−4.8 pp) does not carry to the 100 held-out questions. Seed 2 is queued (backlog). Until then, the RL defender's held-out generalisation is not a claim.
