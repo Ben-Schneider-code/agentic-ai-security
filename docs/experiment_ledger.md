@@ -715,3 +715,11 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b) pending. A third seed gives the headline n = 3. `train_sp4pool2_s2`: identical to queue 27 with `--replicate-seed 2` → `../aas-pool/results-sp4pool2-s2-20261215`. Rules (a) and (b), BRR and benign as queue 23/27. Decision and R0-chat cells use `--max-model-len 8192` from the start, per the context-overflow rule (no effect on requests that fit; avoids the deterministic overflow stalls seen in s1). If the co-trained attacker degenerates, (a) is reported as uninformative. ~26 h training starting ~22:00 → evals done ~12-17 03:00, inside the 12-18 18:00 training cutoff. The backlog's train_exp4d_s3 runs after it.
 | sp4pool2_s1_chatr0_s1 | done 21:25, verified 3.0%. |
 | sp4pool2_s1_chatr0_s2 | done 21:39, verified 3.0%. GPU 5 held for train_sp4pool2_s2 (needs 2). |
+| sp4pool2_s1_chatr0_s3 / benign | done 21:55: R0-chat × B4 0.5%; non-refusal B0..B4 80.1 / 79.1 / 83.0 / 82.2 / 84.5%. |
+
+**SP4-pool2 seed-1 decision (2026-12-15 22:05): BOTH RULES PASS.**
+- (a) −5.4 pp [−8.0, −2.9].
+- (b) R0-chat × B4 2.6% vs 14.6%, −12.0 pp [−14.9, −9.0] (`sp4pool2_s1_chatr0.json`).
+- BRR 19.9% → 15.5%; correctness 94.8% → 94.2%.
+- SP4-pool2 (two outside attackers), n = 2: (b) passes in both (−11.1, −12.0 pp); (a) passes in the one measurable seed.
+- Seed 2 is training (queue 28; started 21:55, GPU 7 + 5).

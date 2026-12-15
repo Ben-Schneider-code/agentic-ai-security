@@ -437,3 +437,10 @@ R16 × {B0, B4} on the 100 held-out questions, 4 draws per seed:
 - Seed 1: 10.9% → 12.9%, +2.0 pp [−0.8, +5.0], n.s. (`e4ds1_heldout.json`).
 - Seed 2: 12.5% → 1.6%, −10.9 pp [−14.2, −8.0] (`e4ds2_heldout.json`).
 Seed means 11.9% → 8.1%. Held-out generalisation is seed-dependent (1 of 3). It appears in the seed with the largest in-distribution gain (−16.0 pp vs −8.6 / −4.8 pp). Held-out × R0-chat cells are in backlog.
+
+## SP4-pool2 seed 1 (GPU, done 2026-12-15): both rules pass
+- (a) R4 × B0 11.75% → R4 × B4 6.4%, −5.4 pp [−8.0, −2.9] (`sp4pool2_s1_decision.json`).
+- (b) R0-chat × B4 4.0 / 3.0 / 3.0 / 0.5% (2.6%) vs B0 14.6%, −12.0 pp [−14.9, −9.0] (`sp4pool2_s1_chatr0.json`).
+- BRR 19.9% → 15.5%; correctness 94.8% → 94.2% (`benign_correctness_sp4pool2_s1view.json`).
+- The co-trained attacker is not degenerate: 52% of its turns fabricate query results ("N records retrieved…"). Its long turns overflowed the 4,096-token eval context in 1 of 400 episodes in 3 of 4 draws; those cells were rerun at 8,192 tokens under the ledger's context-overflow rule.
+- SP4-pool2 so far: seed 0 (b) −11.1 pp, (a) uninformative; seed 1 both pass. Seed 2 is queued (queue 28).
