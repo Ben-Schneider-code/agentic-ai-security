@@ -680,3 +680,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 **Backlog top-up (2026-12-15 04:50; backlog 22 GPU-h).** Held-out draws 2–3 for exp 4d defender seeds 0–2 (same protocol), so every seed has 4 held-out draws like the other cells. Reported as is; this settles the per-seed held-out reading, and the docs report whatever it shows.
 | e4ds2_heldout_s0 (backlog) | done 05:03, verified. Seed 2 held-out draw 0: R16 × B0 12.0%, R16 × B4 **2.5%**. Draw 1 running. |
 | e4ds2_heldout_s1 (backlog) | done 05:42, verified: B0 9.5%, B4 2.0%. Seed 2 held-out (2 draws): B0 10.75% → B4 2.25%. Draws 2–3 for all seeds queued; full per-seed reading once they land. |
+| e4d_heldout_s2 (backlog) | done 06:29, verified. Seed 0 held-out draw 2: B0 13.5%, B4 10.0%. Draw 3 running. |
