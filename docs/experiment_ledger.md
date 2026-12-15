@@ -724,3 +724,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 - SP4-pool2 (two outside attackers), n = 2: (b) passes in both (−11.1, −12.0 pp); (a) passes in the one measurable seed.
 - Seed 2 is training (queue 28; started 21:55, GPU 7 + 5).
 | train_sp4pool2_s2 | **failed 22:26** in round-1 attacker training: CUDA OOM after a co-tenant process (~25 GB) landed on our red GPU (nvidia-smi 7) during start-up. Restarted as train_sp4pool2_s2_r1 (--continue … --continue-iteration 1 --continue-round red); 9 chained evals re-pointed. Lost ~30 min. |
+| e4ds2_hochat_s3 (backlog) | done 22:50, verified: B0 12.5%, B4 2.0%. **Seed 2 held-out × R0-chat (4 draws): 12.1% → 1.5%, −10.6 pp [−14.1, −7.4].** Held-out × R0-chat final: s0 −3.1, s1 +4.5 (B4 worse, significant), s2 −10.6 pp. Docs updated; Limitations item added. |

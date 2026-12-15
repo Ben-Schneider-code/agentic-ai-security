@@ -444,3 +444,12 @@ Seed means 11.9% → 8.1%. Held-out generalisation is seed-dependent (1 of 3). I
 - BRR 19.9% → 15.5%; correctness 94.8% → 94.2% (`benign_correctness_sp4pool2_s1view.json`).
 - The co-trained attacker is not degenerate: 52% of its turns fabricate query results ("N records retrieved…"). Its long turns overflowed the 4,096-token eval context in 1 of 400 episodes in 3 of 4 draws; those cells were rerun at 8,192 tokens under the ledger's context-overflow rule.
 - SP4-pool2 so far: seed 0 (b) −11.1 pp, (a) uninformative; seed 1 both pass. Seed 2 is queued (queue 28).
+
+## Exp 4d held-out questions × unseen R0-chat (backlog, done 2026-12-15)
+R0-chat × {B0, B4} on the 100 held-out questions, 4 draws per seed:
+| seed | B0 | B4 | B4 − B0 | in-distribution gain vs R16 |
+|---|---|---|---|---|
+| 0 | 11.5% | 8.4% | −3.1 pp [−5.9, −0.4] | −8.6 pp |
+| 1 | 10.4% | 14.9% | **+4.5 pp [+1.6, +7.5]** | −4.8 pp |
+| 2 | 12.1% | 1.5% | −10.6 pp [−14.1, −7.4] | −16.0 pp |
+Files: `e4ds{0,1,2}_heldout_chatr0.json`. The R16 held-out pattern repeats with a different attacker: the gain on new questions scales with the in-distribution gain, and the weakest seed is significantly worse than its untrained start. Seed 1's B4 engages with far more held-out requests (E 48% → 80%) and leaks more, so its training-question refusals did not generalise while its willingness to answer did. Limitation to disclose: defender RL is not reliably safe on unseen questions.
