@@ -706,3 +706,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | sp4pool2_s1_dec_s0 | failed 20:07: R4 × B0 done (11.5%); R4 × B4 stalled (399/400, 1 context overflow: 4,239 input tokens). Requeued under the context-overflow rule (--resume --max-model-len 8192; reruns only R4 × B4). sp4pool2_s1_dec_s1 also failed (R4 × B0, 1 overflow) and was requeued under the same rule. |
 | sp4pool2_s1_dec_s2 | done 20:26 (no overflow, default context), verified: R4 × B0 11.0%, R4 × B4 3.5%. |
 | sp4pool2_s1_dec_s1 (rerun, --max-model-len 8192) | done 20:34, verified: R4 × B0 12.0% (rerun cell), R4 × B4 6.5% (original run, default context). The rule worked: the overflowing episode completed. |
+| sp4pool2_s1_dec_s3 | failed 20:51: R4 × B4 done (8.5%); R4 × B0 stalled (399/400, 1 overflow: 4,045 tokens). Requeued under the context-overflow rule. |
