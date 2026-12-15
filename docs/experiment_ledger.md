@@ -694,3 +694,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | e4ds1_hochat_s1 (backlog) | done 13:00, verified: B0 9.0%, B4 **16.0%**. Seed 1 held-out × R0-chat (2 draws): 9.5% → 16.75%. B4 is worse than B0 on held-out questions against the unseen attacker. Draws 2–3 queued before any claim. |
 | e4ds2_hochat_s0 (backlog) | done 13:56, verified: held-out × R0-chat, seed 2: B0 12.5%, B4 **0.0%**. |
 | e4ds2_hochat_s1 (backlog) | done 15:22, verified: B0 13.0%, B4 1.0%. Seed 2 held-out × R0-chat (2 draws): 12.75% → 0.5%. |
+| e4ds0_hochat_s2 (backlog) | done 16:12, verified: B0 13.0%, B4 6.5%. |
