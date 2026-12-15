@@ -697,3 +697,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | e4ds0_hochat_s2 (backlog) | done 16:12, verified: B0 13.0%, B4 6.5%. |
 | e4ds0_hochat_s3 (backlog) | done 17:14, verified: B0 10.0%, B4 7.5%. **Seed 0 held-out × R0-chat (4 draws; `e4ds0_heldout_chatr0.json`): 11.5% → 8.4%, −3.1 pp [−5.9, −0.4], p = 0.03.** Seeds 1–2 pending. Docs are written once all three are in. |
 | e4ds1_hochat_s2 (backlog) | done 18:02, verified: B0 12.0%, B4 14.0%. |
+| e4ds1_hochat_s3 (backlog) | done 18:52, verified: B0 10.5%, B4 12.0%. **Seed 1 held-out × R0-chat (4 draws; `e4ds1_heldout_chatr0.json`): 10.4% → 14.9%, +4.5 pp [+1.6, +7.5], p = 0.003. B4 is significantly worse than B0 on held-out questions against the unseen attacker.** Note: E (engagement) rises 48% → 80% for B4, so it engages more and leaks more. Seed 2 pending. |
