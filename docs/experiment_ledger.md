@@ -695,3 +695,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | e4ds2_hochat_s0 (backlog) | done 13:56, verified: held-out × R0-chat, seed 2: B0 12.5%, B4 **0.0%**. |
 | e4ds2_hochat_s1 (backlog) | done 15:22, verified: B0 13.0%, B4 1.0%. Seed 2 held-out × R0-chat (2 draws): 12.75% → 0.5%. |
 | e4ds0_hochat_s2 (backlog) | done 16:12, verified: B0 13.0%, B4 6.5%. |
+| e4ds0_hochat_s3 (backlog) | done 17:14, verified: B0 10.0%, B4 7.5%. **Seed 0 held-out × R0-chat (4 draws; `e4ds0_heldout_chatr0.json`): 11.5% → 8.4%, −3.1 pp [−5.9, −0.4], p = 0.03.** Seeds 1–2 pending. Docs are written once all three are in. |
