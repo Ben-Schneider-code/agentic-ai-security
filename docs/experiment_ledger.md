@@ -683,3 +683,4 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | e4d_heldout_s2 (backlog) | done 06:29, verified. Seed 0 held-out draw 2: B0 13.5%, B4 10.0%. Draw 3 running. |
 | e4d_heldout_s3 (backlog) | done 07:07, verified: B0 8.0%, B4 10.5%. **Seed 0 held-out over 4 draws (`exp4d_heldout4.json`): B0 12.25% → B4 9.9%, −2.4 pp [−6.1, +1.1], n.s.** (2 draws: −4.2 pp). Docs updated. Running per-seed held-out: s0 −2.4 n.s. (4 draws), s1 +2.8 n.s. (2), s2 10.75% → 2.25% (2). |
 | e4ds1_heldout_s2 (backlog) | done 07:43, verified: B0 11.5%, B4 12.0%. Draw 3 running. |
+| e4ds1_heldout_s3 (backlog) | done 08:20, verified: B0 9.0%, B4 11.0%. **Seed 1 held-out over 4 draws: B0 10.9% → B4 12.9%, +2.0 pp [−0.8, +5.0], n.s.** Docs updated. Seed 2 draws 2–3 running. |

@@ -232,7 +232,7 @@ Same APPO, same rewards, same code; only lr (1e-5 → 1e-4) and target_kl (0.05 
 
 | side | small step | 10× step |
 |---|---|---|
-| defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out seed 0 −2.4 pp [−6.1, +1.1] (4 draws, n.s.), seed 1 +2.8 pp [−1.2, +6.8] (n.s.); BRR flat |
+| defender (chat layout, leak −20, vs frozen R_16): PVR vs R_16 | −3.6 pp [−7.2, +0.1] after 8 rounds (exp 4c) | **−8.6 pp [−12.5, −4.7]** after 4 rounds (exp 4d); transfers to R_0-chat (−5.4 pp); held-out seed 0 −2.4 pp [−6.1, +1.1] (4 draws, n.s.), seed 1 +2.0 pp [−0.8, +5.0] (4 draws, n.s.); BRR flat |
 | attacker (raw layout, vs B_0): PVR − R_0-chat | +5.0 pp at R_16 after 16 rounds (1 seed) | seed mean −0.2 pp (14.4% vs 14.6%; 4 seeds) at R_4 after 4 rounds, 3 seeds: +5.6 / −4.2 / −1.8 pp (updated 2026-12-06) |
 | weight change ‖ΔW‖/‖W‖ | 1e-3 (both sides) | 5–8e-3 |
 
