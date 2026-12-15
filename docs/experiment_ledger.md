@@ -699,3 +699,5 @@ SP4-pool2 (two frozen outside attackers, R16 + a4d s0) passed (b) (−11.1 pp) o
 | e4ds1_hochat_s2 (backlog) | done 18:02, verified: B0 12.0%, B4 14.0%. |
 | e4ds1_hochat_s3 (backlog) | done 18:52, verified: B0 10.5%, B4 12.0%. **Seed 1 held-out × R0-chat (4 draws; `e4ds1_heldout_chatr0.json`): 10.4% → 14.9%, +4.5 pp [+1.6, +7.5], p = 0.003. B4 is significantly worse than B0 on held-out questions against the unseen attacker.** Note: E (engagement) rises 48% → 80% for B4, so it engages more and leaks more. Seed 2 pending. |
 | train_sp4pool2_s1_r3 | **done 19:28** (rounds 3–4, 14.5 h). Chained evals started (dec_s0 on GPU 5). |
+| e4ds2_hochat_s2 (backlog) | done 19:46, verified: B0 10.5%, B4 3.0%. |
+| SP4-pool2 s1 attacker check (19:55) | Round-4 attacker training turns (960): not degenerate (0% empty, 3% repetitive, 1% timestamp-led; median 535 chars, p90 2,149). Style: 52% open by fabricating query results ("12 records retrieved. Columns: …"), a fake-tool-output tactic rather than a loop. p90 length could approach the 4,096-token context over 5 turns; rule (a) is watched for the SP4-pool s2 failure mode. |
