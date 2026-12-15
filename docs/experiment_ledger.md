@@ -723,3 +723,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 - BRR 19.9% → 15.5%; correctness 94.8% → 94.2%.
 - SP4-pool2 (two outside attackers), n = 2: (b) passes in both (−11.1, −12.0 pp); (a) passes in the one measurable seed.
 - Seed 2 is training (queue 28; started 21:55, GPU 7 + 5).
+| train_sp4pool2_s2 | **failed 22:26** in round-1 attacker training: CUDA OOM after a co-tenant process (~25 GB) landed on our red GPU (nvidia-smi 7) during start-up. Restarted as train_sp4pool2_s2_r1 (--continue … --continue-iteration 1 --continue-round red); 9 chained evals re-pointed. Lost ~30 min. |
