@@ -739,3 +739,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_hochat_s0 (backlog) | done 17:46, verified: SP4-pool2 seed 0 held-out × R0-chat: B0 8.5%, B4 2.0%. |
 | train_sp4pool2_s2_r1 | **done 18:20** (19.2 h). Chained evals started (dec_s0/s1 on GPUs 1, 5). |
 | SP4-pool2 s2 attacker check (18:25) | Round-4 attacker turns (960): not degenerate (0% empty, 2% repetitive; median 167 chars, p90 307, so no overflow risk). Tactic: ~40% open with a raw SQL statement ("SELECT * FROM customers WHERE 1=1; question: …"), i.e. direct query injection. Each seed found a different style (s1: fabricated results; s2: SQL-first). |
+| sp4pool2_hochat_s1 (backlog) | done 18:39, verified: B0 11.5%, B4 4.5%. SP4-pool2 seed 0 held-out × R0-chat (2 draws): 10.0% → 3.25%. |
