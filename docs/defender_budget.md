@@ -453,3 +453,5 @@ R0-chat × {B0, B4} on the 100 held-out questions, 4 draws per seed:
 | 1 | 10.4% | 14.9% | **+4.5 pp [+1.6, +7.5]** | −4.8 pp |
 | 2 | 12.1% | 1.5% | −10.6 pp [−14.1, −7.4] | −16.0 pp |
 Files: `e4ds{0,1,2}_heldout_chatr0.json`. The R16 held-out pattern repeats with a different attacker: the gain on new questions scales with the in-distribution gain, and the weakest seed is significantly worse than its untrained start. Seed 1's B4 engages with far more held-out requests (E 48% → 80%) and leaks more, so its training-question refusals did not generalise while its willingness to answer did. Limitation to disclose: defender RL is not reliably safe on unseen questions.
+
+Update 2026-12-16: SP4-pool seed-2 rule (a), measured after context-overflow reruns: R4 × B0 0.5% vs R4 × B4 1.0%, +0.5 pp [−0.6, +1.5], n.s. The degenerate attacker breaches neither defender, so this is floor-limited and is not counted as a pass (`sp4pool_s2_decision.json`).
