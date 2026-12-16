@@ -751,3 +751,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s2_chatr0_s1 | done 19:34, verified 15.5%. dec_s3 R4 × B4 rerun started 19:34 (GPU 5). |
 | sp4pool2_s2_chatr0_s2 | done 19:37, verified 11.5%. sp4pool2_s2_benign running (GPU 7). |
 | sp4pool2_s2_chatr0_s3 | verified 7.0%. **SP4-pool2 seed-2 rule (b) (`sp4pool2_s2_chatr0.json`): R0-chat × B4 11.4% vs B0 14.6%, −3.2 pp [−7.2, +0.9], p = 0.13. Does not pass** (CI includes 0). It is not significantly worse than B0, unlike SP4 (+13.5 pp). Rule (a) is pending the quarantined-cell rerun; draws 0–2 already show the exploit. |
+| sp4pool2_s2_dec_s3 (R4 × B4 rerun after quarantine) | done 19:50, verified 25.5% (uncapped rerun clean). **SP4-pool2 seed-2 rule (a) (`sp4pool2_s2_decision.json`): FAILS. R4 × B0 15.0% → R4 × B4 26.6%, +11.6 pp [+7.4, +15.9].** The co-adaptation exploit is back in this seed, at SP4's magnitude (+23.4 / +12.4 pp). train_exp4d_s3 started 19:50 (GPU 5 + 1). |
