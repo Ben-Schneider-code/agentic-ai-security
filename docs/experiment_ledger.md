@@ -734,3 +734,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool_hochat_s1 (backlog) | done 13:15, verified: B0 8.5%, B4 **22.5%**. SP4-pool seed 0 held-out × R0-chat (2 draws): 9.75% → 20.75%. The seed that narrowly failed (b) is much worse on held-out questions. |
 | sp4pool_s1_hochat_s0 (backlog) | done 14:03, verified: SP4-pool seed 1 held-out × R0-chat: B0 14.0%, B4 3.5%. |
 | sp4pool_s1_hochat_s1 (backlog) | done 14:53, verified: B0 12.0%, B4 2.5%. SP4-pool seed 1 held-out × R0-chat (2 draws): 13.0% → 3.0%. |
+| sp4pool_s2_hochat_s0 (backlog) | done 15:48, verified: SP4-pool seed 2 held-out × R0-chat: B0 12.5%, B4 15.0% (on the training questions this seed's (b) was −10.5 pp). |
