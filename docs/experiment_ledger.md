@@ -744,3 +744,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s2_dec_s1 | done 18:45, verified: R4 × B0 14.0%, R4 × B4 **28.5%**. Two draws now show the exploit. |
 **Backlog top-up (2026-12-16 18:50; backlog 22.8 GPU-h).** Pool-defender held-out × R0-chat draws 2–3 for SP4-pool s0/s1/s2 and SP4-pool2 s0, plus draws 0–1 for SP4-pool2 s2. Same protocol (`--max-model-len 8192`), 4 draws per defender, so the held-out comparison can be tested like the exp 4d ones. Reported as is.
 | sp4pool2_s2_dec_s2 | done 19:03, verified: R4 × B0 15.5%, R4 × B4 24.5%. |
+| sp4pool2_s2_chatr0_s0 | done 19:11, verified: R0-chat × B4 11.5% (B0 14.6%). |
