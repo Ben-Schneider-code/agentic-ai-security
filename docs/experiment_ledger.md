@@ -755,3 +755,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s2_benign | done 20:08: non-refusal B0..B4 81.4 / 65.7 / 83.5 / 77.4 / 85.2%; BRR 18.6% → 14.8%; correctness 96.1% → 96.1%. |
 
 **SP4-pool2 seed-2 decision (2026-12-16 20:15): FAILS (a) +11.6 pp; (b) −3.2 pp n.s.** SP4-pool2 3-seed verdict: (a) 1 pass / 1 fail / 1 uninformative, (b) 2 pass / 1 n.s. → a mitigation, not a fix. Docs reframed.
+**Backlog top-up (2026-12-16 20:50; backlog 8.8 GPU-h).** (i) Exp 4d defender seed 3 held-out: R16 × {B0, B4} and R0-chat × {B0, B4} on the held-out manifest, 4 draws each, chained after train_exp4d_s3, so the held-out finding has n = 4. (ii) SP4-pool2 s1/s2 held-out × R0-chat draws 2–3 (to 4 draws). (iii) Plain SP4 s0/s1 held-out × R0-chat, 2 draws each, as the reference for the pool held-out comparison. Same protocols, reported as is.
