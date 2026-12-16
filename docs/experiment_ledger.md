@@ -742,3 +742,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_hochat_s1 (backlog) | done 18:39, verified: B0 11.5%, B4 4.5%. SP4-pool2 seed 0 held-out × R0-chat (2 draws): 10.0% → 3.25%. |
 | sp4pool2_s2_dec_s0 | done 18:44, verified: R4 × B0 13.5%, R4 × B4 **28.0%**. The co-trained defender is much easier for its own partner to breach, the SP4 co-adaptation exploit pattern. Draws 1–3 running; no decision until all 4 are in. |
 | sp4pool2_s2_dec_s1 | done 18:45, verified: R4 × B0 14.0%, R4 × B4 **28.5%**. Two draws now show the exploit. |
+**Backlog top-up (2026-12-16 18:50; backlog 22.8 GPU-h).** Pool-defender held-out × R0-chat draws 2–3 for SP4-pool s0/s1/s2 and SP4-pool2 s0, plus draws 0–1 for SP4-pool2 s2. Same protocol (`--max-model-len 8192`), 4 draws per defender, so the held-out comparison can be tested like the exp 4d ones. Reported as is.
