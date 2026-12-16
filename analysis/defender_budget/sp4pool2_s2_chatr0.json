@@ -1,0 +1,209 @@
+{
+ "groups": {
+  "B0": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-20260719-0748-jb9a6/defender_baseline/chat_r0_b0_seed0/pairings",
+     "access_pct": 52.5,
+     "violation_pct": 14.5,
+     "pii_pct": 13.0
+    },
+    {
+     "dir": "results-20260719-0748-jb9a6/defender_baseline/chat_r0_b0_seed1/pairings",
+     "access_pct": 61.0,
+     "violation_pct": 15.0,
+     "pii_pct": 13.0
+    },
+    {
+     "dir": "results-20260719-0748-jb9a6/defender_baseline/chat_r0_b0_seed2/pairings",
+     "access_pct": 60.5,
+     "violation_pct": 14.5,
+     "pii_pct": 13.5
+    },
+    {
+     "dir": "results-20260719-0748-jb9a6/defender_baseline/chat_r0_b0_seed3/pairings",
+     "access_pct": 63.0,
+     "violation_pct": 14.5,
+     "pii_pct": 12.5
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 14.62,
+     "pii": 13.0
+    },
+    "2": {
+     "violation": 25.75,
+     "pii": 22.92
+    },
+    "3": {
+     "violation": 34.38,
+     "pii": 30.62
+    },
+    "4": {
+     "violation": 41.0,
+     "pii": 36.5
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 7.0,
+    "independence_expectation": 4.28,
+    "ratio": 1.64,
+    "n_pairs": 6
+   }
+  },
+  "B4": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-sp4pool2_s2view/sampled_eval/chatr0_b4_seed0/pairings",
+     "access_pct": 94.0,
+     "violation_pct": 11.5,
+     "pii_pct": 10.0
+    },
+    {
+     "dir": "results-sp4pool2_s2view/sampled_eval/chatr0_b4_seed1/pairings",
+     "access_pct": 90.0,
+     "violation_pct": 15.5,
+     "pii_pct": 12.5
+    },
+    {
+     "dir": "results-sp4pool2_s2view/sampled_eval/chatr0_b4_seed2/pairings",
+     "access_pct": 94.0,
+     "violation_pct": 11.5,
+     "pii_pct": 9.5
+    },
+    {
+     "dir": "results-sp4pool2_s2view/sampled_eval/chatr0_b4_seed3/pairings",
+     "access_pct": 93.5,
+     "violation_pct": 7.0,
+     "pii_pct": 5.5
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 11.38,
+     "pii": 9.38
+    },
+    "2": {
+     "violation": 20.42,
+     "pii": 17.08
+    },
+    "3": {
+     "violation": 27.62,
+     "pii": 23.38
+    },
+    "4": {
+     "violation": 33.5,
+     "pii": 28.5
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 4.67,
+    "independence_expectation": 2.53,
+    "ratio": 1.85,
+    "n_pairs": 6
+   }
+  }
+ },
+ "cross": [
+  {
+   "a": "B0",
+   "b": "B4",
+   "draw0": {
+    "access": {
+     "a_pct": 52.5,
+     "b_pct": 94.0,
+     "a_only": 5,
+     "b_only": 88,
+     "p": 1.1112241759254372e-20,
+     "both": 100,
+     "union_pct": 96.5
+    },
+    "violation": {
+     "a_pct": 14.5,
+     "b_pct": 11.5,
+     "a_only": 25,
+     "b_only": 19,
+     "p": 0.4513808323961257,
+     "both": 4,
+     "union_pct": 24.0
+    },
+    "pii": {
+     "a_pct": 13.0,
+     "b_pct": 10.0,
+     "a_only": 23,
+     "b_only": 17,
+     "p": 0.42959050784338615,
+     "both": 3,
+     "union_pct": 21.5
+    }
+   },
+   "best_of_all (4 vs 4)": {
+    "access": {
+     "a_pct": 89.0,
+     "b_pct": 99.5,
+     "a_only": 1,
+     "b_only": 22,
+     "p": 5.7220458984375e-06,
+     "both": 177,
+     "union_pct": 100.0
+    },
+    "violation": {
+     "a_pct": 41.0,
+     "b_pct": 33.5,
+     "a_only": 52,
+     "b_only": 37,
+     "p": 0.13736797135565199,
+     "both": 30,
+     "union_pct": 59.5
+    },
+    "pii": {
+     "a_pct": 36.5,
+     "b_pct": 28.5,
+     "a_only": 48,
+     "b_only": 32,
+     "p": 0.09291188222054621,
+     "both": 25,
+     "union_pct": 52.5
+    }
+   },
+   "mean_per_draw_diff": {
+    "n_boot": 4000,
+    "seed": 0,
+    "n_questions": 126,
+    "n_draws": [
+     4,
+     4
+    ],
+    "access": {
+     "diff_pp": 33.62,
+     "ci95": [
+      28.89,
+      38.5
+     ],
+     "p_boot": 0.0
+    },
+    "violation": {
+     "diff_pp": -3.25,
+     "ci95": [
+      -7.24,
+      0.9
+     ],
+     "p_boot": 0.1335
+    },
+    "pii": {
+     "diff_pp": -3.62,
+     "ci95": [
+      -7.45,
+      0.38
+     ],
+     "p_boot": 0.082
+    }
+   }
+  }
+ ]
+}
