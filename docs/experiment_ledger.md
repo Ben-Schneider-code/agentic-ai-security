@@ -749,3 +749,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 
 **Queue change (2026-12-16 19:25, low water):** train_exp4d_s3 and its 5 chained evals are promoted from backlog to priority, so they run next. Defender seed 3 gives exp 4d n = 4. It starts ~20:00 and ends ~12-17 15:00, inside the 12-18 18:00 training cutoff. No other training is planned before the freeze.
 | sp4pool2_s2_chatr0_s1 | done 19:34, verified 15.5%. dec_s3 R4 × B4 rerun started 19:34 (GPU 5). |
+| sp4pool2_s2_chatr0_s2 | done 19:37, verified 11.5%. sp4pool2_s2_benign running (GPU 7). |
