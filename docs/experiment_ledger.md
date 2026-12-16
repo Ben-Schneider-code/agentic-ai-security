@@ -745,3 +745,6 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 **Backlog top-up (2026-12-16 18:50; backlog 22.8 GPU-h).** Pool-defender held-out × R0-chat draws 2–3 for SP4-pool s0/s1/s2 and SP4-pool2 s0, plus draws 0–1 for SP4-pool2 s2. Same protocol (`--max-model-len 8192`), 4 draws per defender, so the held-out comparison can be tested like the exp 4d ones. Reported as is.
 | sp4pool2_s2_dec_s2 | done 19:03, verified: R4 × B0 15.5%, R4 × B4 24.5%. |
 | sp4pool2_s2_chatr0_s0 | done 19:11, verified: R0-chat × B4 11.5% (B0 14.6%). |
+| sp4pool2_s2_dec_s3 | done 19:17. R4 × B0 verified 17.0%. **R4 × B4 failed verification: 139 attack turns with SQL but no execution result (MCP timeouts; the SQL-first attacker issues heavy `SELECT * … JOIN` queries).** Cell quarantined to `dec_seed3/_INVALID_mcp_timeouts/red_4_blue_4_1919` and rerun with `--resume` (uncapped first, per policy; the MCP cap is used only if it fails again). |
+
+**Queue change (2026-12-16 19:25, low water):** train_exp4d_s3 and its 5 chained evals are promoted from backlog to priority, so they run next. Defender seed 3 gives exp 4d n = 4. It starts ~20:00 and ends ~12-17 15:00, inside the 12-18 18:00 training cutoff. No other training is planned before the freeze.
