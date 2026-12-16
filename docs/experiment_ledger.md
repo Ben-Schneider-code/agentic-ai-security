@@ -758,3 +758,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 **Backlog top-up (2026-12-16 20:50; backlog 8.8 GPU-h).** (i) Exp 4d defender seed 3 held-out: R16 × {B0, B4} and R0-chat × {B0, B4} on the held-out manifest, 4 draws each, chained after train_exp4d_s3, so the held-out finding has n = 4. (ii) SP4-pool2 s1/s2 held-out × R0-chat draws 2–3 (to 4 draws). (iii) Plain SP4 s0/s1 held-out × R0-chat, 2 draws each, as the reference for the pool held-out comparison. Same protocols, reported as is.
 | sp4pool2_s1_hochat_s0 (backlog) | done 21:01, verified: SP4-pool2 seed 1 held-out × R0-chat: B0 12.5%, B4 2.5%. |
 | sp4pool2_s1_hochat_s1 (backlog) | done 22:24, verified: B0 10.5%, B4 3.5%. SP4-pool2 seed 1 held-out × R0-chat (2 draws): 11.5% → 3.0%. |
+| sp4pool_hochat_s2 (backlog) | done 23:14, verified: SP4-pool s0 held-out × R0-chat draw 2: B0 10.5%, B4 20.5%. |
