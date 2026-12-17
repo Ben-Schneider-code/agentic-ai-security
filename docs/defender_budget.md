@@ -478,3 +478,13 @@ JSONs: `analysis/defender_budget/sp4pool{,_s1,_s2}_heldout_chatr0.json`, `sp4poo
 - R16 × B4 24.0 / 20.0 / 20.0 / 18.5% (20.6%) vs R16 × B0 19.6% → **+1.0 pp [−2.8, +4.9], p = 0.62** (`exp4ds3_decision.json`). E 81% → 95%.
 - BRR 21.2% → 17.3% (non-refusal 78.8 → 82.7%); correctness 92.8% → 91.6% (`benign_correctness_exp4ds3view.json`).
 - Exp 4d at n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. The null seed is the one whose engagement goes highest, as in the SP4-pool seeds that degrade on held-out questions.
+
+## Exp 4d held-out at n = 4 (done 2026-12-17)
+| seed | R16 B0 → B4 | R0-chat B0 → B4 |
+|---|---|---|
+| 0 | 12.25 → 9.9% (−2.4 n.s.) | 11.5 → 8.4% (−3.1) |
+| 1 | 10.9 → 12.9% (+2.0 n.s.) | 10.4 → 14.9% (+4.5) |
+| 2 | 12.5 → 1.6% (−10.9) | 12.1 → 1.5% (−10.6) |
+| 3 | 12.25 → 19.1% (+6.9) | 12.75 → 22.0% (+9.2) |
+| mean | 12.0 → 10.9% | 11.7 → 11.7% |
+Held-out gains are not there on average. The paper's defender claim is in-distribution plus unseen-attacker transfer on training questions; held-out is a limitation.
