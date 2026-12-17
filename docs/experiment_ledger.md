@@ -803,3 +803,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | ops (18:30) | GPU 5 taken by a co-tenant (a38das, ~37 GB), so train_exp4d_s4 can only start on GPUs 1 + 7. Single-GPU backlog kept refilling them, so the 25 pending backlog jobs are parked until training starts; unpark afterwards. |
 | e4ds3_hochat_s3 | done 18:28, verified: B0 11.5%, B4 22.0%. **Exp 4d seed 3 held-out × R0-chat: 12.75% → 22.0%, +9.2 pp [+5.8, +12.8].** 4-seed held-out means: R16 12.0 → 10.9%, R0-chat 11.7 → 11.7%. Docs updated (abstract wording, A5, Limitations). |
 | sp4_s0_hochat_s3 (backlog) | done 19:14, verified: B0 12.5%, B4 19.0%. **Plain SP4 seed 0 held-out × R0-chat (4 draws; `sp4_heldout_chatr0.json`): 12.0% → 21.5%, +9.5 pp [+5.9, +13.0].** GPU 7 now held for train_exp4d_s4 (GPU 1 frees ~19:20). |
+| sp4_s1_hochat_s2 (backlog) | done 19:16, verified: plain SP4 s1 held-out × R0-chat draw 2: B0 10.5%, B4 27.0%. GPUs 1 + 7 free for train_exp4d_s4. |
