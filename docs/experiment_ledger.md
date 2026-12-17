@@ -763,3 +763,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 **Backlog top-up (2026-12-17 00:50; backlog 18.4 GPU-h).** Plain SP4 s0/s1 held-out × R0-chat draws 2–3 (to 4 draws, the reference for the pool held-out comparison). Reported as is.
 | sp4pool_s1_hochat_s2 (backlog) | done 00:55, verified: SP4-pool s1 held-out × R0-chat draw 2: B0 11.0%, B4 2.5%. |
 | sp4pool_s1_hochat_s3 (backlog) | done 01:45, verified: B0 13.0%, B4 4.0%. **SP4-pool seed 1 held-out × R0-chat (4 draws; `sp4pool_s1_heldout_chatr0.json`): 12.5% → 3.1%, −9.4 pp [−13.1, −6.0].** It engages with 90% of requests and leaks less, so this defender genuinely improved. |
+| sp4pool_s2_hochat_s2 (backlog) | done 02:39, verified: SP4-pool s2 held-out × R0-chat draw 2: B0 8.5%, B4 18.0%. |
