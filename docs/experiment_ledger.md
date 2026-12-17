@@ -789,3 +789,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | e4ds3_r16_s1 | done 15:59, verified: exp4d s3 R16 × B4 draw 1 = 20.0%. |
 | e4ds3_r16_s2 | done 16:16, verified: exp4d s3 R16 × B4 draw 2 = 20.0%. |
 | e4ds3_r16_s3 | done 16:18, verified 18.5%. **Exp 4d seed 3 (`exp4ds3_decision.json`): R16 × B0 19.6% → R16 × B4 20.6%, +1.0 pp [−2.8, +4.9], p = 0.62, null.** E 81% → 95% (near-total engagement, as in the failing SP4-pool seeds). Exp 4d n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; seed-mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. |
+| e4ds3_benign | done 16:27: non-refusal B0..B4 78.8 / 79.3 / 86.7 / 82.2 / 82.7%; BRR 21.2% → 17.3%; correctness 92.8% → 91.6%. **RQ4 n = 4 written into docs: 3 of 4 seeds improve, mean −7.1 pp.** |

@@ -7,6 +7,8 @@ Last updated: 2026-12-06. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-17 16:45: Abstract — replace 'cuts … from 19.6% to 9.8% on average over three seeds (every seed significant)' with 'from 19.6% to 12.5% on average over four seeds (significant in three, null in one)'; add 'but carries over to held-out questions in only some seeds'.
+- 2026-12-17 16:40: A5 — defender seed 3 is null (+1.0 pp [−2.8, +4.9]); RQ4 becomes 3 of 4 seeds improve, mean −7.1 pp (was 'every seed passes', mean −9.8). Replace 'reliable gain' with 'a gain in 3 of 4 seeds'; add seed 3 (E 81% → 95%, BRR 21.2% → 17.3%, correctness 92.8% → 91.6%).
 - 2026-12-17 11:40: A17 — pool held-out (n = 3 each, 4 draws): SP4-pool 2 of 3 seeds worse (+9.6 / −9.4 / +5.1 pp); SP4-pool2 −7.0 / −8.1 / −3.1 (n.s.) pp, matching in-distribution; engagement 90–98% vs 77–84%.
 - 2026-12-16 20:15: A17 — SP4-pool2 seed 2 fails (a) +11.6 pp, (b) n.s.; reframe the pool as a mitigation, not a fix.
 - 2026-12-16 02:45: A17 — SP4-pool s2 (a) now measured (context-overflow reruns): +0.5 pp n.s. at floor.

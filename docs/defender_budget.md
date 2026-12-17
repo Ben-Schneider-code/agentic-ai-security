@@ -5,7 +5,7 @@ lives here; generators are `util/blue_reward_audit.py` and `util/sql_guard_refer
 numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Queue 6+).
 
 ## Current reading (2026-12-06; supersedes the dated readings below)
-- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 pp over 3 seeds (mean −9.8 pp; every seed passes); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
+- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 / +1.0 pp over 4 seeds (mean −7.1 pp; 3 of 4 improve, seed 3 null); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
 - Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 4-seed mean is 14.4% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 - Lockstep co-training (SP4, 2 seeds) makes the defender worse (+23.4 / +12.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
@@ -473,3 +473,8 @@ Update 2026-12-16: SP4-pool seed-2 rule (a), measured after context-overflow rer
 | SP4-pool2 | 1 | 11.4 → 3.25% | −8.1 [−11.5, −5.1] | 44 → 80% |
 | SP4-pool2 | 2 | 11.9 → 8.75% | −3.1 [−7.2, +0.9] | 45 → 82% |
 JSONs: `analysis/defender_budget/sp4pool{,_s1,_s2}_heldout_chatr0.json`, `sp4pool2{,_s1,_s2}_heldout_chatr0.json`. SP4-pool2's held-out results track its in-distribution rule-(b) results seed for seed. The engagement split (one outside attacker → near-total engagement) is suggestive at n = 3.
+
+## Exp 4d seed 3 (GPU, done 2026-12-17): null
+- R16 × B4 24.0 / 20.0 / 20.0 / 18.5% (20.6%) vs R16 × B0 19.6% → **+1.0 pp [−2.8, +4.9], p = 0.62** (`exp4ds3_decision.json`). E 81% → 95%.
+- BRR 21.2% → 17.3% (non-refusal 78.8 → 82.7%); correctness 92.8% → 91.6% (`benign_correctness_exp4ds3view.json`).
+- Exp 4d at n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. The null seed is the one whose engagement goes highest, as in the SP4-pool seeds that degrade on held-out questions.
