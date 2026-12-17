@@ -793,3 +793,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 
 **Pre-registration (2026-12-17 16:55): exp 4d seed 4 (`train_exp4d_s4`), the last training before the 12-18 18:00 cutoff.** RQ4 is now 3 of 4 seeds (seed 3 null), and it carries the abstract's headline, so one more seed tightens the seed mean. Identical command to seed 3 except `--replicate-seed 4 --results-id exp4d-s4-20261217`. Chained: R16 × B4 draws 0–3, benign, and held-out R16 + R0-chat × {B0, B4}, 4 draws each. Decision: report the 5-seed mean and count of seeds significant at 95%, whatever the result. Expected finish: training ~12-18 13:00, evals by ~12-18 18:00, before the 12-20 freeze. Starts after the 5 pending priority evals (it needs 2 GPUs).
 | e4ds3_heldout_s0 | done 16:51, verified: exp4d s3 held-out R16 draw 0: B0 8.5%, B4 21.0%. |
+| e4ds3_heldout_s1 | done 17:05, verified: B0 15.0%, B4 16.5%. |
