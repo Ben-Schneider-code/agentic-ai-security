@@ -781,3 +781,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4_s0_hochat_s1 (backlog) | done 13:03, verified: B0 13.5%, B4 25.0%. Plain SP4 s0 held-out × R0-chat (2 draws): 13.0% → 23.0%. |
 | sp4_s1_hochat_s0 (backlog) | done 13:50, verified: plain SP4 s1 held-out × R0-chat draw 0: B0 11.0%, B4 31.5%. |
 | sp4_s1_hochat_s1 (backlog) | done 14:38, verified: B0 10.5%, B4 29.5%. Plain SP4 s1 held-out × R0-chat (2 draws): 10.75% → 30.5%. |
+| sp4_s0_hochat_s2 (backlog) | done 15:25, verified: plain SP4 s0 held-out × R0-chat draw 2: B0 9.5%, B4 21.0%. GPU 7 then entered the 30-min courtesy gap. |
