@@ -769,3 +769,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_hochat_s2 (backlog) | done 04:25, verified: SP4-pool2 s0 held-out × R0-chat draw 2: B0 11.5%, B4 2.0%. |
 | sp4pool2_hochat_s3 (backlog) | done 05:18, verified: B0 11.5%, B4 6.5%. **SP4-pool2 seed 0 held-out × R0-chat (4 draws; `sp4pool2_heldout_chatr0.json`): 10.75% → 3.75%, −7.0 pp [−9.9, −4.2].** E 47% → 77%, a smaller jump than the SP4-pool seeds (90–98%). GPU 7 idle after 05:18 (third-GPU 8 h courtesy gap). |
 | sp4pool2_s2_hochat_s0 (backlog) | done 06:12, verified: SP4-pool2 s2 held-out × R0-chat draw 0: B0 14.0%, B4 10.0%. |
+| sp4pool2_s2_hochat_s1 (backlog) | done 07:42, verified: B0 13.0%, B4 7.5%. SP4-pool2 s2 held-out × R0-chat (2 draws): 13.5% → 8.75%. A co-tenant took GPU 7 right after (12 GB, 90% util); the queue holds off per the cooldown. |
