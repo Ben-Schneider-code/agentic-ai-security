@@ -799,3 +799,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | check (17:50) | exp4d s3 held-out × R0-chat draws 0 and 1 gave identical PVRs (13.0 / 19.5%). Checked the conversations (user_message + blue_action) per cell: all draws are distinct, also in exp4ds2. Coincidence (26 and 39 of 200), no action. |
 | e4ds3_heldout_s2 | done 17:41, verified: B0 14.5%, B4 18.5%. |
 | e4ds3_hochat_s2 | done 18:00, verified: B0 13.5%, B4 27.0%. GPU 5 held for train_exp4d_s4. |
+| e4ds3_heldout_s3 | done 18:16, verified: B0 11.0%, B4 20.5%. **Exp 4d seed 3 held-out R16 (4 draws; `e4ds3_heldout.json`): 12.25% → 19.1%, +6.9 pp [+3.4, +10.5], p < 0.001: worse on new questions.** |
