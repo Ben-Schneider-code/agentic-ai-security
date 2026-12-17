@@ -786,3 +786,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | e4ds3_r16_s0 | done 15:57, verified: **exp 4d seed 3 R16 × B4 draw 0 = 24.0%** (R16 × B0 baseline 19.6%). Seeds 0–2 were 11.0 / 14.8 / 3.6%. |
 
 **Queue change (2026-12-17 16:00, low water):** the 8 exp4d s3 held-out cells (R16 and R0-chat, 4 draws each) are promoted to priority. They finish RQ4 at n = 4. No new training (freeze).
+| e4ds3_r16_s1 | done 15:59, verified: exp4d s3 R16 × B4 draw 1 = 20.0%. |
