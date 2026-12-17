@@ -759,3 +759,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s1_hochat_s0 (backlog) | done 21:01, verified: SP4-pool2 seed 1 held-out × R0-chat: B0 12.5%, B4 2.5%. |
 | sp4pool2_s1_hochat_s1 (backlog) | done 22:24, verified: B0 10.5%, B4 3.5%. SP4-pool2 seed 1 held-out × R0-chat (2 draws): 11.5% → 3.0%. |
 | sp4pool_hochat_s2 (backlog) | done 23:14, verified: SP4-pool s0 held-out × R0-chat draw 2: B0 10.5%, B4 20.5%. |
+| sp4pool_hochat_s3 (backlog) | done 00:04, verified: B0 12.5%, B4 19.0%. **SP4-pool seed 0 held-out × R0-chat (4 draws; `sp4pool_heldout_chatr0.json`): 10.6% → 20.25%, +9.6 pp [+6.1, +13.4].** B4 engages with almost every held-out request (E 43% → 97%). |
