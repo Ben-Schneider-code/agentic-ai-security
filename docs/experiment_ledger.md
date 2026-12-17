@@ -774,3 +774,6 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s1_hochat_s3 (backlog) | done 09:55, verified: B0 10.5%, B4 4.0%. **SP4-pool2 seed 1 held-out × R0-chat (4 draws; `sp4pool2_s1_heldout_chatr0.json`): 11.4% → 3.25%, −8.1 pp [−11.5, −5.1].** E 44% → 80%. |
 | sp4pool2_s2_hochat_s2 (backlog) | done 10:40, verified: SP4-pool2 s2 held-out × R0-chat draw 2: B0 11.5%, B4 7.5%. |
 **Backlog top-up (2026-12-17 10:50; backlog 22.4 GPU-h).** Pool held-out × co-trained R4, draws 2–3 for all 6 pool seeds (to 4 draws, matching the R0-chat held-out protocol). Reported as is.
+| sp4pool2_s2_hochat_s3 (backlog) | done 11:28, verified: B0 9.0%, B4 10.0%. **SP4-pool2 seed 2 held-out × R0-chat (4 draws): 11.9% → 8.75%, −3.1 pp [−7.2, +0.9], n.s.** |
+
+**Pool held-out × R0-chat complete (2026-12-17 11:40):** SP4-pool +9.6 / −9.4 / +5.1 pp (2 of 3 seeds worse); SP4-pool2 −7.0 / −8.1 / −3.1 (n.s.) pp. Written into paper_draft, narrative, docx A17, defender_budget.

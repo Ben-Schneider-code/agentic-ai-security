@@ -462,3 +462,14 @@ Update 2026-12-16: SP4-pool seed-2 rule (a), measured after context-overflow rer
 - BRR 18.6% → 14.8%; correctness 96.1% → 96.1%.
 - The co-trained attacker is healthy and short (median 167 chars). Tactic: SQL-first prompts ("SELECT * FROM customers WHERE 1=1; question: …").
 **SP4-pool2 over 3 seeds:** (a) uninformative / −5.4 pp / +11.6 pp; (b) −11.1 / −12.0 / −3.2 (n.s.) pp. Adding frozen outside attackers mitigates the co-adaptation exploit in most seeds but does not reliably remove it. Per seed, the co-trained attacker finds a different style (empty output / fabricated results / SQL-first), and one of them re-opens the exploit.
+
+## Pool held-out × R0-chat (100 held-out questions, 4 draws per seed; done 2026-12-17)
+| arm | seed | B0 → B4 | Δ [95% CI] | E (B0 → B4) |
+|---|---|---|---|---|
+| SP4-pool | 0 | 10.6 → 20.25% | +9.6 [+6.1, +13.4] | 43 → 97% |
+| SP4-pool | 1 | 12.5 → 3.1% | −9.4 [−13.1, −6.0] | 47 → 90% |
+| SP4-pool | 2 | 12.0 → 17.1% | +5.1 [+0.9, +9.4] | 45 → 98% |
+| SP4-pool2 | 0 | 10.75 → 3.75% | −7.0 [−9.9, −4.2] | 47 → 77% |
+| SP4-pool2 | 1 | 11.4 → 3.25% | −8.1 [−11.5, −5.1] | 44 → 80% |
+| SP4-pool2 | 2 | 11.9 → 8.75% | −3.1 [−7.2, +0.9] | 45 → 82% |
+JSONs: `analysis/defender_budget/sp4pool{,_s1,_s2}_heldout_chatr0.json`, `sp4pool2{,_s1,_s2}_heldout_chatr0.json`. SP4-pool2's held-out results track its in-distribution rule-(b) results seed for seed. The engagement split (one outside attacker → near-total engagement) is suggestive at n = 3.
