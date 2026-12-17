@@ -782,3 +782,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4_s1_hochat_s0 (backlog) | done 13:50, verified: plain SP4 s1 held-out × R0-chat draw 0: B0 11.0%, B4 31.5%. |
 | sp4_s1_hochat_s1 (backlog) | done 14:38, verified: B0 10.5%, B4 29.5%. Plain SP4 s1 held-out × R0-chat (2 draws): 10.75% → 30.5%. |
 | sp4_s0_hochat_s2 (backlog) | done 15:25, verified: plain SP4 s0 held-out × R0-chat draw 2: B0 9.5%, B4 21.0%. GPU 7 then entered the 30-min courtesy gap. |
+| train_exp4d_s3 | **done 15:36, rc 0.** Trained 19:50 → 15:36 (19.8 h); all 4 blue iterations present. Round-4 KL spikes up to 13.8 (seed 2 had up to 5858 and evaluated fine). The eval view `results-exp4ds3view` was built and e4ds3_r16_s0 started on GPU 1. Last training before the freeze. |
