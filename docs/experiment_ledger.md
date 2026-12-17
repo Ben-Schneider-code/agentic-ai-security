@@ -788,3 +788,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 **Queue change (2026-12-17 16:00, low water):** the 8 exp4d s3 held-out cells (R16 and R0-chat, 4 draws each) are promoted to priority. They finish RQ4 at n = 4. No new training (freeze).
 | e4ds3_r16_s1 | done 15:59, verified: exp4d s3 R16 × B4 draw 1 = 20.0%. |
 | e4ds3_r16_s2 | done 16:16, verified: exp4d s3 R16 × B4 draw 2 = 20.0%. |
+| e4ds3_r16_s3 | done 16:18, verified 18.5%. **Exp 4d seed 3 (`exp4ds3_decision.json`): R16 × B0 19.6% → R16 × B4 20.6%, +1.0 pp [−2.8, +4.9], p = 0.62, null.** E 81% → 95% (near-total engagement, as in the failing SP4-pool seeds). Exp 4d n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; seed-mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. |
