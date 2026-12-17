@@ -777,3 +777,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool2_s2_hochat_s3 (backlog) | done 11:28, verified: B0 9.0%, B4 10.0%. **SP4-pool2 seed 2 held-out × R0-chat (4 draws): 11.9% → 8.75%, −3.1 pp [−7.2, +0.9], n.s.** |
 
 **Pool held-out × R0-chat complete (2026-12-17 11:40):** SP4-pool +9.6 / −9.4 / +5.1 pp (2 of 3 seeds worse); SP4-pool2 −7.0 / −8.1 / −3.1 (n.s.) pp. Written into paper_draft, narrative, docx A17, defender_budget.
+| sp4_s0_hochat_s0 (backlog) | done 12:16, verified: plain SP4 s0 held-out × R0-chat draw 0: B0 12.5%, B4 21.0%. |
