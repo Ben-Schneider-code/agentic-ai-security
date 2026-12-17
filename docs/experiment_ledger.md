@@ -805,3 +805,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4_s0_hochat_s3 (backlog) | done 19:14, verified: B0 12.5%, B4 19.0%. **Plain SP4 seed 0 held-out × R0-chat (4 draws; `sp4_heldout_chatr0.json`): 12.0% → 21.5%, +9.5 pp [+5.9, +13.0].** GPU 7 now held for train_exp4d_s4 (GPU 1 frees ~19:20). |
 | sp4_s1_hochat_s2 (backlog) | done 19:16, verified: plain SP4 s1 held-out × R0-chat draw 2: B0 10.5%, B4 27.0%. GPUs 1 + 7 free for train_exp4d_s4. |
 | train_exp4d_s4 | **started 19:24** on GPUs 1 + 7; the 25 parked backlog jobs are unparked. Expected end ~12-18 15:00. |
+**Backlog top-up (2026-12-17 20:50; backlog 20.0 GPU-h).** Plain SP4 s0/s1 held-out × co-trained R4 × {B0, B4}, 4 draws each (8 jobs), the no-outside-attacker reference for the pool held-out R4 cells. Reported as is.
