@@ -517,3 +517,6 @@ Outside attackers in the pool vs held-out degradation: 0 → 2/2 seeds worse; 1 
 | SP4-pool2 | 1 | 9.5 → 5.0% | −4.5 [−6.6, −2.4] | −5.4 |
 | SP4-pool2 | 2 | 13.75 → 25.1% | +11.4 [+6.6, +16.2] | +11.6 |
 JSONs `sp4pool{,_s1,_s2}_heldout_r4.json`, `sp4pool2{,_s1,_s2}_heldout_r4.json`. Exploits generalise to new questions and are partner-specific.
+| plain SP4 | 0 | 14.25 → 39.25% | +25.0 [+20.2, +29.8] | +23.4 |
+| plain SP4 | 1 | 5.6 → 27.0% | +21.4 [+16.4, +26.6] | +12.4 |
+(Plain-SP4 reference rows for the table above; `sp4{,_s1}_heldout_r4.json`.)
