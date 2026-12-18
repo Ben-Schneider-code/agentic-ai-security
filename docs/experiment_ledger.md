@@ -808,3 +808,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 **Backlog top-up (2026-12-17 20:50; backlog 20.0 GPU-h).** Plain SP4 s0/s1 held-out × co-trained R4 × {B0, B4}, 4 draws each (8 jobs), the no-outside-attacker reference for the pool held-out R4 cells. Reported as is.
 | sp4_s1_hochat_s3 (backlog) | done 07:41, verified: B0 12.0%, B4 34.5%. **Plain SP4 seed 1 held-out × R0-chat (4 draws): 11.0% → 30.6%, +19.6 pp [+14.6, +24.4].** Plain SP4 held-out reference written into docs. |
 | sp4pool_hor4_s0 (backlog) | done 08:04, verified: SP4-pool s0 held-out × own R4 draw 0: B0 13.0%, B4 8.5%. |
+| sp4pool_hor4_s1 (backlog) | done 08:28, verified: B0 10.5%, B4 10.5%. SP4-pool s0 held-out × R4 (2 draws): 11.75% → 9.5%. |
