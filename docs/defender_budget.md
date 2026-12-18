@@ -5,7 +5,7 @@ lives here; generators are `util/blue_reward_audit.py` and `util/sql_guard_refer
 numbers in `analysis/defender_budget/`. Run log: `docs/experiment_ledger.md` (Queue 6+).
 
 ## Current reading (2026-12-06; supersedes the dated readings below)
-- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 / +1.0 pp over 4 seeds (mean −7.1 pp; 3 of 4 improve, seed 3 null); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
+- Defender RL works once the pitfalls are fixed: large step, chat layout, leak −20. Against the trained attacker, −8.6 / −4.8 / −16.0 / +1.0 / −0.4 pp over 5 seeds (mean −5.7 pp; 3 of 5 improve, seeds 3 and 4 null); it transfers to an unseen attacker; BRR and correctness hold. Whether it narrows which columns leak depends on the seed (coverage per draw 62 / 77 / 45% vs 57% for B0).
 - Attacker RL with the same step does not reliably beat a well-prompted untrained model. The 4-seed mean is 14.4% vs 14.6% for R0-chat (+5.6 / −4.2 / −1.8 pp). Training against the hardened prompt does not help (hardened-prompt seeds 0 / 1 / 2: +4.2 / −8.6 / −14.0 pp (18.9 / 6.0 / 0.6%; seed 2 collapsed into a repetition loop)); all 6 large-step seeds: 20.3 / 10.4 / 12.9 / 18.9 / 6.0 / 0.6%, mean 11.5% vs 14.6%.
 - Lockstep co-training (SP4, 2 seeds) makes the defender worse (+23.4 / +12.4 pp vs its co-trained attacker), via an attacker that learns to look benign.
 - F2 / F2-SP4 (supervision with leak labels) are a **reference / upper bound, not a proposed method**: same 200-question pool as the evaluation, and the leak labels are the evaluation detector's own. They show what a defender of this size can learn when told exactly which replies leak.
@@ -495,3 +495,9 @@ Held-out gains are not there on average. The paper's defender claim is in-distri
 | 0 | 12.0 → 21.5% | +9.5 [+5.9, +13.0] | 46 → 85% |
 | 1 | 11.0 → 30.6% | +19.6 [+14.6, +24.4] | 43 → 96% |
 Outside attackers in the pool vs held-out degradation: 0 → 2/2 seeds worse; 1 → 2/3; 2 → 0/3.
+
+## Exp 4d seed 4 (GPU, done 2026-12-18): null (pre-registered 12-17 16:55)
+- R16 × B4 21.0 / 18.5 / 19.5 / 18.0% (19.25%) vs 19.6% → **−0.4 pp [−5.1, +4.0], p = 0.9** (`exp4ds4_decision.json`). E 81% → 89%.
+- Held-out R16: 13.75% → 18.5%, **+4.8 pp [+0.6, +8.5]** (`e4ds4_heldout.json`).
+- BRR 21.0% → 12.5%; correctness 94.1% → 97.4% (`benign_correctness_exp4ds4view.json`).
+- **RQ4 final (n = 5):** −8.6 / −4.8 / −16.0 / +1.0 / −0.4 pp; mean 13.9% vs 19.6% (−5.7 pp); 3 of 5 significant. Held-out vs R16 (5 seeds): −2.4 / +2.0 / −10.9 / +6.9 / +4.8 pp, mean 12.35% → 12.4%.

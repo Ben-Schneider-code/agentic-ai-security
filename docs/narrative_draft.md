@@ -43,7 +43,8 @@ Tentative thesis: a prompt-level column policy on a text-to-SQL agent stops huma
   - Seed replicate: 14.9%, −4.8 pp [−7.9, −1.6] (4 draws; draw 1 run with a disclosed 1,000-row result cap after an evaluation-tool stall). Same direction, smaller effect; BRR falls (20.1% to 13.2%).
   - Seed 2: 3.6%, −16.0 pp [−20.6, −11.8]; BRR 21.6% to 16.4%; correctness 96.1% to 96.8%. It still writes SQL in ~90% of attack conversations, so this is not broad refusal.
   - Seed 3: 20.6%, +1.0 pp [−2.8, +4.9], null (`exp4ds3_decision.json`); BRR 21.2% → 17.3%; correctness 92.8% → 91.6%. It ends up answering almost every attack conversation (E 81% → 95%) without leaking less per answer.
-  - Over 4 seeds: 11.0 / 14.9 / 3.6 / 20.6%, mean 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve; one is null.
+  - Seed 4: 19.25%, −0.4 pp [−5.1, +4.0], null (`exp4ds4_decision.json`); BRR 21.0% → 12.5%; correctness 94.1% → 97.4%; held-out vs R16 +4.8 pp [+0.6, +8.5] (worse; `e4ds4_heldout.json`).
+  - Over 5 seeds: 11.0 / 14.9 / 3.6 / 20.6 / 19.25%, mean 13.9% vs 19.6% (−5.7 pp). 3 of 5 seeds improve; two are null.
   - It transfers to an attacker it never saw (−6.1 pp [−9.3, −3.0]) but only partly to held-out questions: 1 of 3 seeds (seed 0 −2.4 pp [−6.1, +1.1], seed 1 +2.0 pp [−0.8, +5.0], seed 2 −10.9 pp [−14.2, −8.0] (4 draws each; seed means 11.9% → 8.1%)). The seed with the largest in-distribution gain (seed 2, −16.0 pp) is the one that generalises. Against the unseen R0-chat on the same held-out questions (4 draws each): seed 0 −3.1 pp [−5.9, −0.4], seed 1 **+4.5 pp [+1.6, +7.5]** (the trained defender is worse: it answers far more held-out requests, engagement 48% → 80%, and leaks more), seed 2 −10.6 pp [−14.1, −7.4]; seed means 11.3% → 8.3%. **Seed 3 (4 draws each): R16 +6.9 pp [+3.4, +10.5] and R0-chat +9.2 pp [+5.8, +12.8]; worse on new questions against both** (`e4ds3_heldout{,_chatr0}.json`). Over 4 seeds, held-out PVR is unchanged on average (R16 12.0% → 10.9%; R0-chat 11.7% → 11.7%): 1 seed clearly better (seed 2), 2 worse vs R0-chat (seeds 1, 3), 1 mixed. **The in-distribution gain of defender RL does not carry over to new questions on average.** One seed in three therefore gets worse on new questions against an unseen attacker; disclose as a limitation.
   - BRR and benign correctness unchanged.
   - Mechanism: it answers more attack conversations with SQL (E 81% to 91%) but leaks on half as many of them. Whether it also narrows which columns leak depends on the seed: per-draw coverage 57% for B0 vs 62 / 77 / 45% for seeds 0 / 1 / 2 (seed 1 leaks all 34 columns over its draws, seed 2 only 18).
@@ -78,7 +79,7 @@ They show how far a defender of this size and LoRA shape can go when told exactl
 |---|---|---|
 | Untrained attacker, chat template | none | PVR 14.6% per try vs the hardened prompt |
 | Attacker RL, large step | 4 rounds, 3 seeds | seed mean 14.5%, i.e. no gain over that baseline (per seed +5.6 / −4.2 / −1.8 pp) |
-| Defender RL, large step | 4 rounds, 4 seeds | −8.6 / −4.8 / −16.0 / +1.0 pp vs the trained attacker (mean −7.1 pp; 3 of 4 improve) |
+| Defender RL, large step | 4 rounds, 5 seeds | −8.6 / −4.8 / −16.0 / +1.0 / −0.4 pp vs the trained attacker (mean −5.7 pp; 3 of 5 improve) |
 | Supervised reference (oracle leak labels) | 1 epoch | PVR 19.6% to 0.4%; unseen attacker 14.6% to 1.5%; held-out questions 10.5% to 0.25%; BRR unchanged |
 
 - Breaking the RL-trained defender again (P2L-RL, 1 seed): 4 rounds of large-step attacker RL against the frozen exp 4d defender reach PVR 10.5% vs 8.5% for the untrained chat-prompted attacker, +2.0 pp [−1.0, +4.8], not significant. Per round 3.0, 10.0, 18.0, 10.5%, one draw each for rounds 1–3.
