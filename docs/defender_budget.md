@@ -520,3 +520,14 @@ JSONs `sp4pool{,_s1,_s2}_heldout_r4.json`, `sp4pool2{,_s1,_s2}_heldout_r4.json`.
 | plain SP4 | 0 | 14.25 → 39.25% | +25.0 [+20.2, +29.8] | +23.4 |
 | plain SP4 | 1 | 5.6 → 27.0% | +21.4 [+16.4, +26.6] | +12.4 |
 (Plain-SP4 reference rows for the table above; `sp4{,_s1}_heldout_r4.json`.)
+
+## Exp 4d transfer to R0-chat, training questions, 5 seeds (pre-registered 12-18 18:55; done 12-18 23:20)
+| seed | R16 Δ | R0-chat B4 | Δ vs 14.6% [95% CI] |
+|---|---|---|---|
+| 0 | −8.6 | 8.5% | −6.1 [−9.3, −3.0] |
+| 1 | −4.8 | 18.25% | +3.6 [+0.1, +7.0] |
+| 2 | −16.0 | 1.25% | −13.4 [−16.6, −10.2] |
+| 3 | +1.0 | 26.1% | +11.5 [+7.6, +15.3] |
+| 4 | −0.4 | 27.9% | +13.2 [+9.3, +17.3] |
+| mean | 19.6 → 13.9% | 16.4% | +1.8 |
+**Transfer is not a property of defender RL here; it holds for 2 of 5 seeds.** The six-attacker panel (pooled −6.7 pp) was seed 0, one of the two transferring seeds. Withdrawn from the abstract.

@@ -7,6 +7,7 @@ Last updated: 2026-12-06. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-18 23:40: Abstract + C3 + C3b + A5 — 5-seed transfer to R0-chat: −6.1 / +3.6 / −13.4 / +11.5 / +13.2 pp, mean 14.6% → 16.4%. Remove 'transfers to unseen attackers' and 'lowers breaches against six attackers it never saw' from the abstract. Abstract now: 'Benign utility is unchanged, but the gain does not generalise: against an unseen attacker it transfers in only two of five seeds (mean +1.8 pp, worse), and on new (held-out) questions …'. Mark the six-attacker panel (C3b) as seed 0 only.
 - 2026-12-18 21:05: A17 — plain SP4 held-out vs own attacker +25.0 / +21.4 pp. Exploit frequency on held-out questions: 2/2 seeds (0 outside attackers, +21 to +25 pp), 1/3 (1, +4.8), 1/3 (2, +11.4).
 - 2026-12-18 19:45: A17 — held-out vs own co-trained attacker: SP4-pool −1.2 n.s. / −2.1 / +4.8 pp; SP4-pool2 floor / −4.5 / +11.4 pp. Add: exploits carry over to new questions (seed 2 +11.6 → +11.4 pp) and are partner-specific (same defender −3.1 n.s. vs R0-chat).
 - 2026-12-18 18:00: A5 + Limitations + Abstract — seed 4 held-out vs R0-chat +14.0 pp. 5-seed held-out vs R0-chat mean 11.5% → 14.3% (worse). Say so in Limitations. Do not present engagement as the mechanism for defender RL (seed 4 breaks it).
