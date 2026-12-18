@@ -7,6 +7,7 @@ Last updated: 2026-12-06. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-18 19:45: A17 — held-out vs own co-trained attacker: SP4-pool −1.2 n.s. / −2.1 / +4.8 pp; SP4-pool2 floor / −4.5 / +11.4 pp. Add: exploits carry over to new questions (seed 2 +11.6 → +11.4 pp) and are partner-specific (same defender −3.1 n.s. vs R0-chat).
 - 2026-12-18 18:00: A5 + Limitations + Abstract — seed 4 held-out vs R0-chat +14.0 pp. 5-seed held-out vs R0-chat mean 11.5% → 14.3% (worse). Say so in Limitations. Do not present engagement as the mechanism for defender RL (seed 4 breaks it).
 - 2026-12-18 17:45: Abstract + A5 — defender seed 4 null (−0.4 pp [−5.1, +4.0]); held-out vs R16 +4.8 pp (worse). RQ4 final: 3 of 5 seeds improve, mean 19.6% → 13.9% (−5.7 pp). Abstract: 'to 13.9% on average over five seeds (significant in three, null in two)'; held-out: 'one seed in five generalises and three get worse' (R0-chat held-out for seed 4 still running).
 - 2026-12-18 07:50: A17 — plain SP4 held-out reference (2 seeds, 4 draws): +9.5 / +19.6 pp. Add the ordering: held-out degradation in 2/2 seeds (0 outside attackers), 2/3 (1), 0/3 (2).

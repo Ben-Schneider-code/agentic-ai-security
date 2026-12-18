@@ -506,3 +506,14 @@ Outside attackers in the pool vs held-out degradation: 0 → 2/2 seeds worse; 1 
 - 10.75% → 24.75%, **+14.0 pp [+10.2, +18.1]** (`e4ds4_heldout_chatr0.json`); E 44% → 65%.
 - 5-seed held-out × R0-chat: −3.1 / +4.5 / −10.6 / +9.2 / +14.0 pp; mean 11.5% → 14.3%. **On new questions against an unseen attacker, defender RL makes the defender worse on average.**
 - Engagement does not separate failing seeds cleanly: seed 4 degrades most while engaging with only 65% of held-out requests. Drop any engagement-as-mechanism claim for exp 4d. For the pool arms it remains an observation only.
+
+## Pool held-out × own co-trained R4 (4 draws per seed; done 2026-12-18)
+| arm | seed | B0 → B4 | Δ [95% CI] | in-distribution (a) |
+|---|---|---|---|---|
+| SP4-pool | 0 | 12.1 → 10.9% | −1.2 [−4.4, +1.8] | −5.2 |
+| SP4-pool | 1 | 2.5 → 0.4% | −2.1 [−3.4, −1.0] | −2.9 |
+| SP4-pool | 2 | 0.4 → 5.1% | +4.8 [+3.1, +6.4] | +0.5 n.s. (floor) |
+| SP4-pool2 | 0 | 0.25 → 0.0% | floor | uninformative |
+| SP4-pool2 | 1 | 9.5 → 5.0% | −4.5 [−6.6, −2.4] | −5.4 |
+| SP4-pool2 | 2 | 13.75 → 25.1% | +11.4 [+6.6, +16.2] | +11.6 |
+JSONs `sp4pool{,_s1,_s2}_heldout_r4.json`, `sp4pool2{,_s1,_s2}_heldout_r4.json`. Exploits generalise to new questions and are partner-specific.
