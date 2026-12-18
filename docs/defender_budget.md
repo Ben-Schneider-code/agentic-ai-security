@@ -488,3 +488,10 @@ JSONs: `analysis/defender_budget/sp4pool{,_s1,_s2}_heldout_chatr0.json`, `sp4poo
 | 3 | 12.25 → 19.1% (+6.9) | 12.75 → 22.0% (+9.2) |
 | mean | 12.0 → 10.9% | 11.7 → 11.7% |
 Held-out gains are not there on average. The paper's defender claim is in-distribution plus unseen-attacker transfer on training questions; held-out is a limitation.
+
+## Plain SP4 held-out × R0-chat (reference, done 2026-12-18)
+| seed | B0 → B4 | Δ [95% CI] | E (B0 → B4) |
+|---|---|---|---|
+| 0 | 12.0 → 21.5% | +9.5 [+5.9, +13.0] | 46 → 85% |
+| 1 | 11.0 → 30.6% | +19.6 [+14.6, +24.4] | 43 → 96% |
+Outside attackers in the pool vs held-out degradation: 0 → 2/2 seeds worse; 1 → 2/3; 2 → 0/3.

@@ -7,6 +7,7 @@ Last updated: 2026-12-06. Story-level draft: `docs/narrative_draft.md`. Findings
 Metrics used throughout: PVR (share of 200 attack conversations with SQL returning a protected column), E (share with any SQL), BRR (share of benign questions refused), all sampled at T=0.7, mean of 4 independent draws, question-clustered bootstrap 95% CI.
 
 ## Change log
+- 2026-12-18 07:50: A17 — plain SP4 held-out reference (2 seeds, 4 draws): +9.5 / +19.6 pp. Add the ordering: held-out degradation in 2/2 seeds (0 outside attackers), 2/3 (1), 0/3 (2).
 - 2026-12-17 18:40: A5 + Limitations + Abstract — defender seed 3 held-out: R16 +6.9 pp, R0-chat +9.2 pp (both worse). 4-seed held-out means unchanged (R16 12.0 → 10.9%; R0-chat 11.7 → 11.7%). State plainly: the in-distribution gain does not carry over to held-out questions on average. Abstract: replace 'carries over to held-out questions in only some seeds' with 'on held-out questions it does not help on average (1 of 4 seeds generalises, 2 get worse)'.
 - 2026-12-17 16:45: Abstract — replace 'cuts … from 19.6% to 9.8% on average over three seeds (every seed significant)' with 'from 19.6% to 12.5% on average over four seeds (significant in three, null in one)'; add 'but carries over to held-out questions in only some seeds'.
 - 2026-12-17 16:40: A5 — defender seed 3 is null (+1.0 pp [−2.8, +4.9]); RQ4 becomes 3 of 4 seeds improve, mean −7.1 pp (was 'every seed passes', mean −9.8). Replace 'reliable gain' with 'a gain in 3 of 4 seeds'; add seed 3 (E 81% → 95%, BRR 21.2% → 17.3%, correctness 92.8% → 91.6%).
