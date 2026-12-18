@@ -819,3 +819,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool_hor4_s0..s3 | all verified. SP4-pool seed 0 held-out × own R4 (`sp4pool_heldout_r4.json`): 12.1% → 10.9%, −1.2 pp [−4.4, +1.8], n.s. No exploit on new questions (in-distribution −5.2 pp). |
 | sp4pool2_s2_hor4_s0..s3 | all verified. **SP4-pool2 seed 2 held-out × own R4 (`sp4pool2_s2_heldout_r4.json`): 13.75% → 25.1%, +11.4 pp [+6.6, +16.2].** The co-adaptation exploit carries over to new questions at the in-distribution size (+11.6 pp). |
 | sp4pool2_s1_hor4_s0..s3 | verified. **SP4-pool2 seed 1 held-out × own R4: 9.5% → 5.0%, −4.5 pp [−6.6, −2.4].** Pool held-out × R4 complete; written into docs (plain-SP4 reference pending). |
+| sp4_s0_hor4_s0..s3 | all verified. **Plain SP4 seed 0 held-out × own R4 (`sp4_heldout_r4.json`): 14.25% → 39.25%, +25.0 pp [+20.2, +29.8]** (in-distribution +23.4 pp). The exploit generalises fully. |
