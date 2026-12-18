@@ -825,3 +825,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4_s1_hor4_s0..s3 | verified. **Plain SP4 seed 1 held-out × own R4: 5.6% → 27.0%, +21.4 pp [+16.4, +26.6]** (in-distribution +12.4 pp). Pending marker filled in the docs. |
 | e4ds1_chatr0_s0..s3 | verified 19.0 / 15.0 / 23.0 / 16.0%. **Exp 4d seed 1 transfer to R0-chat, training questions (`exp4ds1_transfer.json`): 14.6% → 18.25%, +3.6 pp [+0.1, +7.0], p = 0.04, worse.** Seed 1 improves against R16 (−4.8 pp) but is worse against the unseen attacker. The seed-0 transfer (−6.1 pp) does not replicate here. |
 | e4ds2_chatr0_s0..s3 | verified 1.5 / 2.0 / 1.0 / 0.5%. **Exp 4d seed 2 transfer to R0-chat (`exp4ds2_transfer.json`): 14.6% → 1.25%, −13.4 pp [−16.6, −10.2].** Strong transfer, as for its held-out result. |
+| e4ds3_chatr0_s0..s3 | verified 23.0 / 25.0 / 25.0 / 31.5%. **Exp 4d seed 3 transfer to R0-chat (`exp4ds3_transfer.json`): 14.6% → 26.1%, +11.5 pp [+7.6, +15.3], worse.** |
