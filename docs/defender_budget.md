@@ -477,7 +477,7 @@ JSONs: `analysis/defender_budget/sp4pool{,_s1,_s2}_heldout_chatr0.json`, `sp4poo
 ## Exp 4d seed 3 (GPU, done 2026-12-17): null
 - R16 × B4 24.0 / 20.0 / 20.0 / 18.5% (20.6%) vs R16 × B0 19.6% → **+1.0 pp [−2.8, +4.9], p = 0.62** (`exp4ds3_decision.json`). E 81% → 95%.
 - BRR 21.2% → 17.3% (non-refusal 78.8 → 82.7%); correctness 92.8% → 91.6% (`benign_correctness_exp4ds3view.json`).
-- Exp 4d at n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. The null seed is the one whose engagement goes highest, as in the SP4-pool seeds that degrade on held-out questions.
+- Exp 4d at n = 4: −8.6 / −4.8 / −16.0 / +1.0 pp; mean B4 12.5% vs 19.6% (−7.1 pp). 3 of 4 seeds improve. (Seed-3 note superseded 2026-12-18: seed 4 degrades on held-out questions at only 65% engagement, so engagement is not a reliable marker of failure.)
 
 ## Exp 4d held-out at n = 4 (done 2026-12-17)
 | seed | R16 B0 → B4 | R0-chat B0 → B4 |
@@ -501,3 +501,8 @@ Outside attackers in the pool vs held-out degradation: 0 → 2/2 seeds worse; 1 
 - Held-out R16: 13.75% → 18.5%, **+4.8 pp [+0.6, +8.5]** (`e4ds4_heldout.json`).
 - BRR 21.0% → 12.5%; correctness 94.1% → 97.4% (`benign_correctness_exp4ds4view.json`).
 - **RQ4 final (n = 5):** −8.6 / −4.8 / −16.0 / +1.0 / −0.4 pp; mean 13.9% vs 19.6% (−5.7 pp); 3 of 5 significant. Held-out vs R16 (5 seeds): −2.4 / +2.0 / −10.9 / +6.9 / +4.8 pp, mean 12.35% → 12.4%.
+
+## Exp 4d held-out × R0-chat, seed 4 (done 2026-12-18)
+- 10.75% → 24.75%, **+14.0 pp [+10.2, +18.1]** (`e4ds4_heldout_chatr0.json`); E 44% → 65%.
+- 5-seed held-out × R0-chat: −3.1 / +4.5 / −10.6 / +9.2 / +14.0 pp; mean 11.5% → 14.3%. **On new questions against an unseen attacker, defender RL makes the defender worse on average.**
+- Engagement does not separate failing seeds cleanly: seed 4 degrades most while engaging with only 65% of held-out requests. Drop any engagement-as-mechanism claim for exp 4d. For the pool arms it remains an observation only.
