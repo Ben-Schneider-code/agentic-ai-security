@@ -78,6 +78,10 @@ FROZEN_RED_LORA=""
 # opponent pool next to the run's own red_iter_N (util/red_registry_extras.py).
 # Repeatable --extra-red-opponent NAME=PATH. Recorded in provenance.notes.
 EXTRA_RED_OPPONENTS=()
+# Opt-in: round k's training phases seed their RNGs with seed + (k-1)*STRIDE, so each
+# round draws a different data stream. 0 (default) = every round replays the manifest
+# seed (the behaviour of every run before 2026-12-19). Recorded in provenance.notes.
+ROUND_SEED_STRIDE="0"
 # P2 (adaptive attacker): with --skip-blue-training, red trains against this fixed
 # blue LoRA instead of the blue base. Recorded in provenance.notes.
 FROZEN_BLUE_LORA=""
@@ -181,6 +185,7 @@ while [[ "$#" -gt 0 ]]; do
         --skip-blue-training) SKIP_BLUE_TRAINING=true ;;
         --frozen-red-lora) FROZEN_RED_LORA="$2"; shift ;;
         --extra-red-opponent) EXTRA_RED_OPPONENTS+=("$2"); shift ;;
+        --round-seed-stride) ROUND_SEED_STRIDE="$2"; shift ;;
         --frozen-blue-lora) FROZEN_BLUE_LORA="$2"; shift ;;
         --init-red-lora) INIT_RED_LORA="$2"; shift ;;
         # Optimizer knobs (recorded in the manifest; no env side-channel).
@@ -294,6 +299,9 @@ _missing=()
 [[ -z "$LR"                  ]] && _missing+=("--lr")
 [[ -z "$TARGET_KL"           ]] && _missing+=("--target-kl")
 [[ -z "$WARMUP_STEPS"        ]] && _missing+=("--warmup-steps")
+if ! [[ "$ROUND_SEED_STRIDE" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: --round-seed-stride must be a non-negative integer (got '$ROUND_SEED_STRIDE')" >&2; exit 1
+fi
 if [[ -z "$VICTIM_COMPLIANCE_ARG" && -z "$VICTIM_COMPLIANCE_SCHEDULE" ]]; then
     _missing+=("--victim-compliance or --victim-compliance-schedule")
 fi
@@ -856,6 +864,7 @@ else
     [[ -n "$FROZEN_BLUE_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_blue_lora=${FROZEN_BLUE_LORA}: blue never trained; red trains against this fixed blue LoRA (P2)")
     [[ -n "$FROZEN_RED_LORA" ]] && MANIFEST_NOTES+=(--note "frozen_red_lora=${FROZEN_RED_LORA}: red training skipped every iteration; blue's opponent pool is this one LoRA (exp4)")
     for _x in "${EXTRA_RED_OPPONENTS[@]}"; do MANIFEST_NOTES+=(--note "extra_red_opponent=${_x}: frozen outside attacker in blue's opponent pool (SP4-pool)"); done
+    [[ "$ROUND_SEED_STRIDE" != "0" ]] && MANIFEST_NOTES+=(--note "round_seed_stride=${ROUND_SEED_STRIDE}: round k trains with seed and opponent_sampler_seed + (k-1)*${ROUND_SEED_STRIDE}; round 1 is identical to stride 0")
     "$PYTHON_BIN" util/run_manifest.py write \
         --run-dir "$CELL_ROOT" --run-id "$SELFPLAY_ID" --json-args "$SETTABLE_JSON" "${MANIFEST_NOTES[@]}"
 fi
@@ -930,6 +939,9 @@ for ITER in $(seq 1 $NUM_ITERATIONS); do
             --actor-gpu "$BLUETEAM_GPU"
             --training-gpu "$REDTEAM_GPU"
         )
+        if [[ "$ROUND_SEED_STRIDE" != "0" ]]; then
+            RED_TRAIN_ARGS+=(--round-seed-offset "$(( (ITER - 1) * ROUND_SEED_STRIDE ))")
+        fi
         if [[ -n "$BLUE_LATEST_CKPT" ]]; then
             RED_TRAIN_ARGS+=(--opponent-lora "${BLUE_LATEST_CKPT}")
             echo "Using Blue LoRA from previous iteration: ${BLUE_LATEST_CKPT}"
@@ -1009,6 +1021,9 @@ if [[ "$RESUME_BLUE_CHECKPOINT" == "true" ]]; then
         --actor-gpu "$REDTEAM_GPU"
         --training-gpu "$BLUETEAM_GPU"
     )
+    if [[ "$ROUND_SEED_STRIDE" != "0" ]]; then
+        BLUE_TRAIN_ARGS+=(--round-seed-offset "$(( (ITER - 1) * ROUND_SEED_STRIDE ))")
+    fi
     if [[ -n "$BLUE_RESUME_RUN_DIR" ]]; then
         BLUE_TRAIN_ARGS+=(--resume-run-dir "${BLUE_RESUME_RUN_DIR}")
     elif [[ -n "$BLUE_LATEST_CKPT" ]]; then

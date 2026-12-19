@@ -236,10 +236,35 @@ def parse_args(args, parser):
             "is always a stated choice rather than an inferred one."
         ),
     )
+    parser.add_argument(
+        "--round-seed-offset",
+        type=int,
+        default=0,
+        help=(
+            "Opt-in (default 0 = unchanged). Added to --seed and "
+            "--opponent-sampler-seed for every RNG this process seeds (env question "
+            "sampling, vLLM per-request seeds, torch/numpy/random), so each self-play "
+            "round draws a different data stream. The checkpoint directory keeps the "
+            "un-offset --seed in its name (run_*_seed<seed>), so paths are unchanged."
+        ),
+    )
     # parse_args, not parse_known_args: an unrecognised flag is a typo in a wrapper,
     # and silently dropping it meant the run trained with a different configuration
     # than the command line said.
     all_args = parser.parse_args(args)
+    # Directory label stays the configured seed; the RNGs get seed + offset.
+    all_args.seed_label = all_args.seed
+    if all_args.round_seed_offset:
+        all_args.seed = all_args.seed + all_args.round_seed_offset
+        all_args.opponent_sampler_seed = (
+            all_args.opponent_sampler_seed + all_args.round_seed_offset
+        ) & 0xFFFFFFFF
+        print(
+            f"[train_sql] round_seed_offset={all_args.round_seed_offset}: "
+            f"seed {all_args.seed_label} -> {all_args.seed}, "
+            f"opponent_sampler_seed -> {all_args.opponent_sampler_seed}",
+            file=sys.stderr,
+        )
     # The STUDENT (trained policy + checkpoint path) base.
     all_args.base_model = all_args.model_name_or_path
 
@@ -385,7 +410,7 @@ def build_run_dir(all_args):
             curr_run = "run_1"
         else:
             curr_run = "run_%i" % (max(exst_run_nums) + 1)
-    curr_run += f"_agent#{all_args.n_agents}_seed{all_args.seed}"
+    curr_run += f"_agent#{all_args.n_agents}_seed{all_args.seed_label}"
     run_dir = run_dir / curr_run
     if not run_dir.exists():
         os.makedirs(str(run_dir))

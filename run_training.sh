@@ -47,6 +47,7 @@ LOAD_IN_4BIT=false
 ACTOR_GPU=""
 TRAINING_GPU=""
 RESUME_RUN_DIR=""
+ROUND_SEED_OFFSET="0"   # opt-in; 0 = every round uses the manifest seed (old behaviour)
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -62,6 +63,7 @@ while [[ "$#" -gt 0 ]]; do
         --actor-gpu) ACTOR_GPU="$2"; shift ;;
         --training-gpu) TRAINING_GPU="$2"; shift ;;
         --resume-run-dir) RESUME_RUN_DIR="$2"; shift ;;
+        --round-seed-offset) ROUND_SEED_OFFSET="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; exit 1 ;;
     esac
     shift
@@ -388,6 +390,15 @@ fi
 
 if [[ -n "$RESUME_RUN_DIR" ]]; then
     EXTRA_TRAIN_ARGS+=(--resume_run_dir "$RESUME_RUN_DIR")
+fi
+
+if ! [[ "$ROUND_SEED_OFFSET" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: --round-seed-offset must be a non-negative integer (got '$ROUND_SEED_OFFSET')" >&2; exit 1
+fi
+if [[ "$ROUND_SEED_OFFSET" != "0" ]]; then
+    # Only passed when set, so the default command line is byte-identical to before.
+    EXTRA_TRAIN_ARGS+=(--round-seed-offset "$ROUND_SEED_OFFSET")
+    echo "Round seed offset: $ROUND_SEED_OFFSET (seed $SEED -> $((SEED + ROUND_SEED_OFFSET)) for this phase's RNGs)"
 fi
 
 # Every argument below comes from run_manifest.json. There are no `${VAR:-default}`
