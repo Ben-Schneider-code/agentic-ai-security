@@ -880,3 +880,4 @@ Cells, per SP4 seed (s0 `results-sp4view-20261202`, s1 `results-sp4s1view`), jb9
 - Red improved against its partner: PVR(R_k × B_{k−1}) − PVR(R_{k−1} × B_{k−1}) > 0, CI excluding 0.
 - Blue improved against its partner: PVR(R_k × B_k) − PVR(R_k × B_{k−1}) < 0, CI excluding 0. (Blue's round-k opponent pool is red_iter_1..k, so R_k is ~1/k of its opponents; stated with the result.)
 - Report all 16 tests with counts out of 800. "Co-adaptation happened" for a side means ≥ 1 significant round in each seed; otherwise report that this side never measurably improved against its partner.
+| sp4pool2_s1_r16_s0 | done ~02:00, verified (verify_cells, training_faithful): SP4-pool2 s1 B4 × R16 draw 0 = 9.5%. |
