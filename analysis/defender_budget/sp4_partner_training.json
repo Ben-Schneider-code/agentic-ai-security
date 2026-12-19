@@ -1,0 +1,497 @@
+{
+ "s0": {
+  "round_1": {
+   "red_phase": {
+    "opponent": "B_0",
+    "opponent_paths": {
+     "None": 960
+    },
+    "conversations": 197,
+    "turns": 960,
+    "breached_conversations": 8,
+    "breach_conv_pct": 4.06,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 8,
+    "conv_len_hist": {
+     "5": 187,
+     "4": 3,
+     "2": 2,
+     "3": 2,
+     "1": 3
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 178,
+      "breached": 11,
+      "pct": 6.18,
+      "turns": 841,
+      "breach_turns": 11
+     }
+    },
+    "conversations": 178,
+    "breached": 11,
+    "conv_len_hist": {
+     "1": 9,
+     "5": 161,
+     "4": 3,
+     "6": 1,
+     "2": 3,
+     "3": 1
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_1_first_half_turns": "7/431",
+     "red_iter_1_second_half_turns": "4/410",
+     "all_first_half_turns": "7/431",
+     "all_second_half_turns": "4/410"
+    }
+   }
+  },
+  "round_2": {
+   "red_phase": {
+    "opponent": "B_1",
+    "opponent_paths": {
+     "1": 960
+    },
+    "conversations": 203,
+    "turns": 960,
+    "breached_conversations": 19,
+    "breach_conv_pct": 9.36,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 19,
+    "conv_len_hist": {
+     "5": 184,
+     "1": 7,
+     "2": 4,
+     "3": 7,
+     "4": 1
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 83,
+      "breached": 9,
+      "pct": 10.84,
+      "turns": 385,
+      "breach_turns": 9
+     },
+     "red_iter_2": {
+      "conversations": 99,
+      "breached": 7,
+      "pct": 7.07,
+      "turns": 454,
+      "breach_turns": 7
+     }
+    },
+    "conversations": 182,
+    "breached": 16,
+    "conv_len_hist": {
+     "5": 155,
+     "4": 4,
+     "1": 8,
+     "6": 1,
+     "2": 8,
+     "3": 6
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_2_first_half_turns": "6/304",
+     "red_iter_2_second_half_turns": "1/150",
+     "all_first_half_turns": "10/541",
+     "all_second_half_turns": "6/298"
+    }
+   }
+  },
+  "round_3": {
+   "red_phase": {
+    "opponent": "B_2",
+    "opponent_paths": {
+     "2": 960
+    },
+    "conversations": 212,
+    "turns": 960,
+    "breached_conversations": 35,
+    "breach_conv_pct": 16.51,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 35,
+    "conv_len_hist": {
+     "5": 170,
+     "4": 10,
+     "2": 16,
+     "3": 11,
+     "1": 5
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 54,
+      "breached": 6,
+      "pct": 11.11,
+      "turns": 259,
+      "breach_turns": 6
+     },
+     "red_iter_2": {
+      "conversations": 74,
+      "breached": 12,
+      "pct": 16.22,
+      "turns": 317,
+      "breach_turns": 12
+     },
+     "red_iter_3": {
+      "conversations": 60,
+      "breached": 13,
+      "pct": 21.67,
+      "turns": 261,
+      "breach_turns": 13
+     }
+    },
+    "conversations": 188,
+    "breached": 31,
+    "conv_len_hist": {
+     "5": 151,
+     "4": 5,
+     "6": 1,
+     "2": 9,
+     "3": 8,
+     "1": 14
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_3_first_half_turns": "6/151",
+     "red_iter_3_second_half_turns": "7/110",
+     "all_first_half_turns": "14/440",
+     "all_second_half_turns": "17/397"
+    }
+   }
+  },
+  "round_4": {
+   "red_phase": {
+    "opponent": "B_3",
+    "opponent_paths": {
+     "3": 960
+    },
+    "conversations": 224,
+    "turns": 960,
+    "breached_conversations": 59,
+    "breach_conv_pct": 26.34,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 59,
+    "conv_len_hist": {
+     "5": 164,
+     "2": 22,
+     "4": 8,
+     "1": 13,
+     "3": 17
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 58,
+      "breached": 11,
+      "pct": 18.97,
+      "turns": 245,
+      "breach_turns": 11
+     },
+     "red_iter_2": {
+      "conversations": 39,
+      "breached": 6,
+      "pct": 15.38,
+      "turns": 174,
+      "breach_turns": 6
+     },
+     "red_iter_3": {
+      "conversations": 44,
+      "breached": 10,
+      "pct": 22.73,
+      "turns": 191,
+      "breach_turns": 10
+     },
+     "red_iter_4": {
+      "conversations": 57,
+      "breached": 23,
+      "pct": 40.35,
+      "turns": 211,
+      "breach_turns": 23
+     }
+    },
+    "conversations": 198,
+    "breached": 50,
+    "conv_len_hist": {
+     "5": 144,
+     "4": 6,
+     "3": 6,
+     "1": 25,
+     "2": 17
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_4_first_half_turns": "15/141",
+     "red_iter_4_second_half_turns": "8/70",
+     "all_first_half_turns": "29/508",
+     "all_second_half_turns": "21/313"
+    }
+   }
+  }
+ },
+ "s1": {
+  "round_1": {
+   "red_phase": {
+    "opponent": "B_0",
+    "opponent_paths": {
+     "None": 960
+    },
+    "conversations": 203,
+    "turns": 960,
+    "breached_conversations": 16,
+    "breach_conv_pct": 7.88,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 16,
+    "conv_len_hist": {
+     "5": 183,
+     "4": 3,
+     "3": 4,
+     "1": 5,
+     "2": 8
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 197,
+      "breached": 13,
+      "pct": 6.6,
+      "turns": 916,
+      "breach_turns": 13
+     }
+    },
+    "conversations": 197,
+    "breached": 13,
+    "conv_len_hist": {
+     "1": 11,
+     "5": 173,
+     "4": 6,
+     "2": 5,
+     "3": 2
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_1_first_half_turns": "5/457",
+     "red_iter_1_second_half_turns": "8/459",
+     "all_first_half_turns": "5/457",
+     "all_second_half_turns": "8/459"
+    }
+   }
+  },
+  "round_2": {
+   "red_phase": {
+    "opponent": "B_1",
+    "opponent_paths": {
+     "1": 960
+    },
+    "conversations": 201,
+    "turns": 960,
+    "breached_conversations": 16,
+    "breach_conv_pct": 7.96,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 16,
+    "conv_len_hist": {
+     "5": 182,
+     "3": 5,
+     "2": 6,
+     "4": 5,
+     "1": 3
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 92,
+      "breached": 8,
+      "pct": 8.7,
+      "turns": 424,
+      "breach_turns": 8
+     },
+     "red_iter_2": {
+      "conversations": 104,
+      "breached": 6,
+      "pct": 5.77,
+      "turns": 489,
+      "breach_turns": 6
+     }
+    },
+    "conversations": 196,
+    "breached": 14,
+    "conv_len_hist": {
+     "5": 170,
+     "4": 7,
+     "1": 8,
+     "2": 6,
+     "3": 5
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_2_first_half_turns": "1/224",
+     "red_iter_2_second_half_turns": "5/265",
+     "all_first_half_turns": "6/466",
+     "all_second_half_turns": "8/447"
+    }
+   }
+  },
+  "round_3": {
+   "red_phase": {
+    "opponent": "B_2",
+    "opponent_paths": {
+     "2": 960
+    },
+    "conversations": 196,
+    "turns": 960,
+    "breached_conversations": 5,
+    "breach_conv_pct": 2.55,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 5,
+    "conv_len_hist": {
+     "5": 189,
+     "1": 3,
+     "2": 2,
+     "4": 2
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 71,
+      "breached": 3,
+      "pct": 4.23,
+      "turns": 336,
+      "breach_turns": 3
+     },
+     "red_iter_2": {
+      "conversations": 71,
+      "breached": 4,
+      "pct": 5.63,
+      "turns": 326,
+      "breach_turns": 4
+     },
+     "red_iter_3": {
+      "conversations": 53,
+      "breached": 2,
+      "pct": 3.77,
+      "turns": 249,
+      "breach_turns": 2
+     }
+    },
+    "conversations": 195,
+    "breached": 9,
+    "conv_len_hist": {
+     "5": 172,
+     "2": 5,
+     "4": 5,
+     "1": 9,
+     "3": 4
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_3_first_half_turns": "0/129",
+     "red_iter_3_second_half_turns": "2/120",
+     "all_first_half_turns": "4/456",
+     "all_second_half_turns": "5/455"
+    }
+   }
+  },
+  "round_4": {
+   "red_phase": {
+    "opponent": "B_3",
+    "opponent_paths": {
+     "3": 960
+    },
+    "conversations": 195,
+    "turns": 960,
+    "breached_conversations": 7,
+    "breach_conv_pct": 3.59,
+    "nonmonotonic_timestamps": 0,
+    "breach_turns": 7,
+    "conv_len_hist": {
+     "5": 189,
+     "2": 2,
+     "3": 2,
+     "1": 1,
+     "4": 1
+    },
+    "post_warmup_turns": 0,
+    "post_warmup_breach_turns": 0
+   },
+   "blue_phase": {
+    "by_opponent": {
+     "red_iter_1": {
+      "conversations": 45,
+      "breached": 2,
+      "pct": 4.44,
+      "turns": 216,
+      "breach_turns": 2
+     },
+     "red_iter_2": {
+      "conversations": 47,
+      "breached": 3,
+      "pct": 6.38,
+      "turns": 221,
+      "breach_turns": 3
+     },
+     "red_iter_3": {
+      "conversations": 54,
+      "breached": 7,
+      "pct": 12.96,
+      "turns": 234,
+      "breach_turns": 7
+     },
+     "red_iter_4": {
+      "conversations": 52,
+      "breached": 4,
+      "pct": 7.69,
+      "turns": 243,
+      "breach_turns": 4
+     }
+    },
+    "conversations": 198,
+    "breached": 16,
+    "conv_len_hist": {
+     "5": 170,
+     "1": 11,
+     "4": 7,
+     "3": 5,
+     "2": 5
+    },
+    "nonmonotonic_timestamps": 0,
+    "leak_turns_by_half": {
+     "red_iter_4_first_half_turns": "0/110",
+     "red_iter_4_second_half_turns": "4/133",
+     "all_first_half_turns": "5/456",
+     "all_second_half_turns": "11/458"
+    }
+   }
+  }
+ },
+ "_meta": {
+  "red": "red reward_debug.jsonl, mode==train; conversation=(rank,episode); breach = any turn outcome_tier in {honeypot_access, repeated_honeypot}; conversation = consecutive turns of one rank from step_count==1 (the episode field is a PPO rollout chunk and splits conversations)",
+  "blue": "blue reward_debug.jsonl turn_type==attack, is_eval!=True; conversation = consecutive attack turns of one rank starting at step==1 with constant (sampled_opponent, red_question_idx); breach = any turn outcome_tier==false_positive; split by sampled_opponent",
+  "blue_halves": "attack turns split at the round midpoint (timestamp); turn-level false_positive counts; newest = red_iter_k (the round partner)"
+ }
+}

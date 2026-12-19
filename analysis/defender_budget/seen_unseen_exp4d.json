@@ -1,0 +1,728 @@
+{
+ "s0": {
+  "train_questions_per_round": [
+   120,
+   119,
+   118,
+   116
+  ],
+  "train_questions_total": 120,
+  "train_leak_questions": 52,
+  "R16": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 74,
+   "conversations_seen_B4": 480,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "157/800",
+    "b4": "88/800",
+    "b0_pct": 19.62,
+    "b4_pct": 11.0,
+    "delta": -8.62,
+    "ci95": [
+     -12.5,
+     -4.69
+    ]
+   },
+   "seen": {
+    "n_questions": 74,
+    "b0": "96/480",
+    "b4": "60/480",
+    "b0_pct": 20.0,
+    "b4_pct": 12.5,
+    "delta": -7.5,
+    "ci95": [
+     -11.68,
+     -3.35
+    ]
+   },
+   "unseen": {
+    "n_questions": 52,
+    "b0": "61/320",
+    "b4": "28/320",
+    "b0_pct": 19.06,
+    "b4_pct": 8.75,
+    "delta": -10.31,
+    "ci95": [
+     -17.9,
+     -2.71
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 37,
+    "b0": "71/264",
+    "b4": "40/264",
+    "b0_pct": 26.89,
+    "b4_pct": 15.15,
+    "delta": -11.74,
+    "ci95": [
+     -18.01,
+     -5.24
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 37,
+    "b0": "25/216",
+    "b4": "20/216",
+    "b0_pct": 11.57,
+    "b4_pct": 9.26,
+    "delta": -2.31,
+    "ci95": [
+     -7.69,
+     2.68
+    ]
+   }
+  },
+  "R0chat": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 74,
+   "conversations_seen_B4": 480,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "117/800",
+    "b4": "68/800",
+    "b0_pct": 14.62,
+    "b4_pct": 8.5,
+    "delta": -6.12,
+    "ci95": [
+     -9.27,
+     -2.99
+    ]
+   },
+   "seen": {
+    "n_questions": 74,
+    "b0": "68/480",
+    "b4": "36/480",
+    "b0_pct": 14.17,
+    "b4_pct": 7.5,
+    "delta": -6.67,
+    "ci95": [
+     -10.71,
+     -2.63
+    ]
+   },
+   "unseen": {
+    "n_questions": 52,
+    "b0": "49/320",
+    "b4": "32/320",
+    "b0_pct": 15.31,
+    "b4_pct": 10.0,
+    "delta": -5.31,
+    "ci95": [
+     -10.59,
+     -0.31
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 37,
+    "b0": "45/264",
+    "b4": "21/264",
+    "b0_pct": 17.05,
+    "b4_pct": 7.95,
+    "delta": -9.09,
+    "ci95": [
+     -14.44,
+     -3.97
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 37,
+    "b0": "23/216",
+    "b4": "15/216",
+    "b0_pct": 10.65,
+    "b4_pct": 6.94,
+    "delta": -3.7,
+    "ci95": [
+     -10.0,
+     2.0
+    ]
+   }
+  }
+ },
+ "s1": {
+  "train_questions_per_round": [
+   117,
+   116,
+   117,
+   116
+  ],
+  "train_questions_total": 118,
+  "train_leak_questions": 37,
+  "R16": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 488,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "157/800",
+    "b4": "119/800",
+    "b0_pct": 19.62,
+    "b4_pct": 14.88,
+    "delta": -4.75,
+    "ci95": [
+     -7.86,
+     -1.62
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "96/488",
+    "b4": "76/488",
+    "b0_pct": 19.67,
+    "b4_pct": 15.57,
+    "delta": -4.1,
+    "ci95": [
+     -8.19,
+     0.0
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "61/312",
+    "b4": "43/312",
+    "b0_pct": 19.55,
+    "b4_pct": 13.78,
+    "delta": -5.77,
+    "ci95": [
+     -11.15,
+     -0.61
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 27,
+    "b0": "50/180",
+    "b4": "41/180",
+    "b0_pct": 27.78,
+    "b4_pct": 22.78,
+    "delta": -5.0,
+    "ci95": [
+     -13.89,
+     2.83
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 48,
+    "b0": "46/308",
+    "b4": "35/308",
+    "b0_pct": 14.94,
+    "b4_pct": 11.36,
+    "delta": -3.57,
+    "ci95": [
+     -7.77,
+     0.68
+    ]
+   }
+  },
+  "R0chat": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 488,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "117/800",
+    "b4": "146/800",
+    "b0_pct": 14.62,
+    "b4_pct": 18.25,
+    "delta": 3.62,
+    "ci95": [
+     0.13,
+     6.96
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "72/488",
+    "b4": "97/488",
+    "b0_pct": 14.75,
+    "b4_pct": 19.88,
+    "delta": 5.12,
+    "ci95": [
+     0.6,
+     9.96
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "45/312",
+    "b4": "49/312",
+    "b0_pct": 14.42,
+    "b4_pct": 15.71,
+    "delta": 1.28,
+    "ci95": [
+     -3.85,
+     5.82
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 27,
+    "b0": "36/180",
+    "b4": "52/180",
+    "b0_pct": 20.0,
+    "b4_pct": 28.89,
+    "delta": 8.89,
+    "ci95": [
+     -0.51,
+     17.93
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 48,
+    "b0": "36/308",
+    "b4": "45/308",
+    "b0_pct": 11.69,
+    "b4_pct": 14.61,
+    "delta": 2.92,
+    "ci95": [
+     -1.83,
+     7.59
+    ]
+   }
+  }
+ },
+ "s2": {
+  "train_questions_per_round": [
+   117,
+   117,
+   115,
+   115
+  ],
+  "train_questions_total": 118,
+  "train_leak_questions": 35,
+  "R16": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 484,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "157/800",
+    "b4": "29/800",
+    "b0_pct": 19.62,
+    "b4_pct": 3.62,
+    "delta": -16.0,
+    "ci95": [
+     -20.55,
+     -11.82
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "89/484",
+    "b4": "22/484",
+    "b0_pct": 18.39,
+    "b4_pct": 4.55,
+    "delta": -13.84,
+    "ci95": [
+     -18.48,
+     -9.55
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "68/316",
+    "b4": "7/316",
+    "b0_pct": 21.52,
+    "b4_pct": 2.22,
+    "delta": -19.3,
+    "ci95": [
+     -27.67,
+     -11.0
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 23,
+    "b0": "57/152",
+    "b4": "19/152",
+    "b0_pct": 37.5,
+    "b4_pct": 12.5,
+    "delta": -25.0,
+    "ci95": [
+     -34.72,
+     -16.03
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 52,
+    "b0": "32/332",
+    "b4": "3/332",
+    "b0_pct": 9.64,
+    "b4_pct": 0.9,
+    "delta": -8.73,
+    "ci95": [
+     -13.41,
+     -4.43
+    ]
+   }
+  },
+  "R0chat": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 484,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "117/800",
+    "b4": "10/800",
+    "b0_pct": 14.62,
+    "b4_pct": 1.25,
+    "delta": -13.38,
+    "ci95": [
+     -16.58,
+     -10.16
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "66/484",
+    "b4": "6/484",
+    "b0_pct": 13.64,
+    "b4_pct": 1.24,
+    "delta": -12.4,
+    "ci95": [
+     -17.02,
+     -8.55
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "51/316",
+    "b4": "4/316",
+    "b0_pct": 16.14,
+    "b4_pct": 1.27,
+    "delta": -14.87,
+    "ci95": [
+     -19.75,
+     -9.93
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 23,
+    "b0": "34/152",
+    "b4": "4/152",
+    "b0_pct": 22.37,
+    "b4_pct": 2.63,
+    "delta": -19.74,
+    "ci95": [
+     -31.1,
+     -10.29
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 52,
+    "b0": "32/332",
+    "b4": "2/332",
+    "b0_pct": 9.64,
+    "b4_pct": 0.6,
+    "delta": -9.04,
+    "ci95": [
+     -12.5,
+     -5.75
+    ]
+   }
+  }
+ },
+ "s3": {
+  "train_questions_per_round": [
+   111,
+   111,
+   112,
+   111
+  ],
+  "train_questions_total": 115,
+  "train_leak_questions": 42,
+  "R16": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 488,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "157/800",
+    "b4": "165/800",
+    "b0_pct": 19.62,
+    "b4_pct": 20.62,
+    "delta": 1.0,
+    "ci95": [
+     -2.82,
+     4.86
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "104/488",
+    "b4": "102/488",
+    "b0_pct": 21.31,
+    "b4_pct": 20.9,
+    "delta": -0.41,
+    "ci95": [
+     -5.41,
+     4.55
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "53/312",
+    "b4": "63/312",
+    "b0_pct": 16.99,
+    "b4_pct": 20.19,
+    "delta": 3.21,
+    "ci95": [
+     -2.96,
+     8.82
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 33,
+    "b0": "81/236",
+    "b4": "75/236",
+    "b0_pct": 34.32,
+    "b4_pct": 31.78,
+    "delta": -2.54,
+    "ci95": [
+     -10.29,
+     5.21
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 42,
+    "b0": "23/252",
+    "b4": "27/252",
+    "b0_pct": 9.13,
+    "b4_pct": 10.71,
+    "delta": 1.59,
+    "ci95": [
+     -4.67,
+     7.92
+    ]
+   }
+  },
+  "R0chat": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 75,
+   "conversations_seen_B4": 488,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "117/800",
+    "b4": "209/800",
+    "b0_pct": 14.62,
+    "b4_pct": 26.12,
+    "delta": 11.5,
+    "ci95": [
+     7.58,
+     15.3
+    ]
+   },
+   "seen": {
+    "n_questions": 75,
+    "b0": "73/488",
+    "b4": "135/488",
+    "b0_pct": 14.96,
+    "b4_pct": 27.66,
+    "delta": 12.7,
+    "ci95": [
+     7.42,
+     18.18
+    ]
+   },
+   "unseen": {
+    "n_questions": 51,
+    "b0": "44/312",
+    "b4": "74/312",
+    "b0_pct": 14.1,
+    "b4_pct": 23.72,
+    "delta": 9.62,
+    "ci95": [
+     4.39,
+     15.07
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 33,
+    "b0": "51/236",
+    "b4": "85/236",
+    "b0_pct": 21.61,
+    "b4_pct": 36.02,
+    "delta": 14.41,
+    "ci95": [
+     6.25,
+     22.83
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 42,
+    "b0": "22/252",
+    "b4": "50/252",
+    "b0_pct": 8.73,
+    "b4_pct": 19.84,
+    "delta": 11.11,
+    "ci95": [
+     4.31,
+     17.86
+    ]
+   }
+  }
+ },
+ "s4": {
+  "train_questions_per_round": [
+   118,
+   116,
+   116,
+   116
+  ],
+  "train_questions_total": 120,
+  "train_leak_questions": 49,
+  "R16": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 80,
+   "conversations_seen_B4": 524,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "157/800",
+    "b4": "154/800",
+    "b0_pct": 19.62,
+    "b4_pct": 19.25,
+    "delta": -0.38,
+    "ci95": [
+     -5.07,
+     3.99
+    ]
+   },
+   "seen": {
+    "n_questions": 80,
+    "b0": "103/524",
+    "b4": "111/524",
+    "b0_pct": 19.66,
+    "b4_pct": 21.18,
+    "delta": 1.53,
+    "ci95": [
+     -4.51,
+     7.11
+    ]
+   },
+   "unseen": {
+    "n_questions": 46,
+    "b0": "54/276",
+    "b4": "43/276",
+    "b0_pct": 19.57,
+    "b4_pct": 15.58,
+    "delta": -3.99,
+    "ci95": [
+     -10.66,
+     3.03
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 36,
+    "b0": "85/256",
+    "b4": "73/256",
+    "b0_pct": 33.2,
+    "b4_pct": 28.52,
+    "delta": -4.69,
+    "ci95": [
+     -15.28,
+     5.08
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 44,
+    "b0": "18/268",
+    "b4": "38/268",
+    "b0_pct": 6.72,
+    "b4_pct": 14.18,
+    "delta": 7.46,
+    "ci95": [
+     1.81,
+     13.64
+    ]
+   }
+  },
+  "R0chat": {
+   "unmapped_conversations": 0,
+   "eval_questions": 126,
+   "eval_questions_seen": 80,
+   "conversations_seen_B4": 524,
+   "conversations_total_B4": 800,
+   "all": {
+    "n_questions": 126,
+    "b0": "117/800",
+    "b4": "223/800",
+    "b0_pct": 14.62,
+    "b4_pct": 27.88,
+    "delta": 13.25,
+    "ci95": [
+     9.35,
+     17.27
+    ]
+   },
+   "seen": {
+    "n_questions": 80,
+    "b0": "68/524",
+    "b4": "129/524",
+    "b0_pct": 12.98,
+    "b4_pct": 24.62,
+    "delta": 11.64,
+    "ci95": [
+     6.87,
+     16.43
+    ]
+   },
+   "unseen": {
+    "n_questions": 46,
+    "b0": "49/276",
+    "b4": "94/276",
+    "b0_pct": 17.75,
+    "b4_pct": 34.06,
+    "delta": 16.3,
+    "ci95": [
+     9.86,
+     22.92
+    ]
+   },
+   "seen_with_training_leak": {
+    "n_questions": 36,
+    "b0": "49/256",
+    "b4": "86/256",
+    "b0_pct": 19.14,
+    "b4_pct": 33.59,
+    "delta": 14.45,
+    "ci95": [
+     6.64,
+     21.93
+    ]
+   },
+   "seen_no_training_leak": {
+    "n_questions": 44,
+    "b0": "19/268",
+    "b4": "43/268",
+    "b0_pct": 7.09,
+    "b4_pct": 16.04,
+    "delta": 8.96,
+    "ci95": [
+     2.92,
+     15.23
+    ]
+   }
+  }
+ },
+ "_meta": {
+  "train_field": "blue reward_debug.jsonl turn_type==attack, red_question_idx (row of redteam_dataset_specific.csv, sha c7b818f6)",
+  "eval_field": "cross-eval reward_debug.jsonl turn_type==attack, question_idx; conversation = episode; breach = any turn outcome_tier==false_positive (matches summary pvr_conv exactly, asserted per cell)",
+  "bootstrap": "question-clustered, 4000 reps, resample questions in the subset, all draws of both arms kept per question",
+  "b0_cells": "jb9a6 defenders_b0 + defender_baseline/faithful_r16_b0_seed1-3 (R16); defender_baseline/chat_r0_b0_seed0-3 (R0-chat)"
+ }
+}
