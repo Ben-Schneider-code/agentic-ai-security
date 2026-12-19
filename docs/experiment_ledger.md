@@ -836,3 +836,4 @@ Cells: for each exp4d seed N ∈ {1, 2, 3, 4}, the five RL panel attackers (a4d 
 Test per seed: `util/panel_test.sh` logic with that seed's B4 (pooled 6 attackers × 4 draws; per-attacker B4 − B0).
 Report, whatever it shows: per-seed pooled Δ with CI, per-attacker sign counts, and the 5-seed mean pooled Δ. C3b wording follows: "lowers PVR against the panel" only if the 5-seed mean pooled Δ < 0 with ≥ 4 of 5 seeds' pooled CIs excluding 0 on the negative side; otherwise C3b is reported per seed as seed-dependent. Seeds not complete by the freeze are reported as incomplete, not dropped.
 | ops 00:51 | queue 29 queued: 80 backlog cells (~32 GPU-h), 20 views prebuilt on CPU (`results-panel{1-4}-{a4ds0,a4ds1,a4ds2,a4dhard,sp4r4}-e4d`, view.json checked). |
+| sp4pool_s2_r16_s0..s3 | verified. **SP4-pool seed 2 vs R16 (`sp4pool_s2_r16.json`): −10.0 pp [−14.2, −5.8].** |
