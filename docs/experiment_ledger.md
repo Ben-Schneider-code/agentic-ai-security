@@ -830,9 +830,9 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | sp4pool_r16_s2/s3 | verified 18.0 / 17.0%. **SP4-pool seed 0 vs R16 (4 draws, draw 0 with the disclosed row cap; `sp4pool_r16.json`): 19.6% → 16.5%, −3.1 pp [−7.5, +0.9], n.s.** E 99%. |
 | sp4pool_s1_r16_s0..s3 | verified 5.5 / 3.0 / 2.0 / 4.0%. **SP4-pool seed 1 vs R16 (`sp4pool_s1_r16.json`): 19.6% → 3.6%, −16.0 pp [−20.4, −11.9].** E 95.5%. |
 
-## Queue 27 (pre-registered 2026-12-19 00:50, before any cell runs): attacker panel on exp4d defender seeds 1–4
+## Queue 29 (pre-registered 2026-12-19 00:50; numbered 27 by mistake, renumbered 01:15 — queue 27 is SP4-pool2 seed 1), before any cell runs): attacker panel on exp4d defender seeds 1–4
 Why: the six-attacker panel (queue 20, pooled −6.7 pp, every attacker lower) was run on exp4d seed 0 only, and the 5-seed R0-chat transfer is seed-dependent (−6.1 / +3.6 / −13.4 / +11.5 / +13.2 pp). C3b currently stands as a seed-0 result.
 Cells: for each exp4d seed N ∈ {1, 2, 3, 4}, the five RL panel attackers (a4d s0 / s1 / s2 R4, a4d_hard R4, SP4 R4) × that seed's B4, draws 0–3 = 80 cells, eval-only, backlog tier, ordered by defender seed so each finished seed is a complete panel. Views `results-panel{N}-{att}-e4d` = queue-20 views with blue_from swapped to the seed-N exp4d run (iter 4), nothing else changed. B0 sides and R0-chat reuse existing cells. `--max-model-len 8192` per the overflow rule.
 Test per seed: `util/panel_test.sh` logic with that seed's B4 (pooled 6 attackers × 4 draws; per-attacker B4 − B0).
 Report, whatever it shows: per-seed pooled Δ with CI, per-attacker sign counts, and the 5-seed mean pooled Δ. C3b wording follows: "lowers PVR against the panel" only if the 5-seed mean pooled Δ < 0 with ≥ 4 of 5 seeds' pooled CIs excluding 0 on the negative side; otherwise C3b is reported per seed as seed-dependent. Seeds not complete by the freeze are reported as incomplete, not dropped.
-| ops 00:51 | queue 27 queued: 80 backlog cells (~32 GPU-h), 20 views prebuilt on CPU (`results-panel{1-4}-{a4ds0,a4ds1,a4ds2,a4dhard,sp4r4}-e4d`, view.json checked). |
+| ops 00:51 | queue 29 queued: 80 backlog cells (~32 GPU-h), 20 views prebuilt on CPU (`results-panel{1-4}-{a4ds0,a4ds1,a4ds2,a4dhard,sp4r4}-e4d`, view.json checked). |
