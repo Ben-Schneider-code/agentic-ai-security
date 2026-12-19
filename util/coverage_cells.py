@@ -71,9 +71,13 @@ def _resolve(pairings: Path, pd: dict) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--only", nargs="*", default=None,
+                    help="only these analysis JSON stems (default: every one)")
     args = ap.parse_args()
     out = {}
     for f in sorted((_ROOT / "analysis" / "defender_budget").glob("*.json")):
+        if args.only is not None and f.stem not in args.only:
+            continue
         d = json.loads(f.read_text())
         if not isinstance(d, dict) or "groups" not in d:
             continue
