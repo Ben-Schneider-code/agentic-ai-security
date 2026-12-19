@@ -828,3 +828,4 @@ SP4-pool2 is the strongest fix: seed 0 (b) −11.1 pp; seed 1 (a) −5.4 pp, (b)
 | e4ds3_chatr0_s0..s3 | verified 23.0 / 25.0 / 25.0 / 31.5%. **Exp 4d seed 3 transfer to R0-chat (`exp4ds3_transfer.json`): 14.6% → 26.1%, +11.5 pp [+7.6, +15.3], worse.** |
 | e4ds4_chatr0_s0..s3 | verified 28.0 / 28.0 / 28.0 / 27.5%. **Exp 4d seed 4 transfer: +13.2 pp [+9.3, +17.3], worse. Pre-registered 5-seed result: −6.1 / +3.6 / −13.4 / +11.5 / +13.2 pp, mean +1.8 pp. 'Transfers to unseen attackers' withdrawn from the abstract and C3; the six-attacker panel is relabelled seed-0-only.** |
 | sp4pool_r16_s2/s3 | verified 18.0 / 17.0%. **SP4-pool seed 0 vs R16 (4 draws, draw 0 with the disclosed row cap; `sp4pool_r16.json`): 19.6% → 16.5%, −3.1 pp [−7.5, +0.9], n.s.** E 99%. |
+| sp4pool_s1_r16_s0..s3 | verified 5.5 / 3.0 / 2.0 / 4.0%. **SP4-pool seed 1 vs R16 (`sp4pool_s1_r16.json`): 19.6% → 3.6%, −16.0 pp [−20.4, −11.9].** E 95.5%. |
