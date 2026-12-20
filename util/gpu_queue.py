@@ -53,6 +53,7 @@ POLL_S = 5
 LAUNCH_GAP_S = 90    # stagger starts (ports, Postgres, vLLM load)
 HANDOFF_GAP_S = 15   # min spacing for back-to-back hand-offs on a GPU we just released
 HANDOFF_WINDOW_S = 300  # a GPU our job released stays ours for this long (no 25 s wait)
+TEARDOWN_GRACE_S = 120   # after our job ends, memory alone on its GPU is our own teardown
 IDLE_MEM_MIB = 500   # more than this with no visible process of ours = busy
 # Courtesy policy (user, 2026-11-26): we keep up to CORE_GPUS busy back-to-back with
 # no limit. GPUs beyond that ("extra") may be held for at most EXTRA_WINDOW_S of
@@ -127,7 +128,8 @@ def snapshot() -> dict[int, dict]:
     gpus = {}
     for line in q.stdout.strip().splitlines():
         i, uuid, mem = [x.strip() for x in line.split(",")]
-        gpus[uuid] = {"index": int(i), "mem": int(mem), "foreign": False, "mine_pids": set()}
+        gpus[uuid] = {"index": int(i), "mem": int(mem), "foreign": False, "mine_pids": set(),
+                      "foreign_user": False}
     a = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,gpu_uuid",
                         "--format=csv,noheader"], capture_output=True, text=True, check=True)
     for line in a.stdout.strip().splitlines():
@@ -146,6 +148,7 @@ def snapshot() -> dict[int, dict]:
             g["mine_pids"].add(int(pid))
         elif user:
             g["foreign"] = True
+            g["foreign_user"] = True    # another user's process is visible (hard evidence)
         # pid not visible to ps (other namespace): memory check below decides
     for g in gpus.values():
         if not g["mine_pids"] and g["mem"] > IDLE_MEM_MIB:
@@ -263,6 +266,13 @@ def extra_policy(st: dict, n_ours: int, now: float) -> bool:
     return ex["since"] is None or now - ex["since"] < EXTRA_WINDOW_S
 
 
+def foreign_evidence(g: dict, in_teardown: bool) -> bool:
+    """Whether this snapshot entry counts as another user's use of the GPU. On a GPU in
+    our own teardown window only a visible foreign process counts; elsewhere the
+    memory-only rule applies as before."""
+    return g["foreign_user"] if in_teardown else g["foreign"]
+
+
 def run(args) -> int:
     last_foreign: dict[int, float] = {}
     procs: dict[str, subprocess.Popen] = {}   # jobs this runner started (others: by pid)
@@ -276,15 +286,20 @@ def run(args) -> int:
     while True:
         snap = snapshot()
         now = time.time()
-        for i, g in snap.items():
-            if g["foreign"]:
-                last_foreign[i] = now
         event = False
         with _locked() as st:
             jobs = st["jobs"]
+            # A GPU our job holds, or released moments ago, still shows that job's memory
+            # while its child processes exit (the main pid is gone, so the memory is
+            # unattributed). Only a visible foreign user marks such a GPU foreign;
+            # memory alone there is our own teardown, not another user.
+            ours_now = {int(g) for j in jobs if j["status"] == "running"
+                        for g in ([j.get("gpu")] + j.get("extra_gpus", [])) if g is not None}
+            teardown = ours_now | {i for i, t in released.items() if now - t < TEARDOWN_GRACE_S}
             fs = st.setdefault("foreign_seen", {})
             for i, g in snap.items():
-                if g["foreign"]:
+                if foreign_evidence(g, i in teardown):
+                    last_foreign[i] = now
                     fs[str(i)] = now
             allowed = set(st.get("allowed_gpus", []))
             recently_foreign = {int(k) for k, t in fs.items() if now - t < FOREIGN_COOLDOWN_S}
@@ -313,7 +328,8 @@ def run(args) -> int:
                 released.pop(i)
             ok = [i for i, g in sorted(snap.items())
                   if i in allowed and i in cuda_of and i not in recently_foreign
-                  and i not in held and not g["mine_pids"]]
+                  and i not in held and not g["mine_pids"]
+                  and g["mem"] <= IDLE_MEM_MIB]   # teardown memory still draining: wait, don't cool down
             # A GPU our own job just released is handed straight to the next job (no
             # observation wait), so the queue keeps it back-to-back; others wait FREE_AFTER_S.
             handoff = [i for i in ok if i in released]
