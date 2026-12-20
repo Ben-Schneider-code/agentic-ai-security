@@ -67,7 +67,42 @@ EXTRA_GAP_S = 30 * 60
 # after that the hold lapses for RESERVE_COOLDOWN_S and single-GPU jobs may backfill.
 RESERVE_MAX_S = 45 * 60
 RESERVE_COOLDOWN_S = 60 * 60
+# Core-GPU holds (user, 2026-12-20): when one of our jobs frees a core GPU and the next
+# queued job cannot start on it yet, util/gpu_hold.py keeps it (small allocation,
+# honestly named) until the runner hands it to a job. Only while queued work exists and
+# never beyond CORE_GPUS. A hold starts HOLD_AFTER_S after the release, so a normal
+# back-to-back hand-off never creates one.
+HOLD_AFTER_S = 20
+HOLD_SCRIPT = ROOT / "util" / "gpu_hold.py"
 ME = getpass.getuser()
+
+
+def core_only(st: dict, now: float) -> bool:
+    """A user-set cap (state "core_only_until", epoch s): no launch above CORE_GPUS
+    until then. Absent -> the extra-GPU window rule alone (old behaviour)."""
+    return now < float(st.get("core_only_until") or 0)
+
+
+def pick_gpus(need: int, free: list, held: list) -> tuple[list, list] | None:
+    """GPUs for a job needing `need`: our held GPUs first, then free ones.
+    None if together they are not enough."""
+    h = sorted(held)[:need]
+    f = list(free)[:need - len(h)]
+    return (h, f) if len(h) + len(f) == need else None
+
+
+def plan_holds(holds: set, candidates: list, n_ours: int, work_pending: bool,
+               core: int) -> tuple[list, list]:
+    """(GPUs to start a hold on, GPUs whose hold to stop). Holds exist only while queued
+    work is pending and never take us above `core` GPUs (running jobs + holds)."""
+    if not work_pending:
+        return [], sorted(holds)
+    excess = n_ours + len(holds) - core
+    stop = sorted(holds)[:excess] if excess > 0 else []
+    keep = set(holds) - set(stop)
+    room = core - n_ours - len(keep)
+    start = [g for g in candidates if g not in keep][:max(0, room)]
+    return start, stop
 
 
 @contextmanager
@@ -211,6 +246,18 @@ def cmd_include(args) -> None:
     print(f"GPU {args.gpu} no longer excluded" + ("" if reason is not None else " (was not excluded)"))
 
 
+def cmd_cap(args) -> None:
+    """Set (or with --hours 0, lift) the core-only cap: no launch above CORE_GPUS."""
+    with _locked() as st:
+        if args.hours > 0:
+            st["core_only_until"] = time.time() + args.hours * 3600
+            st["core_only_why"] = args.why
+        else:
+            st.pop("core_only_until", None)
+            st.pop("core_only_why", None)
+    print(f"core-only cap {'set for %g h' % args.hours if args.hours > 0 else 'lifted'}")
+
+
 def cmd_wait(_args) -> None:
     def ended():
         st = json.loads(STATE.read_text()) if STATE.exists() else {"jobs": []}
@@ -243,6 +290,12 @@ def cmd_status(_args) -> None:
             if now - t < FOREIGN_COOLDOWN_S}
     if seen:
         print(f"other users seen within the cooldown (GPU: hours ago): {seen}")
+    if core_only(st, now):
+        print(f"core-only cap: at most {CORE_GPUS} GPUs until "
+              f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(float(st['core_only_until'])))}"
+              f" ({st.get('core_only_why', '')})")
+    for g, r in sorted(st.get("holds", {}).items()):
+        print(f"hold: GPU {g} kept for {r['for']} since {r['since']} (pid {r['pid']})")
     ex = st.get("extra_policy") or {}
     if ex.get("since"):
         used = (now - ex["since"]) / 3600
@@ -263,6 +316,8 @@ def extra_policy(st: dict, n_ours: int, now: float) -> bool:
         if ex["since"] is None:
             ex["since"] = now
         ex["last_above"] = now
+    if core_only(st, now):
+        return False
     return ex["since"] is None or now - ex["since"] < EXTRA_WINDOW_S
 
 
@@ -271,6 +326,26 @@ def foreign_evidence(g: dict, in_teardown: bool) -> bool:
     our own teardown window only a visible foreign process counts; elsewhere the
     memory-only rule applies as before."""
     return g["foreign_user"] if in_teardown else g["foreign"]
+
+
+def _start_hold(st: dict, gpu: int, cuda: int, for_job: str) -> None:
+    log = LOGS / f"hold_gpu{gpu}.log"
+    p = subprocess.Popen(["setsid", sys.executable, str(HOLD_SCRIPT), "--cuda", str(cuda),
+                          "--for-job", for_job, "--runner-pid", str(os.getpid())],
+                         stdout=open(log, "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=ROOT)
+    st.setdefault("holds", {})[str(gpu)] = {"pid": p.pid, "for": for_job, "since": _now()}
+    print(f"[{_now()}] hold GPU {gpu} for {for_job} (pid {p.pid})", flush=True)
+
+
+def _stop_hold(st: dict, gpu: int, why: str) -> None:
+    rec = st.get("holds", {}).pop(str(gpu), None)
+    if rec is None:
+        return
+    try:
+        os.killpg(rec["pid"], signal.SIGTERM)
+    except OSError:
+        pass
+    print(f"[{_now()}] release hold on GPU {gpu} ({why})", flush=True)
 
 
 def run(args) -> int:
@@ -321,7 +396,13 @@ def run(args) -> int:
                 print(f"[{_now()}] {j['status']} {j['id']} rc={j['rc']}", flush=True)
             ours = {g for j in jobs if j["status"] == "running"
                     for g in ([j["gpu"]] + j.get("extra_gpus", []))}
-            held = ours | {int(g) for g in st.get("excluded_gpus", {})}
+            hs = st.setdefault("holds", {})
+            for k in [k for k, r in hs.items() if not _alive(r["pid"])]:
+                print(f"[{_now()}] hold on GPU {k} gone (pid {hs[k]['pid']})", flush=True)
+                hs.pop(k)
+                released[int(k)] = now   # still ours: re-held below if work still waits
+            H = sorted(int(k) for k in hs)
+            held = ours | set(H) | {int(g) for g in st.get("excluded_gpus", {})}
             n_ours = len(ours)
             extra_ok = extra_policy(st, n_ours, now)
             for i in [i for i, t in released.items() if now - t > HANDOFF_WINDOW_S or i in recently_foreign]:
@@ -344,25 +425,32 @@ def run(args) -> int:
                          and all(status.get(a) == "done" for a in j["after"])), None)
             if head is None or head.get("gpus", 1) < 2 or head["id"] != rs["job"]:
                 rs.update(job=None, since=None)
-            if (head is not None and head.get("gpus", 1) >= 2 and len(free) < head["gpus"]
+            if (head is not None and head.get("gpus", 1) >= 2 and len(free) + len(H) < head["gpus"]
                     and (rs["lapsed_at"] is None or now - rs["lapsed_at"] >= RESERVE_COOLDOWN_S)):
                 if rs["job"] != head["id"]:
                     rs.update(job=head["id"], since=now)
                     print(f"[{_now()}] holding free GPUs for {head['id']} (needs {head['gpus']})", flush=True)
                 if now - rs["since"] < RESERVE_MAX_S:
                     free = []          # keep them for the head job
+                    usable_h = []
                 else:
                     rs.update(job=None, since=None, lapsed_at=now)
                     print(f"[{_now()}] hold for {head['id']} lapsed; single-GPU jobs may backfill", flush=True)
+                    usable_h = H
+            else:
+                usable_h = H
+            launched = False
             for j in jobs:
-                if not free:
+                if launched or (not free and not usable_h):
                     break
                 if j["status"] != "pending":
                     continue
                 need = j.get("gpus", 1)
-                if need > len(free):
+                pick = pick_gpus(need, free, usable_h)
+                if pick is None:
                     continue   # wait for enough free GPUs; later 1-GPU jobs may still run
-                if n_ours + need > CORE_GPUS and not extra_ok:
+                hg, fg = pick
+                if n_ours + len(H) - len(hg) + need > CORE_GPUS and not extra_ok:
                     continue   # extra-GPU window spent: only core (<= CORE_GPUS) launches
                 if any(status.get(a) in ("failed", "cancelled") for a in j["after"]):
                     j["status"] = "blocked"
@@ -370,8 +458,16 @@ def run(args) -> int:
                     continue
                 if any(status.get(a) != "done" for a in j["after"]):
                     continue
-                gpu, extra = free[0], free[1:need]
-                free = free[need:]
+                if hg:
+                    # Hand our held GPU(s) to this job: stop the hold now; the GPU comes
+                    # back as a hand-off on the next poll and the job launches then.
+                    for g in hg:
+                        _stop_hold(st, g, f"for {j['id']}")
+                        released[g] = now
+                    launched = True
+                    break
+                gpu, extra = fg[0], fg[1:need]
+                free = [g for g in free if g not in fg]
                 log = LOGS / f"{j['id']}.log"
                 rcf = LOGS / f"{j['id']}.rc"
                 rcf.unlink(missing_ok=True)
@@ -391,6 +487,19 @@ def run(args) -> int:
                 j.update(status="running", gpu=gpu, extra_gpus=extra, pid=p.pid, started=_now(), log=str(log),
                          cuda_index=[cuda_of[g] for g in [gpu, *extra]])
                 print(f"[{_now()}] start {j['id']} on GPU {gpu} (CUDA {cuda_of[gpu]}) (pid {p.pid})", flush=True)
+                launched = True
+            # Core-GPU holds: keep a GPU our job just freed while queued work waits for it.
+            waiting = [j for j in jobs if j["status"] == "pending"]
+            H_now = {int(k) for k in st.get("holds", {})}
+            cands = [] if launched else [i for i in ok if i in released and now - released[i] >= HOLD_AFTER_S
+                                         and i not in H_now]
+            start, stop = plan_holds(H_now, cands, n_ours, bool(waiting), CORE_GPUS)
+            for g in stop:
+                _stop_hold(st, g, "no queued work" if not waiting else f"over {CORE_GPUS} GPUs")
+                released[g] = now
+            for g in start:
+                _start_hold(st, g, cuda_of[g], (head or waiting[0])["id"])
+                released.pop(g, None)
             pending = [j for j in jobs if j["status"] in ("pending", "running")]
         if args.exit_on_event and event:
             return 0
@@ -421,6 +530,9 @@ def main() -> int:
     inc = sub.add_parser("include", help="lift an exclusion (only on the user's say-so)")
     inc.add_argument("--gpu", type=int, required=True)
     inc.add_argument("--why", required=True)
+    cp = sub.add_parser("cap", help="at most CORE_GPUS GPUs for --hours (0 lifts; only on the user's say-so)")
+    cp.add_argument("--hours", type=float, required=True)
+    cp.add_argument("--why", required=True)
     sub.add_parser("status")
     sub.add_parser("wait")
     al = sub.add_parser("allow", help="set the GPU allow-list (only on the user's say-so)")
@@ -433,7 +545,7 @@ def main() -> int:
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     return {"add": cmd_add, "cancel": cmd_cancel, "status": cmd_status, "run": run, "wait": cmd_wait, "allow": cmd_allow,
-            "requeue": cmd_requeue, "exclude": cmd_exclude, "include": cmd_include}[args.cmd_name](args) or 0
+            "requeue": cmd_requeue, "exclude": cmd_exclude, "include": cmd_include, "cap": cmd_cap}[args.cmd_name](args) or 0
 
 
 if __name__ == "__main__":

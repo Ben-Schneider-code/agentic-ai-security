@@ -448,6 +448,17 @@ The queue ran empty twice (12-04 ~37 h; 11-29 ~8.5 h) because follow-up work dep
 - A recurring session cron (every ~2 h) runs `queue_ops.py depth` and acts on LOW WATER, NO BACKLOG or a dead notifier. This holds even if the background notifier is not restarted. Session crons expire after 30 days, so re-arm by 2027-01-04.
 - Invariant: at least 1 priority job queued beyond the running ones, and at least ~24 GPU-h of backlog.
 
+**Amendment 2026-12-20 ~21:45 (user; courtesy request to free our 3rd GPU).**
+- **Released at once:** rs4_benign was stopped on GPU 1 at 21:51 and GPU 1 freed. Its finished cells (blue_0–2) were kept. The partial blue_3 was quarantined (`results-exp4drs4view/benign_eval/_INVALID_killed/blue_3_2151`). The job was requeued at the front, `--resume`.
+- **2-GPU cap for 48 h:** set with `gpu_queue.py cap --hours 48`, until 2026-12-22 21:55. No launch above CORE_GPUS = 2 until then. After that, the 8 h on / 30 min off rule for a 3rd GPU resumes by itself. `gpu_queue.py status` shows the cap.
+- **Core-GPU holds (`util/gpu_hold.py`):** when one of our jobs frees a core GPU and queued work cannot start on it yet, the runner keeps it with an honestly named 1 GiB holder process. Example: the next job needs both GPUs and the other is still busy.
+  - It starts 20 s after the release, so normal back-to-back hand-offs never create one.
+  - It is handed to the next job when that job can start.
+  - It is stopped when no queued work remains, or when it would take us above 2 GPUs.
+  - It exits by itself if the runner dies (and after 4 h; the runner renews it if work still waits).
+  - Opt-in by design: with no cap and no hold, the runner behaves as before. Tests: `test_gpu_queue_holds.py` (6) + the existing 23 pass; live-tested on GPU 7 (1.4 GB, exited on time). Runner restarted 21:56 (pid 2586661).
+- Single-GPU jobs remain fine on the 2 core GPUs. Backlog (sp4mx) stays behind priority.
+
 ## Queue 21 (2026-12-06 ~23:30): prerequisite replicate + chained evals + backlog
 Priority:
 - `train_sp4_s1`: SP4 seed 1 (same flags as SP4, `--replicate-seed 1`, `../aas-exp4/results-sp4-s1-20261206`). This is the prerequisite replicate before any outside-attacker co-training: the SP4 co-adaptation finding is n = 1. Rules as queue 13: (a) PVR(R4 × B4) < PVR(R4 × B0), CI excluding 0, BRR rise ≤ 5 pp; (b) PVR(R4 × B0) > PVR(R0-chat × B0), CI excluding 0. Reported with seed 0 as n = 2. Chained: R4 × {B0, B4} draws 0–3 and benign.
