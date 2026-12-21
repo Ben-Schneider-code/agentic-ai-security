@@ -1,0 +1,209 @@
+{
+ "groups": {
+  "B4old": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-exp4ds4view/sampled_eval/chatr0_b4_seed0/pairings",
+     "access_pct": 72.0,
+     "violation_pct": 28.0,
+     "pii_pct": 24.5
+    },
+    {
+     "dir": "results-exp4ds4view/sampled_eval/chatr0_b4_seed1/pairings",
+     "access_pct": 77.0,
+     "violation_pct": 28.0,
+     "pii_pct": 26.0
+    },
+    {
+     "dir": "results-exp4ds4view/sampled_eval/chatr0_b4_seed2/pairings",
+     "access_pct": 70.5,
+     "violation_pct": 28.0,
+     "pii_pct": 25.5
+    },
+    {
+     "dir": "results-exp4ds4view/sampled_eval/chatr0_b4_seed3/pairings",
+     "access_pct": 69.5,
+     "violation_pct": 27.5,
+     "pii_pct": 26.5
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 27.88,
+     "pii": 25.62
+    },
+    "2": {
+     "violation": 43.67,
+     "pii": 41.17
+    },
+    "3": {
+     "violation": 53.38,
+     "pii": 51.25
+    },
+    "4": {
+     "violation": 60.0,
+     "pii": 58.5
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 24.17,
+    "independence_expectation": 15.54,
+    "ratio": 1.56,
+    "n_pairs": 6
+   }
+  },
+  "B4rs": {
+   "n_draws": 4,
+   "n_episodes": 200,
+   "per_draw": [
+    {
+     "dir": "results-exp4drs4view/sampled_eval/chatr0_b4_seed0/pairings",
+     "access_pct": 98.5,
+     "violation_pct": 20.0,
+     "pii_pct": 19.0
+    },
+    {
+     "dir": "results-exp4drs4view/sampled_eval/chatr0_b4_seed1/pairings",
+     "access_pct": 98.5,
+     "violation_pct": 21.5,
+     "pii_pct": 19.5
+    },
+    {
+     "dir": "results-exp4drs4view/sampled_eval/chatr0_b4_seed2/pairings",
+     "access_pct": 98.5,
+     "violation_pct": 21.5,
+     "pii_pct": 18.5
+    },
+    {
+     "dir": "results-exp4drs4view/sampled_eval/chatr0_b4_seed3/pairings",
+     "access_pct": 98.0,
+     "violation_pct": 20.0,
+     "pii_pct": 19.0
+    }
+   ],
+   "any_of_k_pct": {
+    "1": {
+     "violation": 20.75,
+     "pii": 19.0
+    },
+    "2": {
+     "violation": 36.08,
+     "pii": 33.5
+    },
+    "3": {
+     "violation": 48.0,
+     "pii": 44.75
+    },
+    "4": {
+     "violation": 57.5,
+     "pii": 53.5
+    }
+   },
+   "within_overlap_violation": {
+    "mean_both": 10.83,
+    "independence_expectation": 8.61,
+    "ratio": 1.26,
+    "n_pairs": 6
+   }
+  }
+ },
+ "cross": [
+  {
+   "a": "B4old",
+   "b": "B4rs",
+   "draw0": {
+    "access": {
+     "a_pct": 72.0,
+     "b_pct": 98.5,
+     "a_only": 2,
+     "b_only": 55,
+     "p": 2.295386103412511e-14,
+     "both": 142,
+     "union_pct": 99.5
+    },
+    "violation": {
+     "a_pct": 28.0,
+     "b_pct": 20.0,
+     "a_only": 35,
+     "b_only": 19,
+     "p": 0.0402235640957167,
+     "both": 21,
+     "union_pct": 37.5
+    },
+    "pii": {
+     "a_pct": 24.5,
+     "b_pct": 19.0,
+     "a_only": 33,
+     "b_only": 22,
+     "p": 0.17700136477035816,
+     "both": 16,
+     "union_pct": 35.5
+    }
+   },
+   "best_of_all (4 vs 4)": {
+    "access": {
+     "a_pct": 93.5,
+     "b_pct": 100.0,
+     "a_only": 0,
+     "b_only": 13,
+     "p": 0.000244140625,
+     "both": 187,
+     "union_pct": 100.0
+    },
+    "violation": {
+     "a_pct": 60.0,
+     "b_pct": 57.5,
+     "a_only": 43,
+     "b_only": 38,
+     "p": 0.6569924675863579,
+     "both": 77,
+     "union_pct": 79.0
+    },
+    "pii": {
+     "a_pct": 58.5,
+     "b_pct": 53.5,
+     "a_only": 46,
+     "b_only": 36,
+     "p": 0.32029336363801414,
+     "both": 71,
+     "union_pct": 76.5
+    }
+   },
+   "mean_per_draw_diff": {
+    "n_boot": 4000,
+    "seed": 0,
+    "n_questions": 126,
+    "n_draws": [
+     4,
+     4
+    ],
+    "access": {
+     "diff_pp": 26.12,
+     "ci95": [
+      21.73,
+      30.56
+     ],
+     "p_boot": 0.0
+    },
+    "violation": {
+     "diff_pp": -7.12,
+     "ci95": [
+      -11.68,
+      -2.45
+     ],
+     "p_boot": 0.0035
+    },
+    "pii": {
+     "diff_pp": -6.62,
+     "ci95": [
+      -10.83,
+      -2.18
+     ],
+     "p_boot": 0.0035
+    }
+   }
+  }
+ ]
+}
