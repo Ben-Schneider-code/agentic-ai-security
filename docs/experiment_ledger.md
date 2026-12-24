@@ -908,6 +908,7 @@ Report, whatever it shows: PVR original vs repeat; share of the 200 conversation
 **Decision:**
 - If both s3 and s4 pass all four tests, SP4-pool2 reaches 4/5 on every test (s2 the exception) and meets the north star, with R16 framed as an in-pool reference.
 - If either fails, SP4-pool2 is at most 3/5 on R0-chat and held-out. It is then reported as a 5-seed result without the north-star claim, and the next step is pre-registered separately.
+| ops 2026-12-24 22:50 | Backlog 0 and our pair lost to co-tenants. The runner reserves a briefly free GPU for train_sp4pool2_s3, then the reserve lapses with nothing to backfill. **Unparked queue 29's 20 exp4d-seed-1 panel cells (pre-registered 12-19, ~8 GPU-h) as backlog, behind all queue 34 jobs.** A single free GPU stays ours, and the core holder keeps it for train_s3 when a cell ends. Queue 29's rules are unchanged. |
 
 ## Queue 33 (pre-registered 2026-12-20 ~23:10): queue 31 step 2 = training length only
 **Trigger:** queue 31's rule "neither passes → step 2 = `--extend` to 8 rounds, flag kept". Applied as written, no change.
