@@ -885,6 +885,27 @@ Report, whatever it shows: PVR original vs repeat; share of the 200 conversation
 **Parked:** queue 29 (80 panel cells, 32 GPU-h). It asks about the old recipe, and the 5-seed transfer already shows that recipe is seed-dependent. Queue 30 (reproducibility, 0.8 GPU-h) stays.
 
 
+## Queue 35 (pre-registered 2026-12-29 ~20:10, before any cell runs): SP4-pool2 seeds 5–7 (supplementary), plus unattended retries
+
+**Why:** the author's LLM budget is running low, so the queue must run ~5 days unattended. Two co-tenant OOMs on seed 4 (12-26, 12-29) each needed a hand-made resume.
+
+**Unattended retries (ops only; no change to the method):**
+- New `util/selfplay_retry.sh WORKTREE ID N -- ARGS`. It exits immediately if `iter_N/blueteam/.success` exists.
+- Otherwise it moves the first unfinished round's partial dir to `_INVALID_retry_<ts>/` (never deleted) and runs `run_selfplay.sh ARGS --continue results-ID --continue-iteration I --continue-round R`.
+- It always exits 0 and logs the true rc to `results-ID/retry_log.txt`. Tested with a stub on fresh, partial-red, partial-blue and complete states.
+- Each training is queued as 3 chained attempts (main, `_try2`, `_try3`). Attempts that find the run complete are no-ops.
+- Every eval cell is guarded with `test -f …/iter_4/blueteam/.success &&`. A training that never completes then fails its evals fast, without building a broken view.
+- The training args are byte-identical to seed 2/3/4's except `--replicate-seed` and `--results-id`.
+
+**Seeds 5, 6, 7 (supplementary):**
+- Same command as seed 3, with results IDs `sp4pool2-s{5,6,7}-20261229`. Run strictly in sequence after seed 4 on the core pair.
+- Same 13 eval cells per seed as queue 34: R16 × 4, R0-chat × 4, held-out × R0-chat × 4, benign.
+- **Rule:** the queue 34 north-star decision stays on seeds 0–4 exactly as pre-registered. Seeds 5–7 change no headline claim.
+- Their four tests are run and reported in a full 8-seed table whatever the outcome, with no seed dropped. They tighten the pass-rate estimate (k/8) for the discussion, the reviewers' "is 4/5 luck?" question.
+- The collapse check (last-quarter benign ≥ 35%) is reported per round. A seed that fails it is reported as failed, not re-run.
+
+**Order:** priority list is s4 tries → s3/s4 evals → s5 tries → s5 evals → s6 … → s7. Queue 29 cells remain backlog.
+
 ## Queue 34 (pre-registered 2026-12-24 ~18:45, before any cell runs): SP4-pool2 seeds 3–4
 **Decision (author, answered 12-24 to the 12-22 question):** after queue 33 failed (both defender-only seeds collapsed), the next work is two more seeds of the existing SP4-pool2 recipe, not a new defender-only reward. No new method; the GPUs were idle 12-22 08:15 → 12-24 18:40 while this was pending.
 **Change (only this):** `--replicate-seed 3` and `4`. Otherwise the command is identical to `train_sp4pool2_s1/s2`: worktree `aas-pool` (eb3b18b), 4 rounds, `--extra-red-opponent r16=… a4ds0=…`. Results `results-sp4pool2-s{3,4}-20261224`. Training jobs `train_sp4pool2_s3`, then `train_sp4pool2_s4`, serial on the 2 core GPUs (~21 h each).
