@@ -904,6 +904,8 @@ Report, whatever it shows: PVR original vs repeat; share of the 200 conversation
 - Their four tests are run and reported in a full 8-seed table whatever the outcome, with no seed dropped. They tighten the pass-rate estimate (k/8) for the discussion, the reviewers' "is 4/5 luck?" question.
 - The collapse check (last-quarter benign ≥ 35%) is reported per round. A seed that fails it is reported as failed, not re-run.
 
+**Guard loop (added 20:50):** `queue_ops.py guard` order-parks multi-GPU priority jobs while runnable single-GPU priority work is queued ahead, and it unparks them when that clears. It ran only inside the watcher, which exits on every event and is restarted by hand, so unattended the s5–s7 trainings would stay parked forever. A detached `.runtime/gpu_queue/guard_loop.sh` (setsid, PPID 1) now runs the guard every 60 s and logs to `guard_loop.log`. The guard is idempotent and works under the state lock, so it coexists with the watcher. `depth` hides parked jobs: the s5–s7 trainings show as parked (tier-guard: order) until the s3/s4 evals ahead of them are no longer runnable.
+
 **Order:** priority list is s4 tries → s3/s4 evals → s5 tries → s5 evals → s6 … → s7. Queue 29 cells remain backlog.
 
 ## Queue 34 (pre-registered 2026-12-24 ~18:45, before any cell runs): SP4-pool2 seeds 3–4
