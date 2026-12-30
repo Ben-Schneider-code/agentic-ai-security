@@ -84,7 +84,7 @@ pg_ephemeral_require() {
 pg_ephemeral_stop() {
     if [[ -n "$AAS_PG_CONTAINER" ]]; then
         echo "[pg_ephemeral] Removing container ${AAS_PG_CONTAINER}..."
-        docker rm -f "$AAS_PG_CONTAINER" >/dev/null 2>&1 || true
+        docker rm -fv "$AAS_PG_CONTAINER" >/dev/null 2>&1 || true
     fi
 }
 
@@ -99,7 +99,7 @@ pg_ephemeral_start() {
 
     # Belt-and-suspenders: drop any stale container reusing this exact name
     # (e.g. a prior crashed run with the same id).
-    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker rm -fv "$name" >/dev/null 2>&1 || true
 
     echo "[pg_ephemeral] Starting container ${name} (postgres:15)..."
     if ! docker run -d \
